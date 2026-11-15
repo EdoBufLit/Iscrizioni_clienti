@@ -26,3 +26,11 @@ PostgreSQL 16 isolato: migrazione upgrade/downgrade/upgrade, dati esistenti pres
 Esiti definitivi di suite, rilascio e attivazione riportati nella review di `tasks/todo.md`.
 
 Suite definitive: backend **1365 passati, 14 saltati**; frontend **590 passati**. TypeScript e build produzione Vite/PWA riusciti, 27 controlli PostgreSQL e 6 scenari browser riusciti. Review indipendente senza rilievi bloccanti.
+
+## Rilascio e attivazione verificati
+
+Commit applicativo `07b06ee25e5e4e4d8fe234ca899771f411851a8e` su Main, [pipeline completata con successo](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/43736211974), incluso canary. Trenta controlli HTTPS/asset, schema aggiornato e sette servizi principali healthy senza restart/OOM; disco al 50%, inode al 12%, due volumi persistenti.
+
+Il 15/11/2026 alle 17:38 Europe/Rome attivate entrambe le opzioni soltanto per Golden Age e sul lotto 83: **300 tessere disponibili, zero già assegnate o prenotate**, emissione 2027 e scadenza 01/01/2028. Il lotto precedente conserva 34 residue 2026. La lettura finale conferma che nessun'altra associazione o lotto ha l'eccezione attiva.
+
+Confronto completo prima/dopo nella transazione: invariati 3867 soci, 3867 termini annuali, 16 richieste, quattro movimenti di magazzino e 14 altri lotti; invariati anche pagamenti, acquisti temporanei e opzioni degli altri tenant. Audit unico e verifica successiva READ ONLY. Nessun messaggio inviato o test di emissione su soci reali. Server QA locale fermato.

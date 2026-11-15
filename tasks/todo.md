@@ -6757,7 +6757,7 @@ Specifica: eccezione per associazione gestibile soltanto dal setup Super Admin c
 - [x] Implementare modello/migrazione, assegnazione e API Super Admin con audit, isolamento e due opzioni indipendenti.
 - [x] Aggiungere controlli e selettore lotto nel setup associazione, spiegando effetto su sole tessere non usate e scadenza.
 - [x] Verificare test mirati/regressioni, migrazione e interfaccia desktop/mobile; review indipendente.
-- [ ] Pubblicare su Main e verificare deploy; applicare l'eccezione reale solo a Golden Age e verificare in lettura i dati preservati.
+- [x] Pubblicare su Main e verificare deploy; applicare l'eccezione reale solo a Golden Age e verificare in lettura i dati preservati.
 
 ### Review
 
@@ -6766,4 +6766,6 @@ Specifica: eccezione per associazione gestibile soltanto dal setup Super Admin c
 - PostgreSQL16 isolato:27 controlli passati, inclusa migrazione up/down/up, dati preservati, serializzazione impostazioni/allocazione, WhatsApp+portale vecchie/nuove richieste, retry concorrenti con una sola creazione lotto. Container rimosso e volumi persistenti invariati.
 - Browser build reale:6 scenari passati a390/1440px chiaro/scuro, flag indipendenti, salvataggio/riapertura, nota annualita nei lotti, no overflow/errori JavaScript. Screenshot verificati. Review indipendente senza blocchi.
 - Suite definitive: backend1365 passati e14 saltati; frontend590 passati, TypeScript e build Vite/PWA riusciti. Test inizialmente non isolato corretto con scope dedicato; rerun completo senza errori. Modifica finale di refresh delle richieste verificata anche con18 test mirati e retry concorrente PostgreSQL.
-- Rilascio e attivazione reale: in corso.
+- Pubblicato commit applicativo `07b06ee25e5e4e4d8fe234ca899771f411851a8e` su Main; [pipeline43736211974](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/43736211974) build/deploy/canary conclusi con successo. Produzione:30 controlli HTTPS/asset con hash della build, schema20261115_01_card_year_override, sette servizi principali healthy senza restart/OOM. Disco50%, inode12%, due volumi persistenti, zero cache build.
+- Attivazione reale del15/11 alle17:38 Europe/Rome: solo associazione6 Golden Age e lotto83. Tutte300 residue non assegnate/prenotate impostate per emissione2027, scadenza01/01/2028; flag nuove richieste attivo solo per2026 e dopo il timestamp di attivazione. Lotto80 conserva34 residue2026.
+- Hash completi uguali prima/dopo sotto lock:3867 soci,3867 termini annuali,16 richieste,4 movimenti e14 altri lotti; zero pagamenti o acquisti temporanei collegati. Impostazioni delle altre associazioni e lotti immutate; un solo audit. Nuova transazione READ ONLY conferma soltanto org6 con regola e soltanto lotto83 anticipato. Nessun invio di messaggi o emissione sintetica in produzione. Server QA locale fermato.
