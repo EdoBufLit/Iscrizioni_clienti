@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import CardBatch, Organization
 from app.services.card_availability import eligible_card_batches, occupied_card_numbers
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE
+from app.services.card_lot_lifecycle import effective_issuance_year
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +175,7 @@ def _assign_from_batches(
         return CardAllocationResult(
             card_no=next_candidate,
             batch_id=batch.id,
-            year=year,
+            year=effective_issuance_year(batch),
             numbering_scope_id=batch.numbering_scope_id,
         )
 
@@ -246,10 +247,13 @@ def release_card_number(
         )
 
 
-def allocate_next_card(db: Session, org_id: int, year: int) -> CardAllocationResult:
+def allocate_next_card(db: Session, org_id: int, year: int, *, allow_year_override: bool = True) -> CardAllocationResult:
     """Select a free number; persist its owner in this transaction before commit."""
     org = lock_card_allocation(db, org_id, year)
     batches = eligible_card_batches(db, org_ids=[org_id], year=year)
+    if not allow_year_override:
+        # Explicit annual renewals retain the annual term purchased/requested.
+        batches = [batch for batch in batches if effective_issuance_year(batch) == year]
     if not batches:
         raise _card_range_exhausted(org_id, year)
     return _assign_from_batches(

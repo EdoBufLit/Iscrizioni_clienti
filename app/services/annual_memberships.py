@@ -17,6 +17,7 @@ from app.models import (
     AnnualCardDeactivationRun,
     AnnualMembershipTerm,
     AnnualMembershipTermStatus,
+    CardBatch,
     Member,
     MemberStatus,
     MembershipType,
@@ -158,6 +159,16 @@ def sync_annual_membership_term(
         or getattr(member, "joined_at", None)
         or _as_utc_datetime(now)
     )
+    starts_on = term.starts_on if term is not None else _term_starts_on(member, membership_year)
+    if term is None and getattr(member, "batch_id", None) is not None:
+        batch = db.get(CardBatch, member.batch_id)
+        if batch is not None and batch.org_id == member.org_id and batch.year + 1 == membership_year:
+            # Initial issuance from an advanced lot is usable immediately.
+            # The stable stock/card-year pair also covers holds paid after the
+            # flag is disabled. Explicit renewals already have their own term.
+            starts_on = as_rome_datetime(now).date()
+    if calculated_status == AnnualMembershipTermStatus.SCHEDULED.value and starts_on <= as_rome_datetime(now).date():
+        calculated_status = AnnualMembershipTermStatus.ACTIVE.value
     organization = getattr(member, "organization", None)
     currency = getattr(organization, "membership_fee_currency", None)
     if not currency:
@@ -173,7 +184,7 @@ def sync_annual_membership_term(
             member_id=member.id,
             org_id=member.org_id,
             membership_year=membership_year,
-            starts_on=_term_starts_on(member, membership_year),
+            starts_on=starts_on,
             valid_through=annual_membership_valid_through(membership_year),
             status=calculated_status,
             fee_amount=getattr(member, "membership_fee_snapshot", None),
@@ -278,6 +289,8 @@ def reactivate_current_annual_membership_term(
         membership_year=int(term.membership_year),
         now=now,
     )
+    if calculated_status == AnnualMembershipTermStatus.SCHEDULED.value and term.starts_on <= as_rome_datetime(now).date():
+        calculated_status = AnnualMembershipTermStatus.ACTIVE.value
     if calculated_status not in {
         AnnualMembershipTermStatus.ACTIVE.value,
         AnnualMembershipTermStatus.SCHEDULED.value,

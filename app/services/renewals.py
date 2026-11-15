@@ -390,7 +390,7 @@ def allocate_renewal_card(
     try:
         allocation = reserved_payment_allocation(db, payment, now=now) if payment is not None else None
         if allocation is None:
-            allocation = allocate_next_card(db, org_id=term.org_id, year=term.membership_year)
+            allocation = allocate_next_card(db, org_id=term.org_id, year=term.membership_year, allow_year_override=False)
     except HTTPException as exc:
         if exc.status_code != 409:
             raise

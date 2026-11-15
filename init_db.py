@@ -1010,6 +1010,12 @@ def _run_legacy_column_migrations() -> None:
             conn, "organizations", "auto_approve_signup", "INTEGER DEFAULT 0"
         )
         _add_column_if_missing(
+            conn, "organizations", "next_year_card_requests_source_year", "INTEGER"
+        )
+        _add_column_if_missing(
+            conn, "organizations", "next_year_card_requests_enabled_at", "DATETIME"
+        )
+        _add_column_if_missing(
             conn, "organizations", "require_membership_document", "INTEGER DEFAULT 0"
         )
         _add_column_if_missing(
@@ -1112,6 +1118,7 @@ def _run_legacy_column_migrations() -> None:
             )
         )
         _add_column_if_missing(conn, "card_batches", "year", "INTEGER")
+        _add_column_if_missing(conn, "card_batches", "issuance_year", "INTEGER")
         _add_column_if_missing(
             conn, "card_batches", "is_enabled", "BOOLEAN DEFAULT TRUE"
         )

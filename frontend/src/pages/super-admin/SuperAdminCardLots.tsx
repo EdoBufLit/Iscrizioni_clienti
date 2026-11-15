@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 
 import Skeleton from "../../components/ui/Skeleton";
 import CreateCardLotModal from "./components/CreateCardLotModal";
+import { cardLotIssuanceLabel } from "../../lib/cardLots";
 import {
   AuthError,
   downloadCardLotRegistryExcel,
@@ -299,6 +300,7 @@ const SuperAdminCardLots = () => {
                         <div className="min-w-[220px]">
                           <p className="text-sm font-semibold text-neutral-900">{item.organization_name || "-"}</p>
                           <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-neutral-400">Anno {item.year}</p>
+                          {cardLotIssuanceLabel(item) ? <p className="mt-1 text-xs text-neutral-500">{cardLotIssuanceLabel(item)}</p> : null}
                         </div>
                       </td>
                       <td className="px-5 py-4 text-sm font-semibold text-neutral-900">#{item.batch_id}</td>

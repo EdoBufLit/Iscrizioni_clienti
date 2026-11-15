@@ -44,6 +44,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("CardOrdersPanel", () => {
+  it("spiega l'anno di emissione delle residue senza cambiare l'anno di acquisto", async () => {
+    mocks.movements.mockResolvedValue({ items: [{ id: 9, year: 2026, issuance_year: 2027, effective_issuance_year: 2027,
+      range_start: 1, range_end: 300, quantity: 300, remaining: 280, status_label: "Attivo", created_at: null }],
+      total: 1, current_year: 2026, available_years: [2026], lot_options: result().lot_options });
+    renderPanel();
+    await screen.findByRole("list", { name: "Richieste di rifornimento" });
+    fireEvent.click(screen.getByRole("tab", { name: "Lotti" }));
+    expect(await screen.findByText("Tessere residue 2027 · scadenza 01/01/2028")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Rimuovi filtro anno 2026" })).toBeVisible();
+  });
+
   it("keeps a closed year's unused cards visible only as historical residue", async () => {
     mocks.movements.mockResolvedValue({ items: [{ id: 9, year: 2026, range_start: 1, range_end: 52, quantity: 52, remaining: 40, closed_by_year: true, status_label: "Chiuso per annualità", created_at: null }], total: 1, current_year: 2027, available_years: [2026, 2027], lot_options: result().lot_options });
     renderPanel({ currentYear: 2027 });

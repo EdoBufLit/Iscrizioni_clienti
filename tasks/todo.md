@@ -6748,3 +6748,22 @@ Estensione richiesta durante il lavoro: permettere a Org Admin e Super Admin di 
 - Produzione: 44 controlli HTTPS/asset con hash identici alla build locale, schema `20261113_01_central_whatsapp`, sette servizi principali healthy senza restart/OOM. Anche video worker ed Evolution healthy; risorse controllate: disco54%, inode14%, due volumi persistenti e zero cache build.
 - Verificati in web e worker il SID esatto, lo stesso mittente, credenziali presenti e client Twilio inizializzabile senza invio. Cicli nuova coda osservati senza errori. Query PostgreSQL READ ONLY: campione ID1 presente con zero destinatari/notifiche/email/job WhatsApp; coda totale vuota. Nessun test reale alle associazioni, nessuna correzione di soci reali. Server QA locale fermato.
 - Documentazione finale in docs/central_whatsapp_release_2026-11-13.md e docs/member_membership_correction_2026-11-13.md; evidenze private e report in output/central-whatsapp-20261113.
+
+# Piano — annualita anticipata Golden Age Club (15 novembre 2026)
+
+Specifica: eccezione per associazione gestibile soltanto dal setup Super Admin con due controlli indipendenti: anticipare l'annualita delle tessere ancora libere di un lotto scelto e anticipare i nuovi lotti richiesti nel corrente anno. Annualita 2027 con scadenza inclusiva 01/01/2028; preservare tessere gia assegnate, storico, prenotazioni checkout e contabilita. Attivare entrambi solo per Golden Age Club e sul suo ultimo lotto richiesto da 300. La regola sulle richieste future deve essere limitata all'anno di attivazione, evitando di anticipare automaticamente il 2028 nel 2027.
+
+- [x] Ricostruire assegnazione, validita, setup e rilascio; identificare in sola lettura associazione, ultimo lotto da 300, assegnazioni/prenotazioni.
+- [x] Implementare modello/migrazione, assegnazione e API Super Admin con audit, isolamento e due opzioni indipendenti.
+- [x] Aggiungere controlli e selettore lotto nel setup associazione, spiegando effetto su sole tessere non usate e scadenza.
+- [x] Verificare test mirati/regressioni, migrazione e interfaccia desktop/mobile; review indipendente.
+- [ ] Pubblicare su Main e verificare deploy; applicare l'eccezione reale solo a Golden Age e verificare in lettura i dati preservati.
+
+### Review
+
+- Produzione in sola lettura: Golden Age org6, ultima richiesta34 del14/11, lotto83 da300 (32.129-32.428), zero usate/prenotate. Lotto80 precedente con34 residue2026, preservato.
+- Implementazione: anno emissione separato da acquisto; regola future richieste con anno e timestamp di attivazione, nessun rinnovo automatico. Lock del dominio, audit e controlli Super Admin. Tutela checkout originali e blocco disattivazione con prenotazioni2027 ancora aperte; rinnovi espliciti invariati. Filtri magazzino e manutenzione corretti al rollover.
+- PostgreSQL16 isolato:27 controlli passati, inclusa migrazione up/down/up, dati preservati, serializzazione impostazioni/allocazione, WhatsApp+portale vecchie/nuove richieste, retry concorrenti con una sola creazione lotto. Container rimosso e volumi persistenti invariati.
+- Browser build reale:6 scenari passati a390/1440px chiaro/scuro, flag indipendenti, salvataggio/riapertura, nota annualita nei lotti, no overflow/errori JavaScript. Screenshot verificati. Review indipendente senza blocchi.
+- Suite definitive: backend1365 passati e14 saltati; frontend590 passati, TypeScript e build Vite/PWA riusciti. Test inizialmente non isolato corretto con scope dedicato; rerun completo senza errori. Modifica finale di refresh delle richieste verificata anche con18 test mirati e retry concorrente PostgreSQL.
+- Rilascio e attivazione reale: in corso.

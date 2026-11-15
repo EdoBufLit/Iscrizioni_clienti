@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import ModalShell from "../../../../components/ui/ModalShell";
+import { cardLotIssuanceLabel } from "../../../../lib/cardLots";
 import {
   AuthError,
   fetchCardMovements,
@@ -288,6 +289,7 @@ export default function CardOrdersPanel({ currentYear, revision, focusRequest }:
             {movements.items.map(item => <li key={item.id} className="cards-orders__row">
               <div className="cards-orders__row-main"><h3>Lotto #{item.id}{!year && <span> · {item.year}</span>}</h3><time dateTime={item.created_at ?? undefined}>{date(item.created_at)}</time></div>
               <div className="cards-orders__row-detail"><p>{item.range_start_label ?? item.range_start}–{item.range_end_label ?? item.range_end} · {item.quantity.toLocaleString("it-IT")} {item.quantity === 1 ? "tessera" : "tessere"}</p><span className={`cards-orders__badge cards-orders__badge--${lotTone(item.status_label)}`}>{item.status_label}</span></div>
+              {cardLotIssuanceLabel(item) ? <p className="cards-hint">{cardLotIssuanceLabel(item)}</p> : null}
               {(item.closed_by_year || item.status_label === "Chiuso per annualità") && <p className="cards-hint">Residuo storico: {Math.max(0, item.remaining ?? 0).toLocaleString("it-IT")} tessere non utilizzabili. Il lotto resta dell'annualità {item.year}.</p>}
             </li>)}
           </ul> : <p className="cards-orders__message">{filtered ? "Nessun lotto corrisponde ai filtri." : "Nessun lotto disponibile per quest'anno."}</p>}

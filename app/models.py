@@ -335,6 +335,9 @@ class Organization(Base):
     auto_approve_signup = Column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Explicit calendar-year exception; it expires instead of rolling forever.
+    next_year_card_requests_source_year = Column(Integer, nullable=True)
+    next_year_card_requests_enabled_at = Column(DateTime, nullable=True)
     require_membership_document = Column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -2178,6 +2181,9 @@ class CardBatch(Base):
         Integer, ForeignKey("numbering_scopes.id"), nullable=True, index=True
     )
     year = Column(Integer, nullable=False, default=lambda: datetime.utcnow().year)
+    # Affects new allocations only. Existing cards and durable holds retain
+    # their original year; the stock/order year remains historical.
+    issuance_year = Column(Integer, nullable=True)
     start_no = Column(Integer)
     end_no = Column(Integer)
     next_no = Column(Integer)  # Tracks the next available number

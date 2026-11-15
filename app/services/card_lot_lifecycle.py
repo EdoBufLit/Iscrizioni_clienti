@@ -7,16 +7,21 @@ from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.models import CardBatch
 from app.services.annual_memberships import as_rome_datetime
+
+
+def effective_issuance_year(batch: CardBatch) -> int:
+    return int(getattr(batch, "issuance_year", None) or batch.year)
 
 
 def is_closed_by_year(batch: CardBatch, now: datetime | None = None) -> bool:
     """A past-year lot cannot issue new cards, even before the worker runs."""
 
     try:
-        year = int(batch.year)
+        year = effective_issuance_year(batch)
     except (AttributeError, TypeError, ValueError):
         return True
     return year < as_rome_datetime(now).year
@@ -52,7 +57,7 @@ def close_due_card_lots(
 
     current_year = as_rome_datetime(now).year
     query = db.query(CardBatch.org_id).filter(
-        CardBatch.year < current_year,
+        func.coalesce(CardBatch.issuance_year, CardBatch.year) < current_year,
         CardBatch.is_enabled.is_(True),
     )
     if org_id is not None:
@@ -66,7 +71,7 @@ def close_due_card_lots(
             db.query(CardBatch)
             .filter(
                 CardBatch.org_id == tenant_id,
-                CardBatch.year < current_year,
+                func.coalesce(CardBatch.issuance_year, CardBatch.year) < current_year,
                 CardBatch.is_enabled.is_(True),
             )
             .order_by(CardBatch.id.asc())

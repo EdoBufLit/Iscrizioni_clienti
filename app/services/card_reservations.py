@@ -52,11 +52,17 @@ def _allocation(payment: MembershipPayment) -> CardAllocationResult:
     )
 
 
+def _require_reserved_year_open(allocation: CardAllocationResult, now: datetime | None) -> None:
+    if allocation.year < as_rome_datetime(now).year:
+        raise HTTPException(status_code=409, detail="La tessera prenotata appartiene a un'annualità conclusa: verifica amministrativa necessaria.")
+
+
 def reserve_payment_card(db: Session, payment: MembershipPayment, *, now: datetime | None = None) -> CardAllocationResult:
     """Reserve under the allocation lock; caller commits BEFORE contacting SumUp."""
     payment = _lock_payment(db, payment)
     if payment.reservation_state == "held":
         allocation = _allocation(payment)
+        _require_reserved_year_open(allocation, now)
         batch = db.get(CardBatch, allocation.batch_id)
         if batch is not None:
             require_card_lot_year_open(batch, now=now)
@@ -64,7 +70,10 @@ def reserve_payment_card(db: Session, payment: MembershipPayment, *, now: dateti
     if payment.reservation_state in {"consumed", "released"}:
         raise HTTPException(status_code=409, detail="Questo tentativo di pagamento è già concluso.")
     try:
-        allocation = allocate_next_card(db, payment.org_id, int(payment.membership_year or as_rome_datetime(now).year))
+        allocation = allocate_next_card(
+            db, payment.org_id, int(payment.membership_year or as_rome_datetime(now).year),
+            allow_year_override=payment.payment_kind != "renewal",
+        )
     except HTTPException as exc:
         if exc.status_code == 409:
             raise HTTPException(status_code=409, detail=STOCK_EXHAUSTED_MESSAGE) from exc
@@ -99,12 +108,13 @@ def reserved_payment_allocation(db: Session, payment: MembershipPayment, *, now:
     if payment.status not in PAID_STATUSES:
         raise HTTPException(status_code=409, detail="Pagamento non ancora confermato.")
     allocation = _allocation(payment)
+    _require_reserved_year_open(allocation, now)
     batch = db.get(CardBatch, allocation.batch_id)
     if batch is not None:
         require_card_lot_year_open(batch, now=now)
     if (
         batch is None or batch.org_id != payment.org_id or batch.released_at is not None
-        or not batch.is_enabled or batch.year != allocation.year
+        or not batch.is_enabled or allocation.year not in {batch.year, batch.year + 1}
         or not batch.start_no <= allocation.card_no <= batch.end_no
         or batch.numbering_scope_id != allocation.numbering_scope_id
     ):
@@ -161,7 +171,7 @@ def settle_paid_reservation_for_existing_card(db: Session, payment: MembershipPa
     ):
         return False
     batch = db.get(CardBatch, owner.batch_id)
-    if (batch is None or batch.org_id != owner.org_id or batch.year != owner.card_year
+    if (batch is None or batch.org_id != owner.org_id or owner.card_year not in {batch.year, batch.year + 1}
             or not batch.start_no <= owner.card_no <= batch.end_no):
         return False
     payment.reservation_state = "consumed" if owner.card_no == payment.reserved_card_no else "released"

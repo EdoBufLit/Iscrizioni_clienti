@@ -120,6 +120,8 @@ from app.services.whatsapp_provider import (
 from app.services.whatsapp_sync import apply_connection_snapshot, serialize_connection
 from app.services.org_branding import sanitize_card_email_subject_template
 from app.services.card_allocation import lock_card_allocation
+from app.services.card_year_settings import new_batch_issuance_year, serialize_card_year_settings, update_card_year_settings
+from app.services.card_lot_lifecycle import effective_issuance_year
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
 from app.services.card_availability import CardBatchAvailability, batch_has_linked_terms_or_reservations, batches_with_linked_terms_or_reservations, card_batch_availability, card_lot_status, eligible_card_batches
 from app.services.card_lot_lifecycle import is_closed_by_year, require_card_lot_year_open
@@ -4320,6 +4322,8 @@ def _serialize_batch_usage(db: Session, batch: CardBatch, availability: CardBatc
         "end_label": format_card_number(batch.end_no),
         "next_no": usage.next_no,
         "year": batch.year,
+        "issuance_year": batch.issuance_year,
+        "effective_issuance_year": effective_issuance_year(batch),
         "is_enabled": _batch_manual_enabled(batch) and not is_closed_by_year(batch),
         "closed_by_year": is_closed_by_year(batch),
         "is_active": card_lot_status(batch, usage) == "Attivo",
@@ -4339,6 +4343,37 @@ def _serialize_batch_usage(db: Session, batch: CardBatch, availability: CardBatc
         "owner_org_name": getattr(owner_org, "name", None),
         "is_legacy_fallback_batch": batch.numbering_scope_id is None,
     }
+
+
+class PatchCardYearSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    future_requests_next_year: bool | None = None
+    batch_id: int | None = Field(default=None, gt=0)
+    batch_next_year: bool | None = None
+
+
+@router.get("/organizations/{org_id}/card-year-settings")
+def get_organization_card_year_settings(request: Request, org_id: int, db: Session = Depends(get_db)):
+    _require_super_admin(request, db)
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return serialize_card_year_settings(db, org)
+
+
+@router.patch("/organizations/{org_id}/card-year-settings")
+def patch_organization_card_year_settings(
+    request: Request, org_id: int, body: PatchCardYearSettings, db: Session = Depends(get_db),
+):
+    admin = _require_super_admin(request, db)
+    changes = body.model_dump(exclude_unset=True)
+    if not changes or any(value is None for value in changes.values()):
+        raise HTTPException(status_code=422, detail="Seleziona le opzioni annualità da aggiornare.")
+    result = update_card_year_settings(
+        db, org_id=org_id, changes=changes, actor_admin_id=admin.id, ip=get_client_ip(request),
+    )
+    db.commit()
+    return result
 
 
 def _normalize_batch_notes(raw_notes: Optional[str]) -> Optional[str]:
@@ -4410,7 +4445,9 @@ def set_initial_card_range(
 ):
     admin = _require_super_admin(request, db)
     # Ensure strict serialization for card allocation
-    _begin_card_allocation_transaction(db)
+    db.commit()
+    lock_card_allocation(db, org_id, as_rome_datetime().year)
+    _begin_card_allocation_transaction(db, restart_transaction=False)
 
     if body.from_no <= 0 or body.to_no <= 0:
         raise HTTPException(status_code=400, detail="Range must be positive integers")
@@ -4460,6 +4497,7 @@ def set_initial_card_range(
         org_id=org_id,
         numbering_scope_id=org.numbering_scope_id,
         year=batch_year,
+        issuance_year=new_batch_issuance_year(org, batch_year),
         start_no=body.from_no,
         end_no=body.to_no,
         next_no=body.from_no,
@@ -4505,7 +4543,9 @@ def add_card_batch(
     """Add a new card batch with explicit from/to range."""
     admin = _require_super_admin(request, db)
     # Ensure strict serialization for card allocation
-    _begin_card_allocation_transaction(db)
+    db.commit()
+    lock_card_allocation(db, org_id, as_rome_datetime().year)
+    _begin_card_allocation_transaction(db, restart_transaction=False)
 
     if body.from_no <= 0 or body.to_no <= 0:
         raise HTTPException(
@@ -4542,6 +4582,7 @@ def add_card_batch(
         org_id=org_id,
         numbering_scope_id=org.numbering_scope_id,
         year=batch_year,
+        issuance_year=new_batch_issuance_year(org, batch_year),
         start_no=body.from_no,
         end_no=body.to_no,
         next_no=body.from_no,
@@ -4577,7 +4618,7 @@ def add_card_batch(
         .options(joinedload(CardBatch.organization), joinedload(CardBatch.numbering_scope))
         .filter(
             CardBatch.org_id == org_id,
-            CardBatch.year == batch_year,
+            or_(CardBatch.year == batch_year, CardBatch.issuance_year == batch_year),
             CardBatch.released_at.is_(None),
         )
         .order_by(CardBatch.start_no)
@@ -4629,7 +4670,7 @@ def get_org_batches(
         .options(joinedload(CardBatch.organization), joinedload(CardBatch.numbering_scope))
         .filter(
             CardBatch.org_id == org_id,
-            CardBatch.year == target_year,
+            or_(CardBatch.year == target_year, CardBatch.issuance_year == target_year),
             CardBatch.released_at.is_(None),
         )
         .order_by(CardBatch.start_no, CardBatch.id.asc())

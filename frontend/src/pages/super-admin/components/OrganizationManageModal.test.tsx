@@ -62,6 +62,16 @@ describe("Lotti annuali dell'associazione", () => {
     expect(api.patchOrgCardLot).not.toHaveBeenCalled();
   });
 
+  it("distingue annualità di acquisto ed emissione anticipata delle sole residue", async () => {
+    vi.mocked(api.fetchOrgBatches).mockResolvedValue({ current_year: 2026, next_reset_at: "2027-01-01T00:00:00+01:00",
+      batches: [{ ...current, year: 2026, issuance_year: 2027, effective_issuance_year: 2027 }],
+      summary: { total: 100, assigned: 0, remaining: 100 } });
+    show();
+    const note = await screen.findByText("Tessere residue 2027 · scadenza 01/01/2028");
+    expect(note).toBeVisible();
+    expect(within(note.closest("tr")!).getByText("2026")).toBeVisible();
+  });
+
   it("non invia modifiche all'anno neanche per un lotto corrente mai utilizzato", async () => {
     vi.mocked(api.patchOrgCardLot).mockResolvedValue({ ok: true, item: { ...current, is_enabled: false } });
     show();

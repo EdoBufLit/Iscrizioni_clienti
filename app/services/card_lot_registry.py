@@ -17,8 +17,9 @@ from app.models import (
 from app.services.card_allocation import lock_card_allocation
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE
 from app.services.card_availability import CardBatchAvailability, card_batch_availability, card_lot_status
-from app.services.card_lot_lifecycle import is_closed_by_year
+from app.services.card_lot_lifecycle import effective_issuance_year, is_closed_by_year
 from app.services.annual_memberships import as_rome_datetime
+from app.services.card_year_settings import new_batch_issuance_year
 from app.services.numbering_scopes import (
     ASSONAM_CENTRAL_SCOPE_NAME,
     NUMBERING_MODE_SHARED_ASSONAM,
@@ -215,6 +216,7 @@ def create_automatic_card_lot(
     start_no, end_no = _automatic_lot_bounds(db, org, quantity)
     batch = CardBatch(
         org_id=org.id, numbering_scope_id=org.numbering_scope_id, year=year,
+        issuance_year=new_batch_issuance_year(org, year),
         start_no=start_no, end_no=end_no, next_no=start_no, is_enabled=year >= as_rome_datetime().year,
         notes="Creato dal Registro lotti",
     )
@@ -280,6 +282,8 @@ def serialize_card_lot_registry_row(row: CardLotRegistryRow) -> dict[str, object
         "numbering_scope_id": batch.numbering_scope_id,
         "numbering_scope_name": row.numbering_scope_name,
         "year": batch.year,
+        "issuance_year": batch.issuance_year,
+        "effective_issuance_year": effective_issuance_year(batch),
         "range_start": batch.start_no,
         "range_end": batch.end_no,
         "range_start_label": format_card_number(batch.start_no),
@@ -402,6 +406,7 @@ def _load_recharge_request_for_update(db: Session, recharge_request_id: int) -> 
         db.query(RechargeRequest)
         .options(joinedload(RechargeRequest.organization), joinedload(RechargeRequest.card_batch))
         .filter(RechargeRequest.id == recharge_request_id)
+        .populate_existing()
         .first()
     )
 
@@ -449,6 +454,10 @@ def ensure_recharge_request_batch(db: Session, recharge_request_id: int) -> Card
             recharge_request.association_id,
         )
         raise ValueError("RechargeRequest organization not found")
+
+    # Same domain/order as allocation and settings changes. Refresh the
+    # calendar exception after acquiring the lock, including reused sessions.
+    org = lock_card_allocation(db, org.id, int(recharge_request.requested_year))
 
     central_scope = get_assonam_central_scope(db)
     if central_scope is None:
@@ -550,6 +559,9 @@ def ensure_recharge_request_batch(db: Session, recharge_request_id: int) -> Card
         org_id=org.id,
         numbering_scope_id=central_scope.id,
         year=int(recharge_request.requested_year),
+        issuance_year=new_batch_issuance_year(
+            org, int(recharge_request.requested_year), requested_at=recharge_request.created_at,
+        ),
         start_no=start_no,
         end_no=end_no,
         next_no=start_no,

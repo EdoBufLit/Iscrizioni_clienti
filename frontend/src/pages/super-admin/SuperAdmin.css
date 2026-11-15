@@ -1138,6 +1138,66 @@
   gap: 1rem;
   margin-top: 1rem;
 }
+.sa-card-year-settings {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin-top: 1rem;
+}
+.sa-card-year-option {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  border: 1px solid var(--sa-line);
+  border-radius: 0.65rem;
+  padding: 1rem;
+}
+.sa-card-year-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  color: var(--sa-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.sa-card-year-switch input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+  accent-color: var(--sa-brand);
+}
+.sa-card-year-settings p,
+.sa-card-year-batch-label {
+  color: var(--sa-muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+.sa-card-year-settings select {
+  min-width: 0;
+  max-width: 100%;
+}
+.sa-card-year-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.sa-card-year-counts dt {
+  color: var(--sa-muted);
+  font-size: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.sa-card-year-counts dd {
+  margin: 0.2rem 0 0;
+  color: var(--sa-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.sa-card-year-error p {
+  color: var(--sa-danger);
+}
 .sa-setup-footer {
   display: flex;
   justify-content: space-between;

@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app import audit
 from app.db import SessionLocal
@@ -38,7 +39,7 @@ def run_card_lot_closure_job_once(*, now: datetime | None = None) -> dict[str, A
         with SessionLocal() as discovery:
             org_ids = [
                 value for (value,) in discovery.query(CardBatch.org_id).filter(
-                    CardBatch.year < current_year,
+                    func.coalesce(CardBatch.issuance_year, CardBatch.year) < current_year,
                     CardBatch.is_enabled.is_(True),
                 ).distinct().order_by(CardBatch.org_id.asc()).all()
             ]
@@ -54,7 +55,7 @@ def run_card_lot_closure_job_once(*, now: datetime | None = None) -> dict[str, A
                 # every organization in one transaction.
                 if org_id is None:
                     batches = db.query(CardBatch).filter(
-                        CardBatch.org_id.is_(None), CardBatch.year < current_year,
+                        CardBatch.org_id.is_(None), func.coalesce(CardBatch.issuance_year, CardBatch.year) < current_year,
                         CardBatch.is_enabled.is_(True),
                     ).order_by(CardBatch.id).with_for_update().populate_existing().all()
                     result = {"batch_ids": [batch.id for batch in batches]}

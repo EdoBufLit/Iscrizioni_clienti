@@ -27,6 +27,8 @@ import {
 } from "../../../lib/api";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import EnrollmentQrPanel from "../../../components/EnrollmentQrPanel";
+import { cardLotIssuanceLabel } from "../../../lib/cardLots";
+import OrganizationCardYearSettings, { useOrganizationCardYearSettings } from "./OrganizationCardYearSettings";
 import { SuperAdminIcon, type SuperAdminIconName } from "./SuperAdminPrimitives";
 
 export type OrganizationModalType = "create" | "range" | "add-batch" | "view-batches" | "branding";
@@ -254,7 +256,11 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
   const [loadingWhatsAppProvider, setLoadingWhatsAppProvider] = useState(false);
   const [whatsAppProviderMessage, setWhatsAppProviderMessage] = useState("");
   const [whatsAppProviderActionLoading, setWhatsAppProviderActionLoading] = useState<"state" | "qr" | null>(null);
-  const [setupTab, setSetupTab] = useState<"general" | "numbering" | "signup" | "qr" | "branding" | "communications">("general");
+  const [setupTab, setSetupTab] = useState<"general" | "numbering" | "annuality" | "signup" | "qr" | "branding" | "communications">("general");
+  const cardYearSettings = useOrganizationCardYearSettings(
+    open && modalType === "branding" ? selectedOrg?.id ?? null : null,
+    open && modalType === "branding" && setupTab === "annuality",
+  );
   const currentBrandingNumberingMode =
     numberingConfig?.numbering_mode === "dedicated" ? "dedicated" : "shared_assonam";
   const numberingModeChanged =
@@ -366,6 +372,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
 
   useEffect(() => {
     if (!open) {
+      setSetupTab("general");
       return;
     }
     setFormData(createInitialFormData());
@@ -747,6 +754,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
             warning_message: result.warning_message,
           });
         }
+        await cardYearSettings.save();
       }
 
       onSaved();
@@ -1302,6 +1310,9 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                               <div className="font-medium text-neutral-900 tabular-nums">
                                 {batch.start_no} - {batch.end_no}
                               </div>
+                              {cardLotIssuanceLabel(batch) ? (
+                                <p className="mt-1 max-w-[18rem] text-xs leading-5 text-neutral-500">{cardLotIssuanceLabel(batch)}</p>
+                              ) : null}
                               {batch.notes && (
                                 <p className="mt-1 max-w-[18rem] text-xs leading-5 text-neutral-500">
                                   {batch.notes}
@@ -1386,6 +1397,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                 {([
                   { key: "general", label: "Generale", icon: "document" },
                   { key: "numbering", label: "Numerazione tessere", icon: "cards" },
+                  { key: "annuality", label: "Annualità tessere", icon: "cards" },
                   { key: "signup", label: "Iscrizioni", icon: "user" },
                   { key: "qr", label: "QR iscrizione", icon: "link" },
                   { key: "branding", label: "Branding", icon: "send" },
@@ -1605,6 +1617,19 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                   </>
                 )}
               </div>
+              <section id="sa-setup-sec-annuality" className="sa-setup-section">
+                <div className="sa-setup-section__heading">
+                  <h4>Annualità tessere</h4>
+                  <p>Eccezioni per questa associazione sulle tessere ancora da emettere.</p>
+                </div>
+                {cardYearSettings.settings || setupTab === "annuality" ? (
+                  <OrganizationCardYearSettings state={cardYearSettings} disabled={submitting} />
+                ) : (
+                  <button type="button" className="sa-btn mt-3" onClick={() => setSetupTab("annuality")}>
+                    Gestisci annualità tessere
+                  </button>
+                )}
+              </section>
               <div id="sa-setup-sec-signup" className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
                   Impostazioni iscrizioni
@@ -2216,7 +2241,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
               <button
                 type="submit"
                 className="inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white shadow-subtle transition hover:-translate-y-px hover:bg-brand-dark hover:shadow-card active:translate-y-0 disabled:opacity-50"
-                disabled={submitting}
+                disabled={submitting || cardYearSettings.loading}
               >
                 {submitting ? "Salvataggio..." : modalType === "branding" ? "Salva modifiche" : "Conferma"}
               </button>

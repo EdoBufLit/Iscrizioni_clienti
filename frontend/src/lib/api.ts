@@ -4468,6 +4468,8 @@ export type CardMovement = {
   id: number;
   created_at: string | null;
   year: number;
+  issuance_year?: number | null;
+  effective_issuance_year?: number;
   range_start: number;
   range_end: number;
   range_start_label?: string;
@@ -6688,6 +6690,8 @@ export type OrgBatch = {
   end_label?: string;
   next_no: number;
   year: number;
+  issuance_year?: number | null;
+  effective_issuance_year?: number;
   is_enabled: boolean;
   is_active: boolean;
   status_label: string;
@@ -6706,6 +6710,64 @@ export type OrgBatch = {
   owner_org_name?: string | null;
   is_legacy_fallback_batch?: boolean;
 };
+
+export type OrganizationCardYearBatch = {
+  id: number;
+  year: number;
+  issuance_year: number | null;
+  effective_issuance_year: number;
+  next_year_enabled: boolean;
+  start_no: number;
+  end_no: number;
+  start_label: string;
+  end_label: string;
+  total: number;
+  assigned: number;
+  reserved: number;
+  remaining: number;
+  created_at: string | null;
+  recharge_request_id: number | null;
+  editable: boolean;
+};
+
+export type OrganizationCardYearSettings = {
+  organization_id: number;
+  current_year: number;
+  next_year: number;
+  next_year_expires_on: string;
+  future_requests_next_year: boolean;
+  future_requests_source_year: number | null;
+  batches: OrganizationCardYearBatch[];
+};
+
+export type PatchOrganizationCardYearSettings = {
+  future_requests_next_year?: boolean;
+  batch_id?: number;
+  batch_next_year?: boolean;
+};
+
+export async function fetchOrganizationCardYearSettings(
+  orgId: number,
+): Promise<OrganizationCardYearSettings> {
+  const res = await fetch(`/api/super-admin/organizations/${orgId}/card-year-settings`);
+  if (res.status === 401) throw new AuthError("Not authenticated");
+  if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Impossibile caricare le annualità tessere"));
+  return res.json();
+}
+
+export async function patchOrganizationCardYearSettings(
+  orgId: number,
+  payload: PatchOrganizationCardYearSettings,
+): Promise<OrganizationCardYearSettings> {
+  const res = await fetch(`/api/super-admin/organizations/${orgId}/card-year-settings`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 401) throw new AuthError("Not authenticated");
+  if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Impossibile salvare le annualità tessere"));
+  return res.json();
+}
 
 export type OrganizationNumberingConfig = {
   organization_id: number;
@@ -6754,6 +6816,8 @@ export type CardLotRegistryItem = {
   numbering_scope_id: number | null;
   numbering_scope_name: string | null;
   year: number;
+  issuance_year?: number | null;
+  effective_issuance_year?: number;
   range_start: number;
   range_end: number;
   range_start_label: string;

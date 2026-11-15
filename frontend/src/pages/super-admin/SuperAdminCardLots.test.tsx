@@ -60,6 +60,14 @@ describe("Registro lotti automatici", () => {
     expect(screen.getByText("5 prenotate")).toBeInTheDocument();
   });
 
+  it("mostra l'emissione anticipata mantenendo l'anno di acquisto nel registro", async () => {
+    vi.mocked(api.fetchCardLotRegistry).mockResolvedValue({ items: [{ ...row, issuance_year: 2027, effective_issuance_year: 2027 }], total: 1 });
+    showPage();
+    expect(await screen.findByText("Tessere residue 2027 · scadenza 01/01/2028")).toBeVisible();
+    expect(screen.getByText("Anno 2026")).toBeVisible();
+    expect(screen.getByText("35 disponibili")).toBeVisible();
+  });
+
   it("preserva anno e residuo dei lotti chiusi senza considerarli disponibili", async () => {
     vi.mocked(api.fetchCardLotRegistry).mockResolvedValue({ items: [{ ...row, closed_by_year: true, status_label: "Chiuso per annualità", reserved: 0 }], total: 1 });
     showPage();

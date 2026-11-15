@@ -119,7 +119,7 @@ def eligible_card_batches(db: Session, *, org_ids: list[int], year: int, now: da
         .join(Organization, CardBatch.org_id == Organization.id)
         .where(
             CardBatch.org_id.in_(org_ids),
-            CardBatch.year == year,
+            or_(CardBatch.year == year, CardBatch.issuance_year == year),
             CardBatch.is_enabled.is_(True),
             CardBatch.released_at.is_(None),
         )
