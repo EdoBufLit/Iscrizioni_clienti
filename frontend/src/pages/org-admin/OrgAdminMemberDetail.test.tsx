@@ -99,6 +99,20 @@ describe("OrgAdminMemberDetail", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+  it("preserva anno2027 e scadenza01/01/2028 nell'anteprima del socio emesso in anticipo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
+    apiMocks.fetchMember.mockResolvedValue(makeMember({ card_year: 2027, membership_type: "annual", membership_type_label: "Annuale", valid_until: "2028-01-01T22:59:59" }));
+    const { container } = renderDetail();
+    await screen.findByRole("heading", { name: /Tizia Caia/ });
+    expect(container.querySelector(".member-card-face-front")).toHaveTextContent("2027");
+    expect(container.querySelector(".member-card-face-front")).toHaveTextContent("01/01/2028");
+    expect(container.querySelector(".member-card-face-front")).not.toHaveTextContent("2026");
+    fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));
+    expect(container.querySelector(".member-card-face-back")).toHaveTextContent("2027");
+    expect(container.querySelector(".member-card-face-back")).toHaveTextContent("01/01/2028");
+  });
+
   it("corregge una temporanea scaduta dal dettaglio anche quando i tipi personalizzati sono disattivati", async () => {
     apiMocks.fetchMember.mockResolvedValue(makeMember({ membership_type: "temporary", can_correct_membership_type: true, status: "EXPIRED", is_active: false }));
     apiMocks.correctType.mockResolvedValue(makeMember({ membership_type: "annual", can_correct_membership_type: false }));

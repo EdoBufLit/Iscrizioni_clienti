@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { ASSONAM_LOGO_SRC, getCurrentCardYearLabel } from "../../lib/brand";
 import { buildMemberCardQrImageUrl } from "../../lib/memberCardQr";
+import { formatMemberDate } from "../../lib/memberDates";
 import { GoldenAgeCardBack, GoldenAgeCardFront } from "./GoldenAgeCardArtwork";
 
 export type MemberCardPreviewData = {
@@ -325,7 +326,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
                   </span>
                   {validUntil ? (
                     <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.1em] text-[#c9a8b0] sm:mt-1 sm:text-[10px]">
-                      Scade {new Date(validUntil).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}
+                      Scade {formatMemberDate(validUntil)}
                     </span>
                   ) : null}
                 </span>
@@ -432,7 +433,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-[#c9a8b0]">Scadenza</span>
                     <span className="text-xs font-semibold text-[#fdf6e3]/85 sm:text-sm">
-                      {new Date(validUntil).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}
+                      {formatMemberDate(validUntil)}
                     </span>
                   </span>
                 ) : null}
@@ -448,7 +449,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
         <p id={cardDescriptionId} className="text-xs text-neutral-500">
           Clicca la tessera per vedere {isFlipped ? "il fronte" : "il retro"}.
           <span className="sr-only">
-            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${new Date(validUntil).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}` : ""}.`}
+            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}.`}
           </span>
         </p>
         {verificationUrl && (

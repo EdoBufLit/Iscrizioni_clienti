@@ -17,6 +17,55 @@ from app.services.google_wallet import (
 )
 
 
+def _create_advanced_initial_wallet_member(db):
+    from app.models import AdminUser, CardBatch
+    from app.services.annual_memberships import as_rome_datetime, sync_annual_membership_term
+    from app.services.card_allocation import allocate_next_card
+    from app.services.card_year_settings import update_card_year_settings
+    from app.services.member_membership import apply_membership_defaults
+
+    suffix = uuid.uuid4().hex
+    source_year = as_rome_datetime().year
+    org = Organization(name="Synthetic Golden Age annuality", slug=f"wallet-advanced-{suffix}", is_active=True)
+    db.add(org)
+    db.flush()
+    batch = CardBatch(org_id=org.id, year=source_year, start_no=32129, end_no=32428,
+                      next_no=32129, is_enabled=True)
+    db.add(batch)
+    db.flush()
+    actor = db.query(AdminUser).filter_by(email="admin@assonam.it").one()
+    update_card_year_settings(db, org_id=org.id, actor_admin_id=actor.id,
+                             changes={"batch_id": batch.id, "batch_next_year": True})
+    allocation = allocate_next_card(db, org.id, source_year)
+    member = Member(org_id=org.id, first_name="Annualita", last_name="Anticipata",
+                    email=f"wallet-advanced-{suffix}@example.test", status=MemberStatus.ACTIVE,
+                    card_no=allocation.card_no, card_year=allocation.year, batch_id=allocation.batch_id,
+                    numbering_scope_id=allocation.numbering_scope_id, joined_at=datetime.utcnow())
+    apply_membership_defaults(member=member, org=org, membership_type="annual", reference_time=member.joined_at)
+    db.add(member)
+    db.flush()
+    term = sync_annual_membership_term(db, member, source="membership_payment")
+    db.commit()
+    assert batch.year == source_year and member.card_year == source_year + 1
+    assert term.status == "active"
+    return member
+
+
+def _assert_advanced_wallet_payload(payload, member):
+    from app.services.annual_memberships import annual_membership_expiry_datetime
+    from app.services.card_verification import parse_card_verification_token
+
+    year = member.card_year
+    modules = {item["id"]: item for item in payload["textModulesData"]}
+    assert modules["membership"]["body"] == f"N. {member.card_no} · {year} · Annuale"
+    assert f"01/01/{year + 1}" in modules["validity"]["body"]
+    assert payload["state"] == "ACTIVE"
+    end = datetime.fromisoformat(payload["validTimeInterval"]["end"]["date"].replace("Z", "+00:00"))
+    assert end == annual_membership_expiry_datetime(year)
+    proof = parse_card_verification_token(payload["barcode"]["value"].rsplit("/", 1)[-1])
+    assert proof["card_year"] == year and proof["card_number"] == member.card_no
+
+
 @pytest.fixture
 def db():
     session = SessionLocal()
@@ -277,3 +326,43 @@ def test_google_wallet_object_payload_uses_oasi2_branding_fallback(db, monkeypat
     assert payload["cardTitle"]["defaultValue"]["value"] == "Golden Age Club - Speakeasy"
     assert payload["logo"]["sourceUri"]["uri"].endswith("/static/card-logos/golden-age-wallet-20260921.png")
     assert payload["heroImage"]["sourceUri"]["uri"].endswith("/static/wallet-heroes/golden-age-20260921.png")
+
+
+@pytest.mark.parametrize("remote_exists", [False, True])
+def test_advanced_initial_card_save_link_and_create_or_update_use_issued_year(client, db, monkeypatch, remote_exists):
+    import app.services.google_wallet as wallet_service
+    from app.services.google_wallet_sync import snapshot_wallet_member
+
+    monkeypatch.setenv("GOOGLE_WALLET_ISSUER_ID", "1234567890")
+    _force_public_wallet_urls(monkeypatch)
+    member = _create_advanced_initial_wallet_member(db)
+    snapshot = snapshot_wallet_member(db, member)
+    calls = []
+    signed_payloads = []
+    monkeypatch.setattr(wallet_service, "load_google_wallet_service_account_info", lambda: {"synthetic": True})
+    monkeypatch.setattr(wallet_service, "_get_google_wallet_access_token", lambda _: "synthetic-token")
+    monkeypatch.setattr(wallet_service, "ensure_google_wallet_generic_class", lambda **_: None)
+
+    class Response:
+        status_code = 200 if remote_exists else 404
+        text = "synthetic"
+
+    def provider(**values):
+        calls.append(values)
+        response = Response()
+        if values["method"] != "GET":
+            response.status_code = 200 if remote_exists else 201
+        return response
+
+    def sign(**values):
+        signed_payloads.append(values["object_payload"])
+        return "https://pay.google.com/gp/v/save/synthetic"
+
+    monkeypatch.setattr(wallet_service, "_wallet_request", provider)
+    monkeypatch.setattr(wallet_service, "build_google_wallet_save_link", sign)
+    result = wallet_service.generate_google_wallet_save_link_for_member(snapshot)
+    assert result.object_id.endswith(f".{member.card_year}")
+    assert result.url.endswith("/synthetic")
+    assert [call["method"] for call in calls] == ["GET", "PATCH" if remote_exists else "POST"]
+    assert calls[-1]["payload"] == signed_payloads[0]
+    _assert_advanced_wallet_payload(calls[-1]["payload"], member)

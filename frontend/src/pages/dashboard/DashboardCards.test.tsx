@@ -25,6 +25,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Le mie tessere", () => {
+  it("mostra l'annualità emessa 2027 e la scadenza2028 senza usare l'anno corrente", async () => {
+    vi.mocked(cardsApi.fetchMemberCards).mockResolvedValue({ ...response, items: [{ ...member, card_year: 2027, valid_until: "2028-01-01T22:59:59" }] });
+    mount();
+    expect(await screen.findByText("Tessera 123 · 2027")).toBeVisible();
+    expect(screen.getByText("Scadenza 01/01/2028")).toBeVisible();
+    expect(screen.queryByText("Tessera 123 · 2026")).not.toBeInTheDocument();
+  });
+
   it("elenca tutte le iscrizioni con numero, club, stato e club selezionato", async () => {
     mount();
     const list = await screen.findByRole("list", { name: "Tessere collegate" });

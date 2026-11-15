@@ -372,3 +372,49 @@ def test_old_ack_after_deletion_does_not_restore_personal_snapshot(wallet_member
         record = db.get(GoogleWalletPass, pass_id)
         assert record.payload_json == {"id": record.object_id, "state": "INACTIVE"}
         assert db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one().status == "pending"
+
+
+def test_advanced_initial_card_sync_rebuilds_stale_cache_and_keeps_year_after_lot_flag_disabled(wallet_member, client):
+    from app.models import AdminUser
+    from app.services.card_year_settings import update_card_year_settings
+    from tests.test_google_wallet import _assert_advanced_wallet_payload, _create_advanced_initial_wallet_member
+
+    sync_service.process_wallet_sync_once(sync=lambda **_: None)
+    with SessionLocal() as db:
+        member = _create_advanced_initial_wallet_member(db)
+        member_id, batch_id = member.id, member.batch_id
+        class_id, object_id = sync_service.wallet_identity(member)
+        member.google_wallet_class_id, member.google_wallet_object_id = class_id, object_id
+        stale = {"id": object_id, "state": "ACTIVE", "textModulesData": [
+            {"id": "membership", "body": f"N. {member.card_no} · {member.card_year - 1} · Annuale"},
+            {"id": "validity", "body": f"01/01/{member.card_year}"},
+        ]}
+        record = sync_service.register_wallet_pass(db, member, class_id=class_id, object_id=object_id, payload=stale)
+        record.payload_hash = sync_service._digest(stale)
+        db.commit()
+        pass_id = record.id
+        stale_hash = record.payload_hash
+
+    calls = []
+    assert sync_service.process_wallet_sync_once(sync=lambda **values: calls.append(values))["failed"] == 0
+    delivered = next(call for call in calls if call["object_id"] == object_id)
+    with SessionLocal() as db:
+        member = db.get(Member, member_id)
+        _assert_advanced_wallet_payload(delivered["payload"], member)
+        record = db.get(GoogleWalletPass, pass_id)
+        assert record.payload_hash != stale_hash
+        assert record.payload_json == delivered["payload"]
+        assert record.desired_revision == record.synced_revision
+        actor = db.query(AdminUser).filter_by(email="admin@assonam.it").one()
+        update_card_year_settings(db, org_id=member.org_id, actor_admin_id=actor.id,
+                                 changes={"batch_id": batch_id, "batch_next_year": False})
+        member.last_name = "Aggiornata"
+        db.commit()
+        assert sync_service.wallet_identity(member)[1] == object_id
+
+    calls.clear()
+    assert sync_service.process_wallet_sync_once(sync=lambda **values: calls.append(values))["failed"] == 0
+    delivered = next(call for call in calls if call["object_id"] == object_id)
+    with SessionLocal() as db:
+        _assert_advanced_wallet_payload(delivered["payload"], db.get(Member, member_id))
+        assert delivered["payload"]["header"]["defaultValue"]["value"] == "Annualita Aggiornata"

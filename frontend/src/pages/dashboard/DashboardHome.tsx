@@ -71,6 +71,7 @@ type MemberCardProfileCompat = {
     status?: string | null;
     year?: string | number | null;
     verification_url?: string | null;
+    valid_until?: string | null;
   } | null;
 };
 
@@ -108,7 +109,7 @@ const buildMemberCardDataFromProfile = (
     cardStatus: card?.status ?? compat.card_status ?? profile.status ?? null,
     cardYear: card?.year ?? compat.card_year ?? null,
     membershipTypeLabel: compat.membership_type_label ?? null,
-    validUntil: compat.valid_until ?? null,
+    validUntil: card?.valid_until ?? compat.valid_until ?? null,
     verificationUrl: card?.verification_url ?? compat.card_verification_url ?? null,
   };
 };
@@ -276,7 +277,7 @@ const DashboardHome = () => {
   };
 
   const validCard = Boolean(user && memberAccountStatus(user) === "active" && cardData.cardNumber != null && ["attiva", "active"].includes(String(cardData.cardStatus ?? "").toLowerCase()));
-  const expiry = user?.membership_type === "temporary" ? user.valid_until : membership?.current?.valid_through ?? user?.valid_until;
+  const expiry = user?.membership_type === "temporary" ? cardData.validUntil : membership?.current?.valid_through ?? cardData.validUntil;
   const renewalNeeded = Boolean(membership?.can_renew || membership?.renewal || (!renewalLaunchAvailable() && membership?.is_account_only));
   const renewalYear = membership?.renewal_year ?? membership?.renewal?.membership_year;
   const canSubmitRenewal = Boolean(renewalLaunchAvailable() && membership?.can_renew && (

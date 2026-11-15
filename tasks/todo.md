@@ -6769,3 +6769,20 @@ Specifica: eccezione per associazione gestibile soltanto dal setup Super Admin c
 - Pubblicato commit applicativo `07b06ee25e5e4e4d8fe234ca899771f411851a8e` su Main; [pipeline43736211974](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/43736211974) build/deploy/canary conclusi con successo. Produzione:30 controlli HTTPS/asset con hash della build, schema20261115_01_card_year_override, sette servizi principali healthy senza restart/OOM. Disco50%, inode12%, due volumi persistenti, zero cache build.
 - Attivazione reale del15/11 alle17:38 Europe/Rome: solo associazione6 Golden Age e lotto83. Tutte300 residue non assegnate/prenotate impostate per emissione2027, scadenza01/01/2028; flag nuove richieste attivo solo per2026 e dopo il timestamp di attivazione. Lotto80 conserva34 residue2026.
 - Hash completi uguali prima/dopo sotto lock:3867 soci,3867 termini annuali,16 richieste,4 movimenti e14 altri lotti; zero pagamenti o acquisti temporanei collegati. Impostazioni delle altre associazioni e lotti immutate; un solo audit. Nuova transazione READ ONLY conferma soltanto org6 con regola e soltanto lotto83 anticipato. Nessun invio di messaggi o emissione sintetica in produzione. Server QA locale fermato.
+
+# Piano — coerenza tessere 2027 su tutte le superfici (15 novembre 2026)
+
+Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01/01/2028 su Google Wallet, PDF, area socio, conferme pubbliche, email e viste amministrative; preservare tessere2026 gia emesse. Verificare i dati della tessera effettiva, non anno del lotto o calendario corrente. Collaudo con tessere sintetiche e provider simulati; nessun invio o creazione di tessere su soci reali.
+
+- [x] Tracciare anno/scadenza da allocazione e snapshot fino a Wallet, PDF, API, email e frontend; identificare fallback e cache discordanti.
+- [x] Correggere gli eventuali punti discordanti e aggiungere verifiche mirate su nuova emissione2027 da lotto2026, conservazione delle tessere2026 e storico.
+- [x] Generare tessera sintetica2027 e verificare PDF/render, payload Wallet e viste reali desktop/mobile; review indipendente.
+- [ ] Rilasciare eventuali correzioni applicative e verificare produzione in sola lettura; documentare esito e limiti della verifica Wallet.
+
+### Review
+
+- Verificato anno della tessera persistito2027 distinto dal lotto2026 in Wallet, PDF, PNG, email normale/integrata, API socio e dettagli admin. Nessun errore anno nei renderer backend; Wallet usa snapshot aggiornato e rinnova hash/payload mantenendo identita pass.
+- Correzioni limitate a tre file frontend: formatter condiviso Europe/Rome per tessere Golden Age e generiche e lettura valid_until nested nel riepilogo, inclusa scadenza adiacente. Nessun cambiamento a dati, template grafici o tessere esistenti.
+- Backend completo1370 passati14saltati; Wallet28test e due test end-to-end nuovi su API/PDF/PNG/email/admin. Frontend601test passati, TypeScript/build Vite/PWA riusciti.
+- Cinque scenari browser build reale:390/1440px chiaro/scuro, Europe/Rome, America/Los_Angeles, Pacific/Kiritimati, timestamp naive/date-only e payload nested. Fronte/retro/elenco anno2027scadenza01/01/2028; tessera precedente2026conservata. PDF Golden Age reale di collaudo scaricato dagli endpoint, testo estratto e due pagine renderizzate con Poppler: anno2027su entrambe e scadenza2028sul retro, screenshot verificati. Nessun provider reale.
+- Rilascio in corso; evidenze private in output/card-year-surfaces-20261115.

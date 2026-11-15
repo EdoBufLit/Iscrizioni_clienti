@@ -34,3 +34,13 @@ Commit applicativo `07b06ee25e5e4e4d8fe234ca899771f411851a8e` su Main, [pipeline
 Il 15/11/2026 alle 17:38 Europe/Rome attivate entrambe le opzioni soltanto per Golden Age e sul lotto 83: **300 tessere disponibili, zero già assegnate o prenotate**, emissione 2027 e scadenza 01/01/2028. Il lotto precedente conserva 34 residue 2026. La lettura finale conferma che nessun'altra associazione o lotto ha l'eccezione attiva.
 
 Confronto completo prima/dopo nella transazione: invariati 3867 soci, 3867 termini annuali, 16 richieste, quattro movimenti di magazzino e 14 altri lotti; invariati anche pagamenti, acquisti temporanei e opzioni degli altri tenant. Audit unico e verifica successiva READ ONLY. Nessun messaggio inviato o test di emissione su soci reali. Server QA locale fermato.
+
+## Coerenza di tutte le visualizzazioni
+
+Verifica aggiuntiva richiesta dall'utente: una nuova tessera emessa per il 2027 da un lotto acquistato nel 2026 mantiene **2027** in Google Wallet, PDF fronte/retro, PNG, area socio, elenco tessere, email e dettagli amministrativi. Dove viene mostrata, la scadenza è **01/01/2028**. I renderer backend usano l'anno persistito della tessera o lo snapshot firmato; non ricavano l'anno dal lotto o dal calendario corrente. Le tessere storiche restano riferite alla propria annualità.
+
+Corrette due differenze di visualizzazione nel frontend: il riepilogo ora legge anche la scadenza dentro il blocco dati della tessera; Golden Age e tessere generiche usano lo stesso formatter italiano in Europe/Rome, evitando variazioni dovute al fuso del dispositivo e interpretazioni locali dei timestamp senza timezone.
+
+Google Wallet: test di nuova allocazione 2027, Save, creazione e aggiornamento, QR, intervallo di validità e sync da cache precedente 2026, incluso spegnimento successivo del flag. Verificato il payload inviato a un provider simulato; nessun pass creato o aggiornato su Google per il collaudo.
+
+Verifica finale locale: **1370 test backend passati e 14 saltati, 601 frontend passati**, TypeScript e build produzione riusciti. Cinque scenari browser a 390/1440 px, chiaro/scuro e fusi Europe/Rome, America/Los_Angeles e Pacific/Kiritimati; casi con data senza ora e timestamp senza fuso. PDF Golden Age sintetico scaricato dall'endpoint reale, testo controllato e fronte/retro renderizzati con Poppler e ispezionati. Controllo parallelo della tessera precedente 2026, conservata. Evidenze private in `output/card-year-surfaces-20261115`.

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ASSONAM_LOGO_SRC } from "../../lib/brand";
+import { formatMemberDate } from "../../lib/memberDates";
 
 type FittedTextProps = {
   x: number; y: number; size: number; width: number; children: string;
@@ -74,6 +75,6 @@ export const GoldenAgeCardBack = ({ name, number, year, qrUrl, membershipType, v
     {qrUrl ? <image href={qrUrl} x="278" y="52" width="300" height="300" preserveAspectRatio="xMidYMid meet" /> : <text x="428" y="205" textAnchor="middle" fontSize="23" fill="#574019">QR non disponibile</text>}
     <FittedText x={46} y={411} size={26} width={764} bold>{name}</FittedText>
     <text x="46" y="452" fontSize="22" fill="#d4b45c" fontWeight="700">N. {number} · {year}</text>
-    <FittedText x={46} y={491} size={19} width={764} fill="#c9a8b0">{[membershipType, validUntil ? `Scade ${new Date(validUntil).toLocaleDateString("it-IT")}` : ""].filter(Boolean).join(" · ")}</FittedText>
+    <FittedText x={46} y={491} size={19} width={764} fill="#c9a8b0">{[membershipType, validUntil ? `Scade ${formatMemberDate(validUntil)}` : ""].filter(Boolean).join(" · ")}</FittedText>
   </svg>
 );

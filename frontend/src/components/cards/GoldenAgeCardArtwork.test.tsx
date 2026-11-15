@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemberCardPreview } from "./MemberCardPreview";
 
 const data = {
@@ -11,6 +11,28 @@ const data = {
 };
 
 describe("Golden Age membership card", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["golden-age-club", "2028-01-01"],
+    ["golden-age-club", "2028-01-01T22:59:59"],
+    ["oasi-2", "2028-01-01T22:59:59Z"],
+    ["another-club", "2028-01-01"],
+    ["another-club", "2028-01-01T22:59:59"],
+  ])("shows the issued 2027 card on both faces and the Rome expiry for %s (%s)", (slug, validUntil) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
+    const { container } = render(<MemberCardPreview cardData={{ ...data, organizationSlug: slug, cardYear: 2027, validUntil }} />);
+    const front = container.querySelector(".member-card-face-front")!;
+    const back = container.querySelector(".member-card-face-back")!;
+    expect(front).toHaveTextContent("2027");
+    expect(front).not.toHaveTextContent("2026");
+    fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));
+    expect(back).toHaveTextContent("2027");
+    expect(back).toHaveTextContent("01/01/2028");
+    expect(screen.getByText(/intestata a Giulia Rossi/)).toHaveTextContent("anno 2027, scadenza 01/01/2028");
+  });
+
   it.each(["oasi-2", "golden-age-club"])("keeps the full mark and flip verification for %s", (slug) => {
     const { container } = render(<MemberCardPreview cardData={{ ...data, organizationSlug: slug }} />);
     const logo = container.querySelector('[data-card-logo="golden-age"]');
