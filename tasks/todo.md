@@ -6777,7 +6777,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Tracciare anno/scadenza da allocazione e snapshot fino a Wallet, PDF, API, email e frontend; identificare fallback e cache discordanti.
 - [x] Correggere gli eventuali punti discordanti e aggiungere verifiche mirate su nuova emissione2027 da lotto2026, conservazione delle tessere2026 e storico.
 - [x] Generare tessera sintetica2027 e verificare PDF/render, payload Wallet e viste reali desktop/mobile; review indipendente.
-- [ ] Rilasciare eventuali correzioni applicative e verificare produzione in sola lettura; documentare esito e limiti della verifica Wallet.
+- [x] Rilasciare eventuali correzioni applicative e verificare produzione in sola lettura; documentare esito e limiti della verifica Wallet.
 
 ### Review
 
@@ -6785,4 +6785,5 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Correzioni limitate a tre file frontend: formatter condiviso Europe/Rome per tessere Golden Age e generiche e lettura valid_until nested nel riepilogo, inclusa scadenza adiacente. Nessun cambiamento a dati, template grafici o tessere esistenti.
 - Backend completo1370 passati14saltati; Wallet28test e due test end-to-end nuovi su API/PDF/PNG/email/admin. Frontend601test passati, TypeScript/build Vite/PWA riusciti.
 - Cinque scenari browser build reale:390/1440px chiaro/scuro, Europe/Rome, America/Los_Angeles, Pacific/Kiritimati, timestamp naive/date-only e payload nested. Fronte/retro/elenco anno2027scadenza01/01/2028; tessera precedente2026conservata. PDF Golden Age reale di collaudo scaricato dagli endpoint, testo estratto e due pagine renderizzate con Poppler: anno2027su entrambe e scadenza2028sul retro, screenshot verificati. Nessun provider reale.
-- Rilascio in corso; evidenze private in output/card-year-surfaces-20261115.
+- Pubblicato commit applicativo `f29954f04b6b8217df5e2b4fa03f0cc8432b82a4` su Main. [Pipeline43738039371](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/43738039371) build/deploy/canary completati con successo. Produzione:48 controlli HTTPS/asset con hash della build locale, sette servizi principali healthy senza restart/OOM, schema invariato20261115_01_card_year_override. Disco51%, inode13%, due volumi persistenti, zero cache build.
+- Verifica READ ONLY dopo deploy: sola associazione6 con regola2026 e timestamp attivazione originale, solo lotto83 con emissione2027, un solo audit impostazioni e nessuna tessera sintetica emessa nel lotto reale. Oggetto email e asset Wallet reali senza anno2026 fisso. Nessun invio o chiamata reale a Google per i test: verificati payload Save/POST/PATCH/sync con provider simulato. Evidenze private in output/card-year-surfaces-20261115; server QA fermato.
