@@ -1,3 +1,21 @@
+## Piano (Scansioni di fila con lettore QR esterno - 27 novembre 2026)
+
+- [x] Individuare dove l'inserimento URL perde il focus e si chiude dopo ogni registrazione.
+- [x] Esporre una modalità Lettore QR esterno in Scanner Live. Mettere a fuoco il campo alla selezione e svuotarlo al momento dell'invio, lasciando ricevere la tessera successiva mentre il server elabora la precedente.
+- [x] Elaborare gli invii uno alla volta usando la registrazione esistente. Verificare errori, duplicati, input durante una risposta lenta, ingresso e uscita dalla modalità e assenza di richieste webcam.
+- [x] Verificare il flusso sulla build reale con input da tastiera su laptop e telefono, eseguire test e build e documentare l'esito.
+- [ ] Pubblicare su Main e verificare la pipeline, lo stato di salute e la build di Presenze distribuita in produzione.
+
+### Verifica del piano
+
+- La registrazione attuale azzera e chiude il campo nell'esito della richiesta. Il nuovo campo deve svuotarsi solo al proprio invio, preservando i caratteri della tessera successiva anche se arriva una risposta nel frattempo.
+- Usare l'invio nativo del modulo tramite Invio o Registra, con focus limitato al campo dedicato. Ogni verifica mantiene lo stesso endpoint e gli esiti di Presenze.
+
+### Review
+
+- Collaudo Edge con build di produzione e database SQLite sintetico a 1366 × 768, 1280 × 600 e 320 × 568. Due QR inviati con Invio mentre la prima richiesta era trattenuta sono stati registrati in ordine. Una terza lettura già digitata è rimasta nel campo e il pulsante Registra ha restituito il rifiuto atteso. Verificati duplicato, focus dopo esito e zero richieste webcam.
+- Build di produzione e 604 test frontend superati. Verifica locale su Main con digitazione simulata.
+
 ## Piano (Riquadro responsive del lettore QR presenze - 27 novembre 2026)
 
 - [x] Individuare la causa della guida rettangolare e verificare il percorso già disponibile per i lettori esterni in modalità tastiera.

@@ -130,6 +130,100 @@ describe("OrgAdminAttendance camera startup", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("processes consecutive external scans in order without losing the next input or opening the camera", async () => {
+    const firstResult = {
+      created: true,
+      item: {
+        id: 1,
+        member_id: 1,
+        member_name: "Laura Bianchi",
+        card_no: 42,
+        card_year: 2026,
+        membership_type: "annual",
+        attendance_date: "2026-11-27",
+        checked_in_at: "2026-11-27T20:00:00Z",
+      },
+    };
+    let finishFirstScan!: (result: typeof firstResult) => void;
+    mocks.checkIn
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirstScan = resolve; }))
+      .mockResolvedValueOnce({ ...firstResult, item: { ...firstResult.item, id: 2, member_name: "Mario Rossi" } })
+      .mockResolvedValueOnce({ ...firstResult, created: false });
+    mocks.fetchAttendances.mockResolvedValue({ items: [firstResult.item], total: 1 });
+
+    render(<OrgAdminAttendancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Usa lettore QR esterno" }));
+    const input = screen.getByRole("textbox", { name: "QR della tessera" });
+    const register = screen.getByRole("button", { name: "Registra" });
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Avvia fotocamera" })).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "https://assonam.it/api/cards/verify/first.signature" } });
+    fireEvent.click(register);
+    await waitFor(() => expect(mocks.checkIn).toHaveBeenCalledExactlyOnceWith("first.signature"));
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+
+    fireEvent.change(input, { target: { value: "https://assonam.it/api/cards/verify/second.signature" } });
+    fireEvent.click(register);
+    fireEvent.change(input, { target: { value: "https://assonam.it/api/cards/verify/first.signature" } });
+    expect(screen.getByText("Tessere in elaborazione: 2")).toBeInTheDocument();
+    expect(mocks.checkIn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("tab", { name: /Storico Presenze/ })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /Vedi registro/ })).toBeDisabled();
+
+    await act(async () => finishFirstScan(firstResult));
+    expect(await screen.findByText("Mario Rossi")).toBeInTheDocument();
+    expect(mocks.checkIn.mock.calls).toEqual([["first.signature"], ["second.signature"]]);
+    expect(input).toHaveValue("https://assonam.it/api/cards/verify/first.signature");
+    expect(input).toHaveFocus();
+
+    fireEvent.click(register);
+    expect(await screen.findByText(/Già entrato alle/)).toBeInTheDocument();
+    expect(mocks.checkIn).toHaveBeenLastCalledWith("first.signature");
+    expect(input).toHaveValue("");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Passa alla fotocamera" })).toBeEnabled());
+    expect(screen.getByRole("button", { name: /Vedi registro/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Passa alla fotocamera" }));
+    expect(screen.getByRole("button", { name: "Avvia fotocamera" })).toBeInTheDocument();
+    expect(mocks.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it("keeps the external field ready after a rejected card", async () => {
+    mocks.checkIn.mockRejectedValue(new Error("Tessera scaduta"));
+    render(<OrgAdminAttendancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Usa lettore QR esterno" }));
+    const input = screen.getByRole("textbox", { name: "QR della tessera" });
+    const register = screen.getByRole("button", { name: "Registra" });
+
+    fireEvent.change(input, { target: { value: "https://assonam.it/api/cards/verify/expired.signature" } });
+    fireEvent.click(register);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tessera scaduta");
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+    await screen.findByText("Pronto per la scansione");
+
+    fireEvent.change(input, { target: { value: "https://example.org/menu" } });
+    fireEvent.click(register);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Questo QR non è una tessera ASSONAM"));
+    expect(input).toHaveFocus();
+    expect(mocks.checkIn).toHaveBeenCalledExactlyOnceWith("expired.signature");
+  });
+
+  it("releases a pending camera request when entering external reader mode", async () => {
+    let allowCamera!: (stream: unknown) => void;
+    mocks.getUserMedia.mockReturnValue(new Promise(resolve => { allowCamera = resolve; }));
+    render(<OrgAdminAttendancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Avvia fotocamera" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usa lettore QR esterno" }));
+    allowCamera({ getTracks: () => [{ stop: mocks.trackStop }] });
+
+    await waitFor(() => expect(mocks.trackStop).toHaveBeenCalledTimes(1));
+    expect(mocks.decodeFromStream).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "QR della tessera" })).toHaveFocus();
+  });
+
   it("gives actionable browser and phone guidance when access is not authorized", async () => {
     mocks.getUserMedia.mockRejectedValue(
       new DOMException("Permission denied", "NotAllowedError"),

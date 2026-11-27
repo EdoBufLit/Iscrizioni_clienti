@@ -64,8 +64,8 @@ const OrgAdminAttendancePage = () => {
   const [listError, setListError] = useState("");
   const [scannerState, setScannerState] = useState<"idle" | "starting" | "scanning">("idle");
   const [scanError, setScanError] = useState("");
-  const [manualValue, setManualValue] = useState("");
-  const [showManualUrl, setShowManualUrl] = useState(false);
+  const [externalReaderActive, setExternalReaderActive] = useState(false);
+  const [pendingExternalScans, setPendingExternalScans] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"live" | "history">("live");
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -78,6 +78,8 @@ const OrgAdminAttendancePage = () => {
   const [seatingBooking, setSeatingBooking] = useState(false);
   const seatingLock = useRef(false);
   const [seatingError, setSeatingError] = useState<{ bookingId: number; message: string } | null>(null);
+  const externalQrInputRef = useRef<HTMLInputElement | null>(null);
+  const externalScanQueueRef = useRef(Promise.resolve());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scannerControlsRef = useRef<IScannerControls | null>(null);
   const scanLockedRef = useRef(false);
@@ -131,7 +133,6 @@ const OrgAdminAttendancePage = () => {
       if (scanLockedRef.current) return;
       const token = extractMemberCardVerificationToken(rawValue);
       if (!token) {
-        stopScanner();
         navigator.vibrate?.([180, 80, 180]);
         setScanError(UNRECOGNIZED_MEMBER_CARD_QR_MESSAGE);
         return;
@@ -139,7 +140,6 @@ const OrgAdminAttendancePage = () => {
       scanLockedRef.current = true;
       setSubmitting(true);
       setScanError("");
-      stopScanner();
       try {
         const response = await checkInOrgAdminAttendance(token);
         setLastResult(response);
@@ -148,8 +148,6 @@ const OrgAdminAttendancePage = () => {
         } else {
           navigator.vibrate?.(60);
         }
-        setManualValue("");
-        setShowManualUrl(false);
         setSelectedDay(response.item.attendance_date);
         await loadAttendances(response.item.attendance_date, search);
       } catch (error) {
@@ -163,16 +161,16 @@ const OrgAdminAttendancePage = () => {
         scanLockedRef.current = false;
       }
     },
-    [loadAttendances, search, stopScanner],
+    [loadAttendances, search],
   );
 
   const startScanner = useCallback(async () => {
+    if (scanLockedRef.current) return;
     stopScanner();
     const scannerSession = scannerSessionRef.current;
     setLastResult(null);
     setScanError("");
     setScannerState("starting");
-    scanLockedRef.current = false;
     let pendingStream: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -215,6 +213,7 @@ const OrgAdminAttendancePage = () => {
         (result, error) => {
           if (scannerSession !== scannerSessionRef.current) return;
           if (result && !scanLockedRef.current) {
+            stopScanner();
             void registerPresence(result.getText());
           } else if (error && !isRetryableQrScanError(error)) {
             stopScanner();
@@ -237,9 +236,19 @@ const OrgAdminAttendancePage = () => {
     }
   }, [registerPresence, stopScanner]);
 
-  const handleManualSubmit = (event: FormEvent) => {
+  const handleExternalSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void registerPresence(manualValue);
+    const input = externalQrInputRef.current;
+    const rawValue = input?.value.trim();
+    if (!input || !rawValue) return;
+
+    // Clear the submitted QR immediately so the next scan can start while it is checked.
+    input.value = "";
+    input.focus();
+    setPendingExternalScans((count) => count + 1);
+    externalScanQueueRef.current = externalScanQueueRef.current
+      .then(() => registerPresence(rawValue))
+      .finally(() => setPendingExternalScans((count) => count - 1));
   };
 
   const handleMemberRegistered = (response: {
@@ -279,6 +288,7 @@ const OrgAdminAttendancePage = () => {
   };
 
   const recentItems = items.slice(0, 3);
+  const scanBusy = submitting || pendingExternalScans > 0;
 
   return (
     <div className="container-shell org-admin-mobile-page org-admin-attendance-page py-10 space-y-4">
@@ -328,6 +338,7 @@ const OrgAdminAttendancePage = () => {
           role="tab"
           aria-selected={activeTab === "history"}
           className={`org-admin-attendance-tab ${activeTab === "history" ? "is-active" : ""}`}
+          disabled={pendingExternalScans > 0}
           onClick={() => {
             stopScanner();
             setActiveTab("history");
@@ -343,15 +354,64 @@ const OrgAdminAttendancePage = () => {
 
       {activeTab === "live" ? (
         <div className="org-admin-attendance-live mx-auto max-w-xl space-y-3">
-          <div className="org-admin-attendance-live__counter" aria-live="polite">
-            <span className="org-admin-attendance-live__pulse" aria-hidden="true" />
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--oa-muted)]">Ingressi stasera:</span>
-            <strong className="text-sm font-bold text-[var(--oa-text)]">
-              {total} {total === 1 ? "socio" : "soci"}
-            </strong>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="org-admin-attendance-live__counter" aria-live="polite">
+              <span className="org-admin-attendance-live__pulse" aria-hidden="true" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--oa-muted)]">Ingressi stasera:</span>
+              <strong className="text-sm font-bold text-[var(--oa-text)]">
+                {total} {total === 1 ? "socio" : "soci"}
+              </strong>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary !min-h-9 !px-3 !py-1.5 text-xs"
+              onClick={() => {
+                stopScanner();
+                setScanError("");
+                setExternalReaderActive(!externalReaderActive);
+              }}
+              disabled={scanBusy}
+            >
+              {externalReaderActive ? "Passa alla fotocamera" : "Usa lettore QR esterno"}
+            </button>
           </div>
 
-          <div className="attendance-scanner-preview relative overflow-hidden rounded-2xl border border-[var(--oa-line-strong)] bg-slate-950">
+          {externalReaderActive ? (
+            <form
+              className="rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel)] p-4"
+              onSubmit={handleExternalSubmit}
+            >
+              <label htmlFor="attendance-qr-value" className="text-sm font-bold text-[var(--oa-text)]">
+                QR della tessera
+              </label>
+              <p id="attendance-qr-help" className="mt-1 text-sm text-[var(--oa-muted)]">
+                Scansiona la tessera o incolla il link. Se serve, conferma con Invio o Registra.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <input
+                  ref={externalQrInputRef}
+                  id="attendance-qr-value"
+                  className="theme-input min-w-0 flex-1"
+                  aria-describedby="attendance-qr-help"
+                  autoFocus
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <button type="submit" className="btn-primary shrink-0 !px-3 text-sm">
+                  Registra
+                </button>
+              </div>
+              <p role="status" className="mt-2 text-xs font-semibold text-[var(--oa-muted)]">
+                {pendingExternalScans > 0
+                  ? `Tessere in elaborazione: ${pendingExternalScans}`
+                  : "Pronto per la scansione"}
+              </p>
+            </form>
+          ) : null}
+
+          <div hidden={externalReaderActive} className="attendance-scanner-preview relative overflow-hidden rounded-2xl border border-[var(--oa-line-strong)] bg-slate-950">
             <video
               ref={videoRef}
               className="absolute inset-0 h-full w-full object-cover"
@@ -403,7 +463,7 @@ const OrgAdminAttendancePage = () => {
             type="button"
             aria-label="Cerca socio"
             className="org-admin-attendance-search-trigger"
-            disabled={submitting}
+            disabled={scanBusy}
             onClick={() => {
               stopScanner();
               setScanError("");
@@ -457,7 +517,11 @@ const OrgAdminAttendancePage = () => {
                 <button
                   type="button"
                   className="btn-secondary !min-h-8 shrink-0 !rounded-lg !px-2.5 !py-1 !text-xs font-bold"
-                  onClick={() => void startScanner()}
+                  onClick={() => {
+                    if (externalReaderActive) externalQrInputRef.current?.focus();
+                    else void startScanner();
+                  }}
+                  disabled={!externalReaderActive && submitting}
                 >
                   Scansiona
                 </button>
@@ -525,6 +589,7 @@ const OrgAdminAttendancePage = () => {
                 <button
                   type="button"
                   className="text-xs font-semibold text-[var(--oa-brand-strong)] hover:underline"
+                  disabled={pendingExternalScans > 0}
                   onClick={() => {
                     stopScanner();
                     setActiveTab("history");
@@ -551,41 +616,6 @@ const OrgAdminAttendancePage = () => {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-
-          <div className="pt-1 text-center">
-            {!showManualUrl ? (
-              <button
-                type="button"
-                className="text-[11px] font-medium text-[var(--oa-muted)] underline underline-offset-2 hover:text-[var(--oa-text)]"
-                onClick={() => setShowManualUrl(true)}
-              >
-                Inserimento manuale URL
-              </button>
-            ) : (
-              <form className="rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel)] p-3 text-left" onSubmit={handleManualSubmit}>
-                <label htmlFor="attendance-qr-value" className="text-xs font-semibold text-[var(--oa-muted)]">
-                  Incolla il link della tessera
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    id="attendance-qr-value"
-                    className="theme-input min-w-0 flex-1 !py-1.5 text-xs"
-                    value={manualValue}
-                    onChange={(event) => setManualValue(event.target.value)}
-                    placeholder="https://.../api/cards/verify/..."
-                    autoComplete="off"
-                  />
-                  <button
-                    className="btn-secondary !min-h-8 !px-3 !py-1.5 text-xs"
-                    type="submit"
-                    disabled={submitting || manualValue.trim().length < 20}
-                  >
-                    {submitting ? "..." : "Registra"}
-                  </button>
-                </div>
-              </form>
             )}
           </div>
         </div>
