@@ -351,10 +351,10 @@ const OrgAdminAttendancePage = () => {
             </strong>
           </div>
 
-          <div className="org-admin-attendance-camera-box relative overflow-hidden rounded-2xl border border-[var(--oa-line-strong)] bg-slate-950">
+          <div className="attendance-scanner-preview relative overflow-hidden rounded-2xl border border-[var(--oa-line-strong)] bg-slate-950">
             <video
               ref={videoRef}
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
               muted
               playsInline
               aria-label="Anteprima fotocamera per la scansione QR"
@@ -381,7 +381,7 @@ const OrgAdminAttendancePage = () => {
             ) : (
               <>
                 <div
-                  className="attendance-scanner-frame pointer-events-none absolute inset-[14%] border-2"
+                  className="attendance-scanner-frame pointer-events-none absolute border-2"
                   data-testid="attendance-scanner-frame"
                   style={{ backgroundColor: "transparent" }}
                   aria-hidden="true"

@@ -1,3 +1,21 @@
+## Piano (Riquadro responsive del lettore QR presenze - 27 novembre 2026)
+
+- [x] Individuare la causa della guida rettangolare e verificare il percorso già disponibile per i lettori esterni in modalità tastiera.
+- [x] Rendere quadrate e centrate anteprima e guida sia in Scanner Live sia nella postazione dedicata. Limitare il lato rispetto allo spazio disponibile e all'altezza della finestra, mantenendo libero il comando di arresto.
+- [x] Misurare anteprima e guida in Chromium su laptop e telefono, verificare scansione webcam con QR sintetico e invio da lettore in modalità tastiera nel campo URL. Eseguire la suite frontend e la build.
+- [ ] Pubblicare su Main, seguire il deploy fino al canary finale e verificare gli asset del lettore e lo stato di salute in produzione.
+
+### Verifica del piano
+
+- Le altezze fisse del lettore Org Admin producono un riquadro largo e basso. La postazione dedicata forza un rapporto 4:3. Una regola condivisa può adattare il lato senza modificare il frame acquisito da ZXing.
+- Org Admin accetta già il testo del QR tramite il campo URL. Verificare l'invio con Invio e tramite pulsante sul flusso esistente.
+
+### Review
+
+- Collaudo in Edge sulla build di produzione e su un database SQLite sintetico. Nove configurazioni di viewport e tema, con scansione ZXing e check-in su entrambi i percorsi. Anteprima e guida quadrate e centrate, senza overflow orizzontale. A 1366 × 768 l'anteprima misura 416 × 416 px e la guida Org Admin circa 298 × 298 px. Il comando di arresto è visibile anche a 1280 × 600.
+- In Scanner Live, un QR digitato nel campo URL registra la presenza sia con Invio sia con Registra, a fotocamera spenta. L'hardware del cliente non era disponibile per la prova.
+- Build di produzione e 601 test frontend superati. Modifica verificata in locale su Main.
+
 ## Plan (Ricerca e filtri soci Super Admin/Org Admin - Nov 13, 2026)
 - [x] Riprodurre ricerca prima del cambio stato, cambio stato prima della ricerca, Tutti/Scaduti, reset e risposte fuori ordine nei due ruoli.
 - [x] Confrontare API live READ ONLY, cache e stato frontend per distinguere filtri errati da risultati obsoleti.

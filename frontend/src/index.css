@@ -72,7 +72,22 @@
   padding-right: clamp(1rem, 2vw, 2rem);
 }
 
-.attendance-station-scanner-frame {
+.attendance-scanner-preview {
+  width: min(100%, clamp(14rem, 50svh, 26rem));
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .attendance-scanner-preview {
+    /* Reserve room for the desktop page header and scanner controls. */
+    width: min(100%, clamp(14rem, calc(100svh - 21rem), 26rem));
+  }
+}
+
+.attendance-scanner-frame {
+  /* Keep the square guide clear of the camera controls at the bottom. */
+  inset: max(14%, 3.25rem);
   border-color: #6ee7b7;
   border-radius: 1.25rem;
   background: transparent;
@@ -5356,10 +5371,6 @@ body.dashboard-perf-mode .surface-strong:hover {
     border-radius: 0.6rem !important;
     padding: 0 0.65rem !important;
   }
-
-  .org-admin-v2 .org-admin-attendance-camera-box {
-    height: clamp(152px, 22vh, 200px);
-  }
 }
 
 .org-admin-v2 .org-admin-attendance-tabs {
@@ -5423,10 +5434,6 @@ body.dashboard-perf-mode .surface-strong:hover {
   border-radius: 999px;
   background: #10b981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
-}
-
-.org-admin-v2 .org-admin-attendance-camera-box {
-  height: clamp(175px, 28vh, 250px);
 }
 
 /* Fixed search dialog must not inherit the page's sibling spacing. */

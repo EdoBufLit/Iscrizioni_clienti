@@ -292,17 +292,17 @@ export default function AttendanceStationScanner() {
                 </div>
               </div>
 
-              <div className="relative aspect-[4/3] overflow-hidden bg-slate-950 sm:mx-6 sm:mb-6 sm:rounded-[1.15rem]">
+              <div className="attendance-scanner-preview relative overflow-hidden bg-slate-950 sm:mb-6 sm:rounded-[1.15rem]">
                 <video
                   ref={videoRef}
-                  className="h-full w-full object-cover"
+                  className="absolute inset-0 h-full w-full object-cover"
                   muted
                   playsInline
                   aria-label="Anteprima fotocamera per il controllo tessere"
                 />
                 {scannerState === "scanning" ? (
                   <div
-                    className="attendance-station-scanner-frame pointer-events-none absolute inset-[14%] border-2"
+                    className="attendance-scanner-frame pointer-events-none absolute border-2"
                     data-testid="attendance-station-scanner-frame"
                     aria-hidden="true"
                   />
