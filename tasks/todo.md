@@ -3,7 +3,7 @@
 - [x] Individuare la causa della guida rettangolare e verificare il percorso già disponibile per i lettori esterni in modalità tastiera.
 - [x] Rendere quadrate e centrate anteprima e guida sia in Scanner Live sia nella postazione dedicata. Limitare il lato rispetto allo spazio disponibile e all'altezza della finestra, mantenendo libero il comando di arresto.
 - [x] Misurare anteprima e guida in Chromium su laptop e telefono, verificare scansione webcam con QR sintetico e invio da lettore in modalità tastiera nel campo URL. Eseguire la suite frontend e la build.
-- [ ] Pubblicare su Main, seguire il deploy fino al canary finale e verificare gli asset del lettore e lo stato di salute in produzione.
+- [x] Pubblicare su Main, seguire il deploy fino al canary finale e verificare gli asset del lettore e lo stato di salute in produzione.
 
 ### Verifica del piano
 
@@ -15,6 +15,7 @@
 - Collaudo in Edge sulla build di produzione e su un database SQLite sintetico. Nove configurazioni di viewport e tema, con scansione ZXing e check-in su entrambi i percorsi. Anteprima e guida quadrate e centrate, senza overflow orizzontale. A 1366 × 768 l'anteprima misura 416 × 416 px e la guida Org Admin circa 298 × 298 px. Il comando di arresto è visibile anche a 1280 × 600.
 - In Scanner Live, un QR digitato nel campo URL registra la presenza sia con Invio sia con Registra, a fotocamera spenta. L'hardware del cliente non era disponibile per la prova.
 - Build di produzione e 601 test frontend superati. Modifica verificata in locale su Main.
+- Rilascio del commit `1556a92` completato alle 20:37:31 Europe/Rome con il canary finale riuscito. Verificati otto URL HTTPS, inclusi lo stato di salute del database e gli asset dei due scanner con hash identici alla build. Il container web corrisponde al commit distribuito, risulta healthy e ha zero riavvii. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46057162017)
 
 ## Plan (Ricerca e filtri soci Super Admin/Org Admin - Nov 13, 2026)
 - [x] Riprodurre ricerca prima del cambio stato, cambio stato prima della ricerca, Tutti/Scaduti, reset e risposte fuori ordine nei due ruoli.
