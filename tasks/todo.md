@@ -4,7 +4,7 @@
 - [x] Esporre una modalità Lettore QR esterno in Scanner Live. Mettere a fuoco il campo alla selezione e svuotarlo al momento dell'invio, lasciando ricevere la tessera successiva mentre il server elabora la precedente.
 - [x] Elaborare gli invii uno alla volta usando la registrazione esistente. Verificare errori, duplicati, input durante una risposta lenta, ingresso e uscita dalla modalità e assenza di richieste webcam.
 - [x] Verificare il flusso sulla build reale con input da tastiera su laptop e telefono, eseguire test e build e documentare l'esito.
-- [ ] Pubblicare su Main e verificare la pipeline, lo stato di salute e la build di Presenze distribuita in produzione.
+- [x] Pubblicare su Main e verificare la pipeline, lo stato di salute e la build di Presenze distribuita in produzione.
 
 ### Verifica del piano
 
@@ -15,6 +15,7 @@
 
 - Collaudo Edge con build di produzione e database SQLite sintetico a 1366 × 768, 1280 × 600 e 320 × 568. Due QR inviati con Invio mentre la prima richiesta era trattenuta sono stati registrati in ordine. Una terza lettura già digitata è rimasta nel campo e il pulsante Registra ha restituito il rifiuto atteso. Verificati duplicato, focus dopo esito e zero richieste webcam.
 - Build di produzione e 604 test frontend superati. Verifica locale su Main con digitazione simulata.
+- Rilascio del commit `081aba6` completato il 28 novembre alle 00:36 Europe/Rome. Canary finale riuscito. Otto verifiche HTTPS superate, inclusi lo stato del database e gli asset con hash identici alla build collaudata. Il container web risulta healthy e ha zero riavvii. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46082757216)
 
 ## Piano (Riquadro responsive del lettore QR presenze - 27 novembre 2026)
 
