@@ -6850,5 +6850,12 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 
 - [x] Verificare chiave, certificato, catena WWDR G4 e firma CMS con i file forniti.
 - [x] Caricare le credenziali su Hetzner e oscurare i link firmati nei log di accesso del proxy.
-- [ ] Abilitare Apple Wallet e pubblicare l’integrazione su Main con il deploy automatico.
-- [ ] Verificare migrazione, servizi, firma del pacchetto in produzione e accesso ai download.
+- [x] Abilitare Apple Wallet e pubblicare l’integrazione su Main con il deploy automatico.
+- [x] Verificare migrazione, servizi, firma del pacchetto in produzione e accesso ai download.
+
+### Review
+
+- Caricati i tre PEM in `/opt/assonam/app/secrets/apple_wallet/`, directory con permessi `0700` e file `0600`. Montaggi in sola lettura verificati nel web e nel worker pagamenti. Certificato ASSONAM verificato fino al 31 dicembre 2027.
+- Attivata la variabile Actions `APPLE_WALLET_ENABLED=true`. Release `6a1e648` completata il 1 dicembre alle 21:38 Europe/Rome. Migrazione `20261201_01_apple_wallet` applicata e canary finale superato. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46738248620)
+- In produzione verificati MIME, seriale, manifest, firma CMS con catena WWDR G4 e stato del QR di una tessera attiva, senza registrare i dati del socio. Verificati badge ufficiali via HTTPS, rifiuto delle richieste senza sessione o autorizzazione valida e omissione dei link Wallet dall’access log Nginx.
+- Nove servizi healthy e PostgreSQL in esecuzione. HTTPS `/health` HTTP 200 con database raggiungibile. Disco al 53%, inode al 12% e cache di build Docker a zero. La prova di aggiunta su iPhone resta da eseguire su dispositivo.
