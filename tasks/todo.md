@@ -6859,3 +6859,26 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Attivata la variabile Actions `APPLE_WALLET_ENABLED=true`. Release `6a1e648` completata il 1 dicembre alle 21:38 Europe/Rome. Migrazione `20261201_01_apple_wallet` applicata e canary finale superato. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46738248620)
 - In produzione verificati MIME, seriale, manifest, firma CMS con catena WWDR G4 e stato del QR di una tessera attiva, senza registrare i dati del socio. Verificati badge ufficiali via HTTPS, rifiuto delle richieste senza sessione o autorizzazione valida e omissione dei link Wallet dall’access log Nginx.
 - Nove servizi healthy e PostgreSQL in esecuzione. HTTPS `/health` HTTP 200 con database raggiungibile. Disco al 53%, inode al 12% e cache di build Docker a zero. La prova di aggiunta su iPhone resta da eseguire su dispositivo.
+
+## Piano (Tessera di prova Apple Wallet per iPhone - 1 dicembre 2026)
+
+- [x] Firmare un pass dimostrativo con dati fittizi e QR di collaudo.
+- [x] Servire il pass da un link HTTPS temporaneo, con rimozione programmata del file.
+- [x] Verificare manifest e firma CMS, download HTTPS e scadenza del link.
+
+### Review
+
+- Pass dimostrativo firmato con il certificato ASSONAM in produzione. OpenSSL ha verificato la firma CMS con WWDR G4. QR dimostrativo e seriale distinto dalle tessere dei soci.
+- Download pubblico HTTPS verificato con HEAD e GET, tipo MIME PassKit, nome file, cache disattivata ed hash identico al pass firmato. Link senza firma e scaduti rifiutati. Link disponibile fino alle 21:49 del 2 dicembre, ora di Roma, con pulizia del file e del percorso programmata sul server.
+
+## Piano (Resa del badge Apple Wallet nelle email e nell’area socio - 1 dicembre 2026)
+
+- [x] Confrontare gli asset usati nelle email e nell’area socio e verificare il trasporto delle immagini nelle email tessera.
+- [x] Allineare il badge HTML al disegno ufficiale e adattare la resa a email, desktop e mobile.
+- [x] Verificare le email generate, le schermate dell’area socio, il download e i test di regressione.
+
+### Review
+
+- L’email usa un PNG 3× rasterizzato dallo stesso SVG ufficiale italiano dell’area socio. Badge incluso come immagine multipart inline con dimensioni 139 × 44 e link di testo «Apri su iPhone» leggibile anche con immagini bloccate. Verificata la struttura SMTP e Cloudflare REST con un messaggio di collaudo.
+- Email e area socio ispezionate in Edge a 320, 390 e 1280 px in tema chiaro e scuro con dati sintetici. Verificati proporzioni, font, fallback email, disponibilità offline e download della tessera tramite navigazione dall’area socio.
+- Verifiche automatiche riuscite con 45 test backend mirati, 610 test frontend e build di produzione.

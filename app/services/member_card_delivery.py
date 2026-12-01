@@ -10,7 +10,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.email_templates.member_card_email import build_member_card_email
+from app.email_templates.member_card_email import apple_wallet_email_badge_source, build_member_card_email
 from app.models import DocStatus, Member, MemberDocument, Organization, TokenType
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.card_verification import build_card_verification_token
@@ -280,6 +280,10 @@ def _enqueue_member_card_ready_email(
             }
         )
 
+    apple_wallet_add_url = apple_wallet_download_url(member, backend_base_url=backend_base_url, for_email=True)
+    apple_wallet_badge_url = apple_wallet_email_badge_source(
+        apple_wallet_add_url, frontend_base_url=frontend_base_url, inline_images=inline_images
+    )
     text_body, html_body = build_member_card_email(
         member_full_name=full_name,
         organization_name=org.name,
@@ -299,8 +303,8 @@ def _enqueue_member_card_ready_email(
         header_subtitle=header_subtitle,
         access_email_hint=member.email,
         google_wallet_add_url=wallet_add_url,
-        apple_wallet_add_url=apple_wallet_download_url(member, backend_base_url=backend_base_url, for_email=True),
-        apple_wallet_badge_url=f"{frontend_base_url.rstrip('/')}/apple-wallet-badge-it.png",
+        apple_wallet_add_url=apple_wallet_add_url,
+        apple_wallet_badge_url=apple_wallet_badge_url,
         card_view_url=card_view_url,
         statute_url=statute_url,
     )

@@ -24,10 +24,11 @@ describe("Riepilogo socio", () => {
   it("mantiene QR e tessera offline senza richieste ausiliarie o azioni che richiedono rete", async () => {
     vi.mocked(api.fetchMemberMembership).mockRejectedValue(new TypeError("Failed to fetch"));
     vi.mocked(api.fetchMemberNotifications).mockRejectedValue(new TypeError("Failed to fetch"));
-    mount(member, vi.fn(), true);
+    mount({ ...member, apple_wallet_available: true }, vi.fn(), true);
     fireEvent.click(screen.getByRole("button", { name: "Mostra QR" }));
     expect(screen.getByText("QR tessera")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Aggiungi a Google Wallet" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Aggiungi a Apple Wallet" })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     expect(api.fetchMemberMembership).not.toHaveBeenCalled();
     expect(api.fetchMemberNotifications).not.toHaveBeenCalled();
@@ -44,6 +45,8 @@ describe("Riepilogo socio", () => {
     await waitFor(() => expect(api.fetchMemberMembership).toHaveBeenCalledOnce());
     expect(screen.getByRole("link", { name: "Aggiungi a Apple Wallet" }))
       .toHaveAttribute("href", "/api/me/wallet/apple/pass");
+    expect(screen.getByRole("img", { name: "Aggiungi a Apple Wallet" }))
+      .toHaveAttribute("src", "/apple-wallet-badge-it.svg");
     expect(screen.getByRole("button", { name: "Aggiungi a Google Wallet" })).toBeVisible();
   });
   it("presenta per prima la tessera e nasconde temporanea e riepiloghi ripetuti se valida", async () => {

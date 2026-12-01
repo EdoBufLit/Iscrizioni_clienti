@@ -1,4 +1,33 @@
 import html
+from pathlib import Path
+
+
+_APPLE_WALLET_BADGE_FILENAME = "apple-wallet-badge-it.png"
+_APPLE_WALLET_BADGE_PATH = (
+    Path(__file__).resolve().parents[2] / "frontend" / "public" / _APPLE_WALLET_BADGE_FILENAME
+)
+
+
+def apple_wallet_email_badge_source(
+    add_url: str | None,
+    *,
+    frontend_base_url: str,
+    inline_images: list[dict],
+) -> str | None:
+    if not add_url:
+        return None
+    try:
+        badge = _APPLE_WALLET_BADGE_PATH.read_bytes()
+    except OSError:
+        return f"{frontend_base_url.rstrip('/')}/{_APPLE_WALLET_BADGE_FILENAME}"
+    cid = "apple_wallet_badge@assonam"
+    inline_images.append({
+        "cid": cid,
+        "content_type": "image/png",
+        "data": badge,
+        "filename": _APPLE_WALLET_BADGE_FILENAME,
+    })
+    return f"cid:{cid}"
 
 
 def build_member_card_email(
@@ -276,22 +305,26 @@ def build_member_card_email(
             else ""
         )
     }
-                      {
-        (
-            f'''<div style="padding:8px 10px 12px;">
-                        <a href="{safe_apple_wallet_add_url}" style="display:inline-block;color:#ffffff;">
-                          <img src="{safe_apple_wallet_badge_url}" alt="Aggiungi a Apple Wallet" height="40"
-                               style="display:block;height:40px;width:auto;border:0;">
-                        </a>
-                      </div>'''
-            if safe_apple_wallet_add_url and safe_apple_wallet_badge_url
-            else ""
-        )
-    }
                       <a href="{safe_verification_url}"
                          style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1a0009;border:1px solid rgba(198,160,79,0.35);color:#d4b45c;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
                         Verifica tessera
                       </a>
+                      {
+        (
+            f'''<table role="presentation" align="center" cellspacing="0" cellpadding="0">
+                        <tr><td align="center" style="padding:6px 6px 10px;">
+                          <a href="{safe_apple_wallet_add_url}"
+                             style="display:inline-block;font-family:Arial,sans-serif;font-size:13px;font-weight:700;line-height:18px;color:#f6e7b6;text-decoration:none;">
+                            <img src="{safe_apple_wallet_badge_url}" alt="Aggiungi a Apple Wallet" width="139" height="44"
+                                 style="display:block;width:139px;height:44px;border:0;font-family:Arial,sans-serif;font-size:12px;font-weight:700;line-height:16px;color:#ffffff;">
+                            <span style="display:block;padding-top:5px;text-decoration:underline;">Apri su iPhone</span>
+                          </a>
+                        </td></tr>
+                      </table>'''
+            if safe_apple_wallet_add_url and safe_apple_wallet_badge_url
+            else ""
+        )
+    }
                       {
         (
             f'''<p style="margin:8px 0 0;font-size:12px;color:#c9a8b0;">

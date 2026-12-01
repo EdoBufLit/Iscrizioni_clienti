@@ -15,7 +15,7 @@ import os
 from app import audit
 from app.config import settings
 from app.log_redaction import hash_identifier
-from app.email_templates.member_card_email import build_member_card_email
+from app.email_templates.member_card_email import apple_wallet_email_badge_source, build_member_card_email
 from app.models import (
     Member,
     MemberStatus,
@@ -605,6 +605,10 @@ def issue_member_from_integration(
                 }
             )
 
+        apple_wallet_add_url = apple_wallet_download_url(member, backend_base_url=backend_base, for_email=True)
+        apple_wallet_badge_url = apple_wallet_email_badge_source(
+            apple_wallet_add_url, frontend_base_url=frontend_base, inline_images=inline_images
+        )
         text_body, html_body = build_member_card_email(
             member_full_name=full_name,
             organization_name=org.name,
@@ -622,8 +626,8 @@ def issue_member_from_integration(
             qr_image_cid=qr_image_cid,
             access_email_hint=member.email,
             google_wallet_add_url=wallet_add_url,
-            apple_wallet_add_url=apple_wallet_download_url(member, backend_base_url=backend_base, for_email=True),
-            apple_wallet_badge_url=f"{frontend_base}/apple-wallet-badge-it.png",
+            apple_wallet_add_url=apple_wallet_add_url,
+            apple_wallet_badge_url=apple_wallet_badge_url,
             card_view_url=card_view_url,
             statute_url=statute_url,
         )
