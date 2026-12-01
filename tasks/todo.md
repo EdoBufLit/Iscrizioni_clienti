@@ -6903,3 +6903,20 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Verificati 1.404 test backend, 22 test mirati inclusi i nuovi casi di emissione e 616 test frontend. Build di produzione e verifica di upgrade e downgrade della migrazione riuscite.
 - Verificati PNG e PDF a due pagine, il QR, le anteprime in area socio e area amministrativa e la consultazione offline. Il confronto visivo di Golden Age ha restituito immagini identiche a quelle precedenti.
 - Rilascio 284b7fc completato su Main. Verificati la migrazione PostgreSQL, la generazione dimostrativa di PNG, anteprima email e PDF a due pagine, i file serviti via HTTPS e la cache offline. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46751895350)
+
+
+## Piano (Tessera Oro diagonale 2027 di prova per Apple Wallet - 1 dicembre 2026)
+
+- [x] Confermare il sistema di firma ASSONAM e i formati grafici del pass.
+- [x] Preparare una tessera fittizia con una versione di Oro diagonale adatta a Wallet.
+- [x] Firmare il pass e verificare il download HTTPS, la scadenza del link e la rimozione programmata.
+
+### Verifica del piano
+
+- Preparare un pass dimostrativo distinto dalle tessere dei soci con un QR esplicitamente di prova. Usare il certificato già configurato sul server e pubblicare un link temporaneo.
+
+### Review
+
+- Firmata una tessera dimostrativa Oro diagonale 2027 con seriale dedicato e dati fittizi. Il poster verticale è destinato a iOS 27 e il layout Generic riprende marchio, palette e diagonali. Entrambi contengono i dati richiesti e un QR dimostrativo.
+- Verificati 15 asset PNG e il manifest. OpenSSL ha verificato la firma CMS con WWDR G4. HEAD e GET pubblici rispondono con il tipo PassKit, con checksum corrispondente e cache disattivata.
+- Verificati il rifiuto delle richieste senza firma e con scadenza superata e il timer di rimozione. Il link è valido fino alle 22:55 del 3 dicembre, ora di Roma.
