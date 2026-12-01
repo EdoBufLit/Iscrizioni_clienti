@@ -596,6 +596,9 @@ def test_sumup_webhook_verifies_checkout_before_completion_and_is_idempotent(cli
 def test_sumup_webhook_queues_standard_card_email_and_status_exposes_card_page(
     client, db, monkeypatch
 ):
+    from urllib.parse import parse_qs, urlsplit
+
+    monkeypatch.setattr("app.services.apple_wallet_delivery.apple_wallet_available", lambda: True)
     org = _build_sumup_org(db, f"sumup-ready-{uuid.uuid4().hex[:8]}")
     batch = CardBatch(org_id=org.id, start_no=900, end_no=910, next_no=900)
     db.add(batch)
@@ -668,6 +671,10 @@ def test_sumup_webhook_queues_standard_card_email_and_status_exposes_card_page(
     assert f"/associazioni/{org.slug}/tessera?card_token=" in payload["active_card_page_url"]
     assert payload["card_download_url"].endswith(".pdf")
     assert payload["card_wallet_google_url"].endswith("/wallet/google")
+    handoff = parse_qs(urlsplit(payload["active_card_page_url"]).fragment)["apple_wallet_token"][0]
+    apple_path = urlsplit(payload["card_wallet_apple_url"]).path
+    assert apple_path == f"/api/cards/{handoff}/wallet/apple"
+    assert client.head(apple_path).status_code == 200
 
 
 def test_fulfillment_refreshes_stale_member_before_allocating_second_card(db):

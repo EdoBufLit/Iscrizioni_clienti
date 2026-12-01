@@ -909,6 +909,7 @@ def _serialize_org_admin_organization(
         "website": org.website,
         "max_capacity": org.max_capacity,
         "logo_url": f"/api/organizations/{org.slug}/logo" if org.logo_path else None,
+        "card_logo_url": resolve_card_logo_url(org),
         "statute_version": org.statute_version,
         "statute_updated_at": org.statute_updated_at,
         "statute_url": f"/api/organizations/{org.slug}/statute"
@@ -920,6 +921,10 @@ def _serialize_org_admin_organization(
         "wallet_hero_image_url": org.wallet_hero_image_url,
         "wallet_title_override": org.wallet_title_override,
         "wallet_is_test_prefix": bool(org.wallet_is_test_prefix),
+        "apple_wallet_background_color": org.apple_wallet_background_color,
+        "apple_wallet_foreground_color": org.apple_wallet_foreground_color,
+        "apple_wallet_label_color": org.apple_wallet_label_color,
+        "apple_wallet_title": org.apple_wallet_title,
         "accounting_enabled": bool(org.accounting_enabled),
         "communications_enabled": communications_settings["communications_enabled"],
         "sender_email_local_part": communications_settings["sender_email_local_part"],
@@ -2988,6 +2993,30 @@ class PatchOrgOrganization(BaseModel):
     wallet_bg_color: Optional[str] = None
     wallet_title_override: Optional[str] = None
     wallet_is_test_prefix: Optional[bool] = None
+    apple_wallet_background_color: Optional[str] = None
+    apple_wallet_foreground_color: Optional[str] = None
+    apple_wallet_label_color: Optional[str] = None
+    apple_wallet_title: Optional[str] = Field(default=None, max_length=40)
+
+    @field_validator(
+        "apple_wallet_background_color",
+        "apple_wallet_foreground_color",
+        "apple_wallet_label_color",
+    )
+    @classmethod
+    def normalize_apple_wallet_color(cls, value):
+        color = (value or "").strip().upper()
+        if color and not re.fullmatch(r"#[0-9A-F]{6}", color):
+            raise ValueError("Il colore deve essere in formato #RRGGBB.")
+        return color or None
+
+    @field_validator("apple_wallet_title")
+    @classmethod
+    def normalize_apple_wallet_title(cls, value):
+        title = (value or "").strip()
+        if not title.isprintable() and title:
+            raise ValueError("Il titolo deve contenere solo caratteri stampabili.")
+        return title or None
 
 
 class PatchOrgMembershipSettings(BaseModel):

@@ -1455,6 +1455,7 @@ def api_join_submit_multipart(
             "card_verification_token": auto_issue_result.card_verification_token,
             "card_verification_url": auto_issue_result.card_verification_url,
             "card_download_url": auto_issue_result.card_download_url,
+            "card_wallet_apple_url": auto_issue_result.card_wallet_apple_url,
         }
 
     return {

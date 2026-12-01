@@ -31,6 +31,7 @@ from app.services.annual_memberships import (
     sync_annual_membership_term,
 )
 from app.services.card_verification import build_card_verification_token
+from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.member_sessions import issue_member_auth_token, replace_member_password
@@ -159,7 +160,7 @@ def _build_magic_link(db: Session, member_id: int, frontend_base: str) -> str:
 
 def _build_card_links(
     member: Member, backend_base: str
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str]:
     if member.card_no is None or member.card_year is None:
         raise HTTPException(
             status_code=409, detail="Unable to issue card verification URL"
@@ -174,9 +175,8 @@ def _build_card_links(
     )
     verification_url = f"{backend_base}/api/cards/verify/{token}"
     download_url = f"{backend_base}/api/cards/{token}/download.pdf"
-    wallet_apple_url = f"{backend_base}/api/cards/{token}/wallet/apple"
     wallet_google_url = f"{backend_base}/api/cards/{token}/wallet/google"
-    return token, verification_url, download_url, wallet_apple_url, wallet_google_url
+    return token, verification_url, download_url, wallet_google_url
 
 
 def _build_frontend_card_page_url(
@@ -487,7 +487,6 @@ def issue_member_from_integration(
         verification_token,
         verification_url,
         download_url,
-        wallet_apple_url,
         wallet_google_url,
     ) = _build_card_links(member, backend_base)
     card_page_url = _build_frontend_card_page_url(
@@ -623,6 +622,8 @@ def issue_member_from_integration(
             qr_image_cid=qr_image_cid,
             access_email_hint=member.email,
             google_wallet_add_url=wallet_add_url,
+            apple_wallet_add_url=apple_wallet_download_url(member, backend_base_url=backend_base, for_email=True),
+            apple_wallet_badge_url=f"{frontend_base}/apple-wallet-badge-it.png",
             card_view_url=card_view_url,
             statute_url=statute_url,
         )
@@ -687,6 +688,7 @@ def issue_member_from_integration(
     )
     db.commit()
 
+    wallet_apple_url = apple_wallet_download_url(member, backend_base_url=backend_base)
     return IssueMemberResult(
         status="ok",
         member_id=member.id,
@@ -703,7 +705,7 @@ def issue_member_from_integration(
         email_status=email_status,
         org_slug=org.slug,
         outcome=outcome,
-        card_page_url=card_page_url,
+        card_page_url=add_apple_wallet_handoff(card_page_url, wallet_apple_url),
     )
 
 

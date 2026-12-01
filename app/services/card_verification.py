@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from types import SimpleNamespace
 from typing import Optional, TypedDict, NotRequired
 from urllib.parse import parse_qs, unquote, urlparse
@@ -18,7 +18,7 @@ from app.models import (
     MembershipType,
     TemporaryMembershipPurchase,
 )
-from app.services.annual_memberships import annual_membership_valid_through, as_rome_datetime
+from app.services.annual_memberships import ROME_TIMEZONE, annual_membership_valid_through, as_rome_datetime
 from app.services.member_activity import (
     MEMBER_INACTIVE_REASON_DELETED,
     MEMBER_INACTIVE_REASON_EXPIRED,
@@ -26,7 +26,7 @@ from app.services.member_activity import (
     get_member_inactive_reason,
     is_card_active,
 )
-from app.services.member_membership import resolve_member_membership_type
+from app.services.member_membership import resolve_member_membership_type, resolve_member_valid_until
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESPACE, card_namespace as resolve_card_namespace
 
 # HMAC domain separator/version string; not a secret.
@@ -268,6 +268,32 @@ def card_snapshot_membership_type(snapshot, member: Member | None) -> str:
     if snapshot is not None:
         return MembershipType.ANNUAL.value
     return resolve_member_membership_type(member)
+
+
+def card_snapshot_valid_until(
+    snapshot: AnnualMembershipTerm | TemporaryMembershipPurchase | None,
+    member: Member | None,
+) -> datetime | None:
+    if isinstance(snapshot, TemporaryMembershipPurchase):
+        return as_rome_datetime(snapshot.valid_until) if snapshot.valid_until else None
+    if snapshot is None:
+        return resolve_member_valid_until(member)
+
+    term_expiry = datetime.combine(
+        min(snapshot.valid_through, annual_membership_valid_through(snapshot.membership_year)),
+        time.max,
+        tzinfo=ROME_TIMEZONE,
+    )
+    if (
+        member is not None
+        and snapshot.card_no is not None
+        and snapshot.card_no == member.card_no
+        and snapshot.card_year == member.card_year
+    ):
+        current_expiry = resolve_member_valid_until(member)
+        if current_expiry is not None:
+            return min(term_expiry, as_rome_datetime(current_expiry))
+    return term_expiry
 
 
 def to_card_status(

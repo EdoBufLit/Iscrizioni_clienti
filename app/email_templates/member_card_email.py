@@ -21,6 +21,8 @@ def build_member_card_email(
     header_subtitle: str | None = None,
     access_email_hint: str | None = None,
     google_wallet_add_url: str | None = None,
+    apple_wallet_add_url: str | None = None,
+    apple_wallet_badge_url: str | None = None,
     card_view_url: str | None = None,
     statute_url: str | None = None,
 ) -> tuple[str, str]:
@@ -43,6 +45,8 @@ def build_member_card_email(
     safe_download_url = html.escape(download_url)
     safe_magic_link_url = html.escape(magic_link_url)
     safe_google_wallet_add_url = html.escape((google_wallet_add_url or "").strip())
+    safe_apple_wallet_add_url = html.escape((apple_wallet_add_url or "").strip())
+    safe_apple_wallet_badge_url = html.escape((apple_wallet_badge_url or "").strip())
     safe_card_view_url = html.escape((card_view_url or "").strip())
     safe_statute_url = html.escape((statute_url or "").strip())
     safe_assonam_logo_url = html.escape(assonam_logo_url)
@@ -175,9 +179,13 @@ def build_member_card_email(
             else ""
         )
         + (f"Apri tessera: {card_view_url}\n" if card_view_url else "")
+        + (
+            f"Aggiungi a Apple Wallet: {apple_wallet_add_url}\n"
+            if apple_wallet_add_url
+            else ""
+        )
         + (f"Scarica lo statuto: {statute_url}\n" if statute_url else "")
         + f"Verifica tessera: {verification_url}\n"
-        + "Nota: se sei su iPhone, al momento Google Wallet non è disponibile.\n"
     )
 
     # ── HTML body ─────────────────────────────────────────────────────────────
@@ -268,6 +276,18 @@ def build_member_card_email(
             else ""
         )
     }
+                      {
+        (
+            f'''<div style="padding:8px 10px 12px;">
+                        <a href="{safe_apple_wallet_add_url}" style="display:inline-block;color:#ffffff;">
+                          <img src="{safe_apple_wallet_badge_url}" alt="Aggiungi a Apple Wallet" height="40"
+                               style="display:block;height:40px;width:auto;border:0;">
+                        </a>
+                      </div>'''
+            if safe_apple_wallet_add_url and safe_apple_wallet_badge_url
+            else ""
+        )
+    }
                       <a href="{safe_verification_url}"
                          style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1a0009;border:1px solid rgba(198,160,79,0.35);color:#d4b45c;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
                         Verifica tessera
@@ -293,7 +313,7 @@ def build_member_card_email(
             <tr>
               <td style="padding:16px 20px 0 20px;text-align:center;">
                 <p style="margin:0;font-size:12px;color:#7a5565;">
-                  Se sei su iPhone, al momento Google Wallet non &egrave; disponibile. Se non riesci ad aprire il PDF, usa il pulsante &ldquo;Verifica tessera&rdquo; dal browser.
+                  Se non riesci ad aprire il PDF, usa il pulsante &ldquo;Verifica tessera&rdquo; dal browser.
                 </p>
               </td>
             </tr>

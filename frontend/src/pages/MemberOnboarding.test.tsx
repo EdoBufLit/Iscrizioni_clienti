@@ -182,10 +182,15 @@ describe("Completamento iscrizione limitato", () => {
   });
 
   it("offre il normale login soltanto quando il contesto è già attivo", async () => {
-    vi.mocked(fetchMemberOnboarding).mockResolvedValue(completed({ member: { ...initial.member, has_password: true, is_active: true, status: "active" } }));
+    vi.mocked(fetchMemberOnboarding).mockResolvedValue(completed({
+      member: { ...initial.member, has_password: true, is_active: true, status: "active" },
+      card_wallet_apple_url: "/api/cards/apple.signed/wallet/apple",
+    }));
     mount();
     expect(await screen.findByRole("heading", { name: "Iscrizione attiva" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Accedi" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Aggiungi a Apple Wallet" }))
+      .toHaveAttribute("href", "/api/cards/apple.signed/wallet/apple");
     expect(completeMemberOnboarding).not.toHaveBeenCalled();
   });
 

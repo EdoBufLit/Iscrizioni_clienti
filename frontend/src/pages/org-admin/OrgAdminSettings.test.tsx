@@ -215,4 +215,33 @@ describe("OrgAdminSettings tabbed architecture", () => {
     createObjectUrlSpy.mockRestore();
     revokeObjectUrlSpy.mockRestore();
   });
+
+  it("salva solo la personalizzazione Apple Wallet e permette il ripristino dei colori automatici", async () => {
+    mocks.fetchOrg.mockResolvedValue({
+      ...baseOrg,
+      apple_wallet_foreground_color: "#FFAA00",
+      card_logo_url: "/static/card-logos/club.png",
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=apple-wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+
+    const title = await screen.findByLabelText("Titolo tessera Apple Wallet");
+    expect(screen.getByRole("img", { name: "Logo associazione" })).toHaveAttribute("src", "/static/card-logos/club.png");
+    fireEvent.change(title, { target: { value: "Tessera Club" } });
+    fireEvent.change(screen.getByLabelText("Colore sfondo"), { target: { value: "#112233" } });
+    fireEvent.change(screen.getByLabelText("Colore testo"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche Apple Wallet" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Modifiche Apple Wallet salvate correttamente.");
+    expect(mocks.patchOrg).toHaveBeenCalledExactlyOnceWith({
+      apple_wallet_background_color: "#112233",
+      apple_wallet_foreground_color: null,
+      apple_wallet_label_color: null,
+      apple_wallet_title: "Tessera Club",
+    });
+    expect(mocks.uploadWalletAssets).not.toHaveBeenCalled();
+  });
 });

@@ -10,8 +10,14 @@ type InteractionSnapshot = {
 
 type PerfStop = () => void;
 
-const getRoute = () =>
-  `${window.location.pathname}${window.location.search}${window.location.hash}`;
+const getRoute = () => {
+  const { pathname, search, hash } = window.location;
+  const fragment = new URLSearchParams(hash.slice(1));
+  if (!fragment.has("apple_wallet_token")) return `${pathname}${search}${hash}`;
+  fragment.delete("apple_wallet_token");
+  const remaining = fragment.toString();
+  return `${pathname}${search}${remaining ? `#${remaining}` : ""}`;
+};
 
 const asElement = (target: EventTarget | null): Element | null => {
   if (!target) return null;

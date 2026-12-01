@@ -1,5 +1,5 @@
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   fetchOrgAdminOrganization,
   patchOrgAdminOrganization,
@@ -14,7 +14,7 @@ import EnrollmentQrPanel from "../../components/EnrollmentQrPanel";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useUnsavedChangesGuard } from "../../components/ui/UnsavedChangesProvider";
 
-type SettingsTabKey = "profilo" | "capienza" | "documenti" | "email" | "wallet" | "qr";
+type SettingsTabKey = "profilo" | "capienza" | "documenti" | "email" | "wallet" | "apple-wallet" | "qr";
 
 const SETTINGS_TABS: Array<{ key: SettingsTabKey; label: string }> = [
   { key: "profilo", label: "Profilo" },
@@ -23,6 +23,7 @@ const SETTINGS_TABS: Array<{ key: SettingsTabKey; label: string }> = [
   { key: "documenti", label: "Documenti" },
   { key: "email", label: "Email" },
   { key: "wallet", label: "Google Wallet" },
+  { key: "apple-wallet", label: "Apple Wallet" },
 ];
 
 const inputClass =
@@ -31,6 +32,13 @@ const labelClass = "block text-xs font-semibold uppercase tracking-[0.08em] text
 const COMMUNICATIONS_LOCKED_MESSAGE =
   "Modulo Comunicazioni non attivo. Contatta ASSONAM per abilitarlo.";
 const MAX_VENUE_CAPACITY = 2_147_483_647;
+const APPLE_COLOR_HEX = /^#[0-9A-Fa-f]{6}$/;
+const APPLE_BACKGROUND = "#0B3C75";
+const APPLE_COLOR_FIELDS = [
+  { key: "apple_wallet_background_color", label: "Colore sfondo" },
+  { key: "apple_wallet_foreground_color", label: "Colore testo" },
+  { key: "apple_wallet_label_color", label: "Colore etichette" },
+] as const;
 
 type EmailPreview = {
   requestedMode: "association";
@@ -41,11 +49,6 @@ type EmailPreview = {
   replyTo: string | null;
   fallbackUsed: boolean;
 };
-
-function resolveTab(raw: string | null): SettingsTabKey {
-  if (raw === "capienza" || raw === "documenti" || raw === "email" || raw === "wallet" || raw === "qr") return raw;
-  return "profilo";
-}
 
 function normalizeText(value: string | null | undefined): string | null {
   const cleaned = (value || "").trim();
@@ -146,6 +149,24 @@ function organizationWalletSnapshot(org: OrgAdminOrganizationDetail | null) {
   };
 }
 
+function appleWalletSnapshot(org: Pick<OrgAdminOrganizationDetail,
+  typeof APPLE_COLOR_FIELDS[number]["key"] | "apple_wallet_title"> | null) {
+  return {
+    apple_wallet_background_color: org?.apple_wallet_background_color || "",
+    apple_wallet_foreground_color: org?.apple_wallet_foreground_color || "",
+    apple_wallet_label_color: org?.apple_wallet_label_color || "",
+    apple_wallet_title: org?.apple_wallet_title || "",
+  };
+}
+
+function automaticAppleForeground(background: string) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = parseInt(background.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000000" : "#FFFFFF";
+}
+
 function Spinner() {
   return (
     <svg
@@ -169,7 +190,7 @@ const OrgAdminSettings = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
 
-  const activeTab = resolveTab(searchParams.get("tab"));
+  const activeTab = SETTINGS_TABS.find((tab) => tab.key === searchParams.get("tab"))?.key ?? "profilo";
   const setActiveTab = (nextTab: SettingsTabKey) => {
     const next = new URLSearchParams(searchParams);
     if (nextTab === "profilo") {
@@ -236,6 +257,9 @@ const OrgAdminSettings = () => {
   const [walletHeroObjectUrl, setWalletHeroObjectUrl] = useState<string | null>(null);
   const walletLogoInputRef = useRef<HTMLInputElement | null>(null);
   const walletHeroInputRef = useRef<HTMLInputElement | null>(null);
+  const [appleWalletForm, setAppleWalletForm] = useState(() => appleWalletSnapshot(null));
+  const [appleWalletSaving, setAppleWalletSaving] = useState(false);
+  const [appleWalletFeedback, setAppleWalletFeedback] = useState<{ error: boolean; message: string } | null>(null);
 
   useEffect(() => {
     if (!walletLogoFile) {
@@ -264,6 +288,7 @@ const OrgAdminSettings = () => {
         setForm(organizationFormSnapshot(data));
         setCapacity(String(data.max_capacity ?? ""));
         setWalletForm(organizationWalletSnapshot(data));
+        setAppleWalletForm(appleWalletSnapshot(data));
         setEmailSettingsForm(organizationEmailSettingsSnapshot(data));
       })
       .catch((err) => {
@@ -566,9 +591,61 @@ const OrgAdminSettings = () => {
   const walletPreviewHero =
     walletHeroObjectUrl || org?.wallet_hero_image_url || org?.wallet_effective_hero_image_url;
   const walletPreviewTitle = walletForm.wallet_title_override.trim() || org?.name || "ASSO.N.A.M.";
+  const appleBackground = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_background_color)
+    ? appleWalletForm.apple_wallet_background_color : APPLE_BACKGROUND;
+  const appleAutomaticTextColor = automaticAppleForeground(appleBackground);
+  const appleForeground = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_foreground_color)
+    ? appleWalletForm.apple_wallet_foreground_color : appleAutomaticTextColor;
+  const appleLabel = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_label_color)
+    ? appleWalletForm.apple_wallet_label_color : appleAutomaticTextColor;
+  const applePreviewColors = {
+    apple_wallet_background_color: appleBackground,
+    apple_wallet_foreground_color: appleForeground,
+    apple_wallet_label_color: appleLabel,
+  };
+
+  function updateAppleWalletField(field: keyof typeof appleWalletForm, value: string) {
+    setAppleWalletFeedback(null);
+    setAppleWalletForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  async function handleAppleWalletSave(event: FormEvent) {
+    event.preventDefault();
+    if (appleWalletSaving) return;
+    const payload = {
+      apple_wallet_background_color: normalizeText(appleWalletForm.apple_wallet_background_color),
+      apple_wallet_foreground_color: normalizeText(appleWalletForm.apple_wallet_foreground_color),
+      apple_wallet_label_color: normalizeText(appleWalletForm.apple_wallet_label_color),
+      apple_wallet_title: normalizeText(appleWalletForm.apple_wallet_title),
+    };
+    if (APPLE_COLOR_FIELDS.some(({ key }) => payload[key] && !APPLE_COLOR_HEX.test(payload[key]))) {
+      setAppleWalletFeedback({ error: true, message: "Inserisci i colori nel formato #RRGGBB." });
+      return;
+    }
+
+    setAppleWalletSaving(true);
+    setAppleWalletFeedback(null);
+    try {
+      const { organization } = await patchOrgAdminOrganization(payload);
+      setOrg((current) => organization ?? (current ? { ...current, ...payload } : current));
+      setAppleWalletForm(appleWalletSnapshot(organization ?? payload));
+      setAppleWalletFeedback({ error: false, message: "Modifiche Apple Wallet salvate correttamente." });
+    } catch (reason) {
+      if (reason instanceof AuthError) {
+        navigate("/org-admin/login", { replace: true });
+      } else {
+        setAppleWalletFeedback({
+          error: true,
+          message: reason instanceof Error ? reason.message : "Impossibile salvare le impostazioni Apple Wallet.",
+        });
+      }
+    } finally {
+      setAppleWalletSaving(false);
+    }
+  }
 
   const hasUnsavedSettingsChanges = useMemo(() => {
-    if (loading || saving || capacitySaving || emailSettingsSaving || uploading || walletSaving) {
+    if (loading || saving || capacitySaving || emailSettingsSaving || uploading || walletSaving || appleWalletSaving) {
       return false;
     }
     return (
@@ -576,9 +653,12 @@ const OrgAdminSettings = () => {
       || capacity !== String(org?.max_capacity ?? "")
       || JSON.stringify(emailSettingsForm) !== JSON.stringify(organizationEmailSettingsSnapshot(org))
       || JSON.stringify(walletForm) !== JSON.stringify(organizationWalletSnapshot(org))
+      || JSON.stringify(appleWalletForm) !== JSON.stringify(appleWalletSnapshot(org))
       || Boolean(statuteFile || walletLogoFile || walletHeroFile)
     );
   }, [
+    appleWalletForm,
+    appleWalletSaving,
     capacity,
     capacitySaving,
     emailSettingsForm,
@@ -638,14 +718,14 @@ const OrgAdminSettings = () => {
           <p className="org-eyebrow hidden md:block">Impostazioni</p>
           <h1 className="org-page-header__title">Associazione</h1>
           <p className="org-page-header__subtitle hidden md:block">
-            Gestisci profilo pubblico, capienza, QR iscrizione, statuto PDF, mittente email e Google Wallet.
+            Gestisci profilo pubblico, capienza, QR iscrizione, statuto PDF, mittente email, Google Wallet e Apple Wallet.
           </p>
         </div>
       </header>
 
       {/* Persistent Tab Bar */}
       <div
-        className="flex items-center gap-1.5 overflow-x-auto scrollbar-none rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel-soft)] p-1.5"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel-soft)] p-1.5"
         role="tablist"
         aria-label="Sezioni impostazioni associazione"
       >
@@ -1495,6 +1575,106 @@ const OrgAdminSettings = () => {
             >
               {walletSaving && <Spinner />}
               <span>{walletSaving ? "Salvataggio..." : "Salva modifiche Wallet"}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {activeTab === "apple-wallet" && (
+        <form onSubmit={handleAppleWalletSave} className="org-section-panel space-y-6 p-5 md:p-7">
+          <div className="border-b border-[var(--oa-line)] pb-4">
+            <h2 className="text-base font-semibold text-[var(--oa-text)]">Tessera Apple Wallet</h2>
+            <p className="mt-1 text-sm text-[var(--oa-muted)]">
+              Personalizza il titolo e i colori della tessera. Apple Wallet adatta la disposizione dei campi al dispositivo.
+            </p>
+          </div>
+
+          <fieldset disabled={appleWalletSaving} className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="apple-wallet-title" className={labelClass}>Titolo tessera Apple Wallet</label>
+                <input
+                  id="apple-wallet-title"
+                  className={inputClass}
+                  maxLength={40}
+                  placeholder="Tessera socio"
+                  value={appleWalletForm.apple_wallet_title}
+                  onChange={(event) => updateAppleWalletField("apple_wallet_title", event.target.value)}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {APPLE_COLOR_FIELDS.map(({ key, label }) => (
+                  <div key={key} className="min-w-0">
+                    <label className={labelClass} htmlFor={key}>{label}</label>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label={`Selettore ${label.toLowerCase()} Apple Wallet`}
+                        className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-[var(--oa-line-strong)] bg-[var(--oa-panel)] p-1"
+                        value={applePreviewColors[key]}
+                        onChange={(event) => updateAppleWalletField(key, event.target.value)}
+                      />
+                      <input
+                        id={key}
+                        className={`${inputClass} !mt-0 min-w-0 px-2 font-mono`}
+                        maxLength={7}
+                        spellCheck={false}
+                        value={appleWalletForm[key]}
+                        placeholder={applePreviewColors[key]}
+                        onChange={(event) => updateAppleWalletField(key, event.target.value)}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--oa-muted)]">
+                Lascia vuoti i colori per usare la combinazione predefinita. Il logo dell’associazione si gestisce nella scheda Design della sezione{" "}
+                <Link to="/org-admin/tessere" className="font-semibold text-[var(--oa-brand-strong)] underline">Tessere</Link>.
+              </p>
+            </div>
+            <aside aria-label="Anteprima Apple Wallet">
+              <p className={`${labelClass} mb-2`}>Anteprima</p>
+              <div
+                className="space-y-4 rounded-2xl p-4"
+                style={{ backgroundColor: appleBackground, color: appleForeground }}
+              >
+                <div className="flex items-center gap-2">
+                  <img className="h-7 w-14 object-contain" src="/logo-transparent.png" alt="ASSO.N.A.M." />
+                  {(org?.card_logo_url || org?.logo_url) && (
+                    <img className="h-7 w-14 object-contain" src={org.card_logo_url || org.logo_url || undefined} alt="Logo associazione" />
+                  )}
+                  <p className="min-w-0 truncate text-sm font-semibold">{appleWalletForm.apple_wallet_title.trim() || "Tessera socio"}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Socio</p>
+                  <p className="text-xl font-semibold">Nome Cognome</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Associazione</p>
+                    <p className="break-words text-sm">{org?.name}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Tessera</p>
+                    <p className="text-sm">N. 0000</p>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </fieldset>
+
+          {appleWalletFeedback && (
+            <p
+              className={`text-sm font-medium ${appleWalletFeedback.error ? "text-rose-700" : "text-emerald-700"}`}
+              role={appleWalletFeedback.error ? "alert" : "status"}
+            >
+              {appleWalletFeedback.message}
+            </p>
+          )}
+          <div className="flex justify-end border-t border-[var(--oa-line)] pt-5">
+            <button type="submit" className="btn-primary inline-flex items-center gap-2" disabled={appleWalletSaving}>
+              {appleWalletSaving && <Spinner />}
+              {appleWalletSaving ? "Salvataggio…" : "Salva modifiche Apple Wallet"}
             </button>
           </div>
         </form>

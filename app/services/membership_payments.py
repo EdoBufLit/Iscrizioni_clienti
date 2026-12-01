@@ -885,6 +885,7 @@ def build_membership_payment_status_payload(
                 org=member.organization,
                 backend_base_url=backend_base_url,
                 frontend_base_url=frontend_base_url,
+                include_apple_wallet=card_status == "issued" and is_paid,
             )
         )
     return payload

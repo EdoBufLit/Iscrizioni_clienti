@@ -12,6 +12,9 @@ data/
 verification/
 secrets/
 **/secrets/
+**/private.key
+**/pass.pem
+**/wwdr.pem
 *.db
 *.db-*
 *.sqlite

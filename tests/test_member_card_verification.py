@@ -236,7 +236,7 @@ def test_public_org_info_uses_oasi2_logo_fallback_when_card_logo_missing(client,
     assert payload["card_logo_url"].endswith("/static/card-logos/golden-age-20260921.png")
 
 
-def test_member_card_download_page_and_wallet_placeholder_endpoints(client, db):
+def test_member_card_download_page_and_wallet_authorization(client, db):
     org, member = _ensure_active_member(db)
     token = build_card_verification_token(
         member_id=member.id,
@@ -263,7 +263,7 @@ def test_member_card_download_page_and_wallet_placeholder_endpoints(client, db):
 
     apple_res = client.get(f"/api/cards/{token}/wallet/apple")
     assert apple_res.status_code == 404
-    assert apple_res.json()["detail"] == "Wallet non configurato"
+    assert apple_res.json()["detail"] == "Link Apple Wallet non valido."
 
     google_res = client.get(f"/api/cards/{token}/wallet/google")
     assert google_res.status_code == 404

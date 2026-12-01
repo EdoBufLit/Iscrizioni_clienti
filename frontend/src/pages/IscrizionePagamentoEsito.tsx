@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import AppleWalletButton from "../components/cards/AppleWalletButton";
 import {
   fetchMembershipPaymentStatus,
   type MembershipPaymentStatusResponse,
@@ -19,8 +20,8 @@ export default function IscrizionePagamentoEsito() {
   const [status, setStatus] = useState<MembershipPaymentStatusResponse | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [error, setError] = useState<string | null>(null);
-  const readyCardUrl =
-    status?.is_paid && status.card_status === "issued" ? status.active_card_page_url : null;
+  const cardIssued = status?.is_paid && status.card_status === "issued";
+  const readyCardUrl = cardIssued ? status.active_card_page_url : null;
   const paymentStatus = resolveStatusMeta(
     affiliationPaymentStatusMeta,
     status?.payment_status || (loadState === "loading" ? "pending" : null),
@@ -136,6 +137,7 @@ export default function IscrizionePagamentoEsito() {
           </dl>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
+            {cardIssued && !readyCardUrl && <AppleWalletButton href={status.card_wallet_apple_url} />}
             {readyCardUrl ? (
               <a className="btn-primary px-6 py-3" href={readyCardUrl}>
                 Apri la tua tessera

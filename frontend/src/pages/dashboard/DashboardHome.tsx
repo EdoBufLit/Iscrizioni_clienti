@@ -8,6 +8,7 @@ import {
 } from "../../components/cards/MemberCardPreview";
 import { readCachedApi, subscribeApiCache } from "../../lib/swrCache";
 import Skeleton from "../../components/ui/Skeleton";
+import AppleWalletButton, { MEMBER_APPLE_WALLET_PATH } from "../../components/cards/AppleWalletButton";
 import MemberOnboardingTimeline from "./MemberOnboardingTimeline";
 import TemporaryMembershipPanel from "./TemporaryMembershipPanel";
 import { formatMemberDate } from "../../lib/memberDates";
@@ -311,10 +312,15 @@ const DashboardHome = () => {
               <span className={`member-home__status-label ${statusInfo?.color ?? ""}`}>{statusInfo?.label}</span>
               {expiry ? <span>{memberAccountStatus(user) === "expired" ? "Scaduta il" : "Scadenza"} {formatMemberDate(expiry)}</span> : null}
             </div>
-            {canShowGoogleWalletButton ? (
-              <button type="button" className="btn-primary member-home__wallet" onClick={() => void handleAddToGoogleWallet()} disabled={walletLoading}>
-                {walletLoading ? "Generazione in corso…" : "Aggiungi a Google Wallet"}
-              </button>
+            {canShowGoogleWalletButton || (!offline && user.apple_wallet_available) ? (
+              <div className="flex flex-wrap items-start justify-center gap-3">
+                {canShowGoogleWalletButton && (
+                  <button type="button" className="btn-primary member-home__wallet" onClick={() => void handleAddToGoogleWallet()} disabled={walletLoading}>
+                    {walletLoading ? "Generazione in corso…" : "Aggiungi a Google Wallet"}
+                  </button>
+                )}
+                {!offline && user.apple_wallet_available && <AppleWalletButton href={MEMBER_APPLE_WALLET_PATH} />}
+              </div>
             ) : null}
             {!offline && walletError ? <p className="member-home__error" role="alert">{walletError}</p> : null}
             {user.card_namespace === "paper_exception" && <p className="member-cards__hint">* Tessera cartacea collegata in via eccezionale, con numerazione distinta dalle tessere digitali ordinarie.</p>}

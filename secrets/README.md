@@ -2,6 +2,11 @@
 
 Place local/server-only secrets in this folder.
 
+Apple Wallet certificate files go in `secrets/apple_wallet/` inside the deployment checkout:
+`pass.pem`, `private.key`, and `wwdr.pem` (Apple WWDR G4).
+The Apple Wallet Compose override mounts this directory read-only.
+See [Apple Wallet deployment](../docs/APPLE_WALLET.md).
+
 Google Wallet service account JSON:
 - Example filename: `google-wallet-sa.json`
 - Recommended local path (repo root): `secrets/google-wallet-sa.json`

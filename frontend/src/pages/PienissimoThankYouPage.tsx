@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import AppleWalletButton from "../components/cards/AppleWalletButton";
 import {
   fetchPublicOrganizationInfo,
   ingestPienissimoMember,
@@ -15,6 +16,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PienissimoThankYouPage = () => {
   const { orgSlug } = useParams<{ orgSlug: string }>();
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
 
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -138,6 +140,9 @@ const PienissimoThankYouPage = () => {
   const walletGoogleUrl =
     successData?.card_wallet_google_url ??
     (queryWalletEnabled ? "/wallet/google/add" : null);
+  const appleWalletToken = new URLSearchParams(hash.slice(1)).get("apple_wallet_token");
+  const appleWalletUrl = successData?.card_wallet_apple_url ??
+    (appleWalletToken ? `/api/cards/${encodeURIComponent(appleWalletToken)}/wallet/apple` : null);
   const effectiveWalletEnabled = successData
     ? Boolean(successData.wallet_enabled)
     : (queryWalletEnabled || walletEnabled);
@@ -234,6 +239,7 @@ const PienissimoThankYouPage = () => {
                   )}
                 </div>
               )}
+              <AppleWalletButton href={appleWalletUrl} />
             </div>
           ) : (
             /* ── Form ── */

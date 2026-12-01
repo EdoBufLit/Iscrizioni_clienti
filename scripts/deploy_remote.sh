@@ -216,6 +216,16 @@ COMPOSE_FILES="-f docker-compose.yml"
 if [ -f docker-compose.prod.yml ] && [ -f secrets/google-wallet-sa.json ]; then
   COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.prod.yml"
 fi
+if [ "$(dotenv_value APPLE_WALLET_ENABLED)" = "true" ]; then
+  for apple_wallet_file in pass.pem private.key wwdr.pem; do
+    apple_wallet_path="secrets/apple_wallet/$apple_wallet_file"
+    if [ ! -f "$apple_wallet_path" ] || [ ! -s "$apple_wallet_path" ] || [ -L "$apple_wallet_path" ]; then
+      echo "::error::Apple Wallet requires the three credential files in secrets/apple_wallet"
+      exit 1
+    fi
+  done
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.apple-wallet.yml"
+fi
 
 if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ]; then
   if [ -z "$EVOLUTION_API_KEY_PRESENT" ]; then
@@ -362,6 +372,10 @@ if [ "$APP_RUNTIME_CHANGED" = "true" ]; then
 fi
 
 if [ "$APP_RUNTIME_ROLLOUT_NEEDED" = "true" ]; then
+  if [ "$(dotenv_value APPLE_WALLET_ENABLED)" = "true" ]; then
+    docker compose $COMPOSE_FILES run -T --rm --no-deps web python -c \
+      'from app.services.apple_wallet import apple_wallet_available; import sys; sys.exit(0 if apple_wallet_available() else "Apple Wallet signing credentials are invalid or expired")' </dev/null
+  fi
   echo "[deploy] Rolling out app-runtime services"
   docker compose $COMPOSE_FILES up -d --no-deps ${APP_RUNTIME_UP_FLAGS} web
   wait_for_service_ready "" web 120

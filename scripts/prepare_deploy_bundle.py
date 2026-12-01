@@ -29,6 +29,10 @@ APP_ENV_KEYS = (
     "GOOGLE_WALLET_ISSUER_ID",
     "GOOGLE_APPLICATION_CREDENTIALS",
     "GOOGLE_WALLET_SA_B64",
+    "APPLE_WALLET_ENABLED",
+    "APPLE_PASS_TYPE_ID",
+    "APPLE_TEAM_ID",
+    "APPLE_ORGANIZATION_NAME",
     "SMTP_HOST",
     "SMTP_PORT",
     "SMTP_USER",
@@ -106,6 +110,9 @@ def _normalise_provider(value: str) -> str:
 
 def build_app_env(source: Mapping[str, str]) -> str:
     values = {key: source.get(key, "") for key in APP_ENV_KEYS}
+    values["APPLE_WALLET_ENABLED"] = _normalise_bool(values["APPLE_WALLET_ENABLED"], default="false")
+    if values["APPLE_WALLET_ENABLED"] not in {"true", "false"}:
+        raise ValueError("APPLE_WALLET_ENABLED must be true or false")
     values["MEMBERSHIP_PAYMENT_RECONCILE_INTERVAL_SECONDS"] = (
         values["MEMBERSHIP_PAYMENT_RECONCILE_INTERVAL_SECONDS"].strip() or "60"
     )

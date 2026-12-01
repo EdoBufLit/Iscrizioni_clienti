@@ -23,5 +23,8 @@ test_qa.db
 /secrets/*
 !/secrets/README.md
 /secrets/*.json
+private.key
+pass.pem
+wwdr.pem
 google-wallet*.json
 *.b64

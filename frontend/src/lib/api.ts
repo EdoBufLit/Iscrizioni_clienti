@@ -64,6 +64,7 @@ export type MemberProfile = {
   membership_type_label?: string | null;
   valid_until?: string | null;
   card_verification_url?: string | null;
+  apple_wallet_available?: boolean;
   card?: {
     number: number | null;
     number_label?: string | null;
@@ -395,6 +396,7 @@ export async function joinOrganization(
   card_verification_token?: string;
   card_verification_url?: string;
   card_download_url?: string;
+  card_wallet_apple_url?: string | null;
   checkout_required?: boolean;
   term?: AnnualMembershipTerm;
 }> {
@@ -726,6 +728,7 @@ export type MemberOnboardingContext = {
   organization: { name: string; require_identity_document: boolean };
   documents: Array<{ id: number; type: string; filename: string; status: string; rejection_note: string | null }>;
   completed: boolean;
+  card_wallet_apple_url?: string | null;
   session_expires_in_seconds: number;
 };
 
@@ -1130,6 +1133,11 @@ export type OrgAdminOrganizationDetail = {
   wallet_effective_logo_url?: string | null;
   wallet_effective_hero_image_url?: string | null;
   wallet_effective_title_override?: string | null;
+  apple_wallet_background_color?: string | null;
+  apple_wallet_foreground_color?: string | null;
+  apple_wallet_label_color?: string | null;
+  apple_wallet_title?: string | null;
+  card_logo_url?: string | null;
   system_email_sender?: {
     from_name: string | null;
     from_email: string;
@@ -2020,6 +2028,10 @@ export async function patchOrgAdminOrganization(data: {
   wallet_bg_color?: string | null;
   wallet_title_override?: string | null;
   wallet_is_test_prefix?: boolean;
+  apple_wallet_background_color?: string | null;
+  apple_wallet_foreground_color?: string | null;
+  apple_wallet_label_color?: string | null;
+  apple_wallet_title?: string | null;
 }): Promise<{ ok: boolean; organization?: OrgAdminOrganizationDetail }> {
   const res = await fetch("/api/org-admin/organization", {
     method: "PATCH",

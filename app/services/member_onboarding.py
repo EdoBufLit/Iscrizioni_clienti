@@ -25,6 +25,7 @@ from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.file_deletion import UPLOADS_ROOT, resolve_storage_target
 from app.services.member_activity import is_member_active
+from app.services.apple_wallet_delivery import apple_wallet_download_url
 from app.services.member_accounts import lock_member
 from app.services.member_sessions import consume_member_auth_token, issue_member_auth_token, replace_member_password
 from app.services.org_admin_notifications import notify_org_admins_about_member_document
@@ -184,12 +185,15 @@ def _latest_documents(db: Session, member_id: int) -> list[MemberDocument]:
 def serialize_onboarding_context(db: Session, member: Member, scope: dict) -> dict:
     documents = _latest_documents(db, member.id)
     has_identity = any(doc.doc_type == "identity" and doc.status in {"approved", "pending", "uploaded"} for doc in documents)
+    active = is_member_active(member)
+    completed = bool(member.password_hash) and (not member.organization.require_membership_document or has_identity)
     return {"member": {"display_name": f"{member.first_name or ''} {member.last_name or ''}".strip(),
-            "email": member.email, "has_password": bool(member.password_hash), "is_active": is_member_active(member), "status": _status(member.status)},
+            "email": member.email, "has_password": bool(member.password_hash), "is_active": active, "status": _status(member.status)},
         "organization": {"name": member.organization.name, "require_identity_document": bool(member.organization.require_membership_document)},
         "documents": [{"id": doc.id, "type": doc.doc_type, "filename": doc.original_filename,
             "status": doc.status, "rejection_note": doc.rejection_note} for doc in documents],
-        "completed": bool(member.password_hash) and (not member.organization.require_membership_document or has_identity),
+        "completed": completed,
+        "card_wallet_apple_url": apple_wallet_download_url(member) if completed and active else None,
         "session_expires_in_seconds": max(0, int(scope["expires_at"]) - int(time.time()))}
 
 

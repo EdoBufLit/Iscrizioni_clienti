@@ -1,5 +1,6 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import AppleWalletButton from "../components/cards/AppleWalletButton";
 import {
   completeMemberOnboarding, establishMemberOnboardingSession, fetchMemberOnboarding,
   MemberOnboardingError, type MemberOnboardingContext,
@@ -145,6 +146,7 @@ export default function MemberOnboarding() {
     <p className="member-onboarding-status" role="status">{context.member.is_active ? "Puoi accedere alla tua area socio." : "In attesa di verifica e attivazione"}</p>
     <p className="auth-copy">{context.member.is_active ? "La password è pronta. Usa il normale accesso per entrare." : "I dati necessari sono stati ricevuti. La tua associazione deve verificare la pratica prima di attivare l'area socio e la tessera."}</p>
     {timeline}
+    {context.member.is_active && <AppleWalletButton href={context.card_wallet_apple_url} />}
     <button type="button" className="btn-secondary" onClick={() => { setError(""); setManagingDocuments(true); }}>Gestisci documenti</button>
     {context.member.is_active ? <Link className="btn-primary" to="/login">Accedi</Link> : <Link className="btn-primary" to="/">Torna al sito</Link>}
   </>);

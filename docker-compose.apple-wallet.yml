@@ -1,0 +1,14 @@
+services:
+  web:
+    volumes:
+      - &apple-wallet-secrets
+        type: bind
+        source: ./secrets/apple_wallet
+        target: /run/secrets/apple_wallet
+        read_only: true
+        bind:
+          create_host_path: false
+  membership-payments-worker:
+    volumes:
+      # This worker can queue a card-delivery email after reconciling payment.
+      - *apple-wallet-secrets

@@ -30,6 +30,12 @@ from app.services.member_sessions import (
 )
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
+from app.services.apple_wallet_delivery import (
+    APPLE_WALLET_RESPONSE_HEADERS,
+    apple_wallet_available_for_member,
+    apple_wallet_member_qr_token,
+    apple_wallet_pass_response,
+)
 from app.services.google_wallet import (
     GoogleWalletApiError,
     GoogleWalletConfigError,
@@ -791,6 +797,22 @@ def confirm_member_contact_change(
         member.email = new_value
     db.commit()
     return {"ok": True, "field": change_request.field}
+
+
+@router.get("/api/me/wallet/apple/pass")
+@router.head("/api/me/wallet/apple/pass", include_in_schema=False)
+def download_my_apple_wallet_pass(request: Request, db: Session = Depends(get_db)):
+    member = resolve_member_session(request, db)
+    if not member:
+        raise HTTPException(status_code=401, detail="Accedi alla tua area riservata.", headers=APPLE_WALLET_RESPONSE_HEADERS)
+    if member.card_no is None or member.card_year is None:
+        raise HTTPException(status_code=404, detail="Tessera non trovata.", headers=APPLE_WALLET_RESPONSE_HEADERS)
+    return apple_wallet_pass_response(
+        db,
+        qr_token=apple_wallet_member_qr_token(member),
+        backend_base_url=(settings.BASE_URL or str(request.base_url)),
+        head=request.method == "HEAD",
+    )
 
 
 @router.post("/api/me/wallet/google/save-link")
@@ -1570,6 +1592,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
         "membership_type_label": membership_type_label(membership_type),
         "valid_until": membership_datetime_iso(valid_until),
         "card_verification_url": verification_url,
+        "apple_wallet_available": apple_wallet_available_for_member(member),
         "card": {
             "number": member.card_no,
             "number_label": card_number_label(member),

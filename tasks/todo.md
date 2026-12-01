@@ -6825,3 +6825,30 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Cinque scenari browser build reale:390/1440px chiaro/scuro, Europe/Rome, America/Los_Angeles, Pacific/Kiritimati, timestamp naive/date-only e payload nested. Fronte/retro/elenco anno2027scadenza01/01/2028; tessera precedente2026conservata. PDF Golden Age reale di collaudo scaricato dagli endpoint, testo estratto e due pagine renderizzate con Poppler: anno2027su entrambe e scadenza2028sul retro, screenshot verificati. Nessun provider reale.
 - Pubblicato commit applicativo `f29954f04b6b8217df5e2b4fa03f0cc8432b82a4` su Main. [Pipeline43738039371](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/43738039371) build/deploy/canary completati con successo. Produzione:48 controlli HTTPS/asset con hash della build locale, sette servizi principali healthy senza restart/OOM, schema invariato20261115_01_card_year_override. Disco51%, inode13%, due volumi persistenti, zero cache build.
 - Verifica READ ONLY dopo deploy: sola associazione6 con regola2026 e timestamp attivazione originale, solo lotto83 con emissione2027, un solo audit impostazioni e nessuna tessera sintetica emessa nel lotto reale. Oggetto email e asset Wallet reali senza anno2026 fisso. Nessun invio o chiamata reale a Google per i test: verificati payload Save/POST/PATCH/sync con provider simulato. Evidenze private in output/card-year-surfaces-20261115; server QA fermato.
+
+## Piano (Apple Wallet per le tessere ASSONAM - 1 dicembre 2026)
+
+- [x] Verificare `Main`, i flussi Google Wallet, il ciclo di emissione delle tessere, il QR esistente e la configurazione di rilascio.
+- [x] Firmare i pacchetti PassKit e aggiungere i download da sessione socio e link di emissione con scadenza, usando la verifica tessera esistente come fonte di validità.
+- [x] Collegare il badge ufficiale all’area socio, al completamento con tessera emessa e alle email di consegna. Aggiungere i colori e il titolo configurabili nelle impostazioni del circolo.
+- [x] Predisporre i certificati in sola lettura e documentare attivazione, collaudo iPhone e requisiti per gli aggiornamenti APNs.
+- [x] Verificare firma, manifest, accesso, isolamento, migrazione, integrazione Google e build frontend.
+
+### Verifica del piano
+
+- La tessera Apple avrà la stessa identità QR della tessera digitale. Il download pubblico userà un’autorizzazione con finalità e scadenza distinte dalla verifica QR. Il pass Generic userà i campi nativi e i due marchi nel logo composto.
+
+### Review
+
+- Implementati i download firmati dall’area socio, dalla conferma di emissione o pagamento, dal completamento da invito per tessere attive e dalle email di consegna. L’autorizzazione pubblica per Apple Wallet è legata alla tessera e ha scadenza. La verifica del QR continua a usare il resolver condiviso delle tessere.
+- Personalizzazione per associazione in Org Admin con titolo, tre colori e anteprima. I loghi riusano l’identità della tessera digitale. Migrazione Alembic `20261201_01_apple_wallet` verificata in upgrade e downgrade su SQLite con dati esistenti. Configurazioni Compose attiva e disattiva verificate, inclusi i mount in sola lettura.
+- Suite backend con 1.395 test passati e 14 saltati. Verifica finale mirata di 72 test, inclusi l’area completamento da invito, il download di un archivio firmato e la verifica tessera. OpenSSL ha verificato la firma CMS con certificati sintetici e rifiutato il manifest alterato.
+- Suite frontend con 610 test passati e build di produzione riuscita. Verifica Edge a 390 e 1280 px del badge, della gestione dell’errore 503 e del download tramite navigazione.
+- Attivazione e prova su iPhone richiedono i tre file Apple di produzione in `secrets/apple_wallet/`. Il rilascio del Web Service PassKit e di APNs è una fase successiva. Configurazione e procedura in `docs/APPLE_WALLET.md`.
+
+## Piano (Attivazione Apple Wallet in produzione - 1 dicembre 2026)
+
+- [x] Verificare chiave, certificato, catena WWDR G4 e firma CMS con i file forniti.
+- [x] Caricare le credenziali su Hetzner e oscurare i link firmati nei log di accesso del proxy.
+- [ ] Abilitare Apple Wallet e pubblicare l’integrazione su Main con il deploy automatico.
+- [ ] Verificare migrazione, servizi, firma del pacchetto in produzione e accesso ai download.

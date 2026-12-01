@@ -32,6 +32,7 @@ import { FOREIGN_BIRTH_PLACES, findForeignBirthPlaceByCode } from "../lib/foreig
 import { applySeo } from "../lib/seo";
 import { publicUploadHint, validatePublicDocumentUpload } from "../lib/uploadValidation";
 import Skeleton from "../components/ui/Skeleton";
+import AppleWalletButton, { appleWalletDownloadPath } from "../components/cards/AppleWalletButton";
 import { useUnsavedChangesGuard } from "../components/ui/UnsavedChangesProvider";
 import PublicRenewal from "./PublicRenewal";
 
@@ -555,6 +556,7 @@ const Iscrizione = () => {
   const [form, setForm] = useState<FormData>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submittedAppleWalletUrl, setSubmittedAppleWalletUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [confirmReady, setConfirmReady] = useState(step !== STEPS.length);
@@ -1047,7 +1049,9 @@ const Iscrizione = () => {
         return;
       }
 
+      const appleWalletUrl = appleWalletDownloadPath(joinResult.card_wallet_apple_url);
       if (!joinResult.active_card_page_url) {
+        setSubmittedAppleWalletUrl(appleWalletUrl);
         setSubmitted(true);
       }
 
@@ -1072,7 +1076,7 @@ const Iscrizione = () => {
         return;
       }
 
-      if (authenticated) {
+      if (authenticated && !appleWalletUrl) {
         setTimeout(() => navigate("/dashboard"), 3000);
       }
     } catch (err) {
@@ -1188,12 +1192,16 @@ const Iscrizione = () => {
               Richiesta registrata
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-[var(--theme-text-muted)]">
-              La richiesta di iscrizione a <span className="font-semibold text-[var(--theme-text)]">{associationName}</span> è stata inviata correttamente. Se l'account è stato creato, verrai reindirizzato alla tua area riservata.
+              La richiesta di iscrizione a <span className="font-semibold text-[var(--theme-text)]">{associationName}</span> è stata inviata correttamente.
+              {!submittedAppleWalletUrl && " Se l'account è stato creato, verrai reindirizzato alla tua area riservata."}
             </p>
             <div className="mt-8 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] px-6 py-5">
               <p className="text-sm leading-7 text-[var(--theme-text-muted)]">
-                La verifica dei dati e dei documenti avviene entro pochi giorni lavorativi.
+                {submittedAppleWalletUrl
+                  ? "La tua tessera digitale è pronta."
+                  : "La verifica dei dati e dei documenti avviene entro pochi giorni lavorativi."}
               </p>
+              <AppleWalletButton href={submittedAppleWalletUrl} />
             </div>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
               <Link className={primaryActionClass} to="/dashboard">

@@ -260,6 +260,14 @@ class Settings:
     )
     WALLET_DEMO_MODE: bool = os.getenv("WALLET_DEMO_MODE", "false").lower() in ("true", "1", "yes")
 
+    APPLE_WALLET_ENABLED: bool = _env_bool("APPLE_WALLET_ENABLED")
+    APPLE_PASS_TYPE_ID: str = os.getenv("APPLE_PASS_TYPE_ID", "pass.it.assonam.tessere")
+    APPLE_TEAM_ID: str = os.getenv("APPLE_TEAM_ID", "7XP2552ZN7")
+    APPLE_ORGANIZATION_NAME: str = os.getenv("APPLE_ORGANIZATION_NAME", "ASSO.N.A.M.")
+    APPLE_PASS_CERT_PATH: str = os.getenv("APPLE_PASS_CERT_PATH", "/run/secrets/apple_wallet/pass.pem")
+    APPLE_PASS_KEY_PATH: str = os.getenv("APPLE_PASS_KEY_PATH", "/run/secrets/apple_wallet/private.key")
+    APPLE_WWDR_CERT_PATH: str = os.getenv("APPLE_WWDR_CERT_PATH", "/run/secrets/apple_wallet/wwdr.pem")
+
     # Super admin bootstrap
     SUPER_ADMIN_EMAIL: str = os.getenv("SUPER_ADMIN_EMAIL", "admin@assonam.it")
     SUPER_ADMIN_PASSWORD: str = os.getenv("SUPER_ADMIN_PASSWORD", "admin")

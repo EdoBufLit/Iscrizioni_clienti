@@ -329,6 +329,10 @@ class Organization(Base):
     wallet_logo_url = Column(String, nullable=True)
     wallet_hero_image_url = Column(String, nullable=True)
     wallet_title_override = Column(String, nullable=True)
+    apple_wallet_background_color = Column(String(7), nullable=True)
+    apple_wallet_foreground_color = Column(String(7), nullable=True)
+    apple_wallet_label_color = Column(String(7), nullable=True)
+    apple_wallet_title = Column(String(40), nullable=True)
     wallet_is_test_prefix = Column(
         Boolean, nullable=False, default=False, server_default="false"
     )

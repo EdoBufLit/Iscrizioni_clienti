@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.email_templates.member_card_email import build_member_card_email
 from app.models import DocStatus, Member, MemberDocument, Organization, TokenType
+from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import card_namespace, card_number_for_render
 from app.services.email_outbox import build_email_payload, enqueue_email
@@ -124,20 +125,26 @@ def build_member_card_access_payload(
     backend_base_url: str,
     frontend_base_url: str,
     card_page_status: str = "issued",
-) -> dict[str, str]:
+    include_apple_wallet: bool = False,
+) -> dict[str, str | None]:
     token, verification_url, download_url = _build_card_links(member, backend_base_url)
+    apple_url = (
+        apple_wallet_download_url(member, backend_base_url=backend_base_url)
+        if include_apple_wallet else None
+    )
+    card_page_url = _build_frontend_card_page_url(
+        frontend_base_url=frontend_base_url,
+        org_slug=org.slug,
+        card_token=token,
+        status=card_page_status,
+    )
     return {
         "card_verification_token": token,
         "card_verification_url": verification_url,
         "card_download_url": download_url,
-        "card_wallet_apple_url": f"{backend_base_url}/api/cards/{token}/wallet/apple",
+        "card_wallet_apple_url": apple_url,
         "card_wallet_google_url": f"{backend_base_url}/api/cards/{token}/wallet/google",
-        "active_card_page_url": _build_frontend_card_page_url(
-            frontend_base_url=frontend_base_url,
-            org_slug=org.slug,
-            card_token=token,
-            status=card_page_status,
-        ),
+        "active_card_page_url": add_apple_wallet_handoff(card_page_url, apple_url),
     }
 
 
@@ -292,6 +299,8 @@ def _enqueue_member_card_ready_email(
         header_subtitle=header_subtitle,
         access_email_hint=member.email,
         google_wallet_add_url=wallet_add_url,
+        apple_wallet_add_url=apple_wallet_download_url(member, backend_base_url=backend_base_url, for_email=True),
+        apple_wallet_badge_url=f"{frontend_base_url.rstrip('/')}/apple-wallet-badge-it.png",
         card_view_url=card_view_url,
         statute_url=statute_url,
     )

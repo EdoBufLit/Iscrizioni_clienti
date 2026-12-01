@@ -39,6 +39,13 @@ describe("Riepilogo socio", () => {
     expect(screen.getByRole("button", { name: "Aggiungi a Google Wallet" })).toBeVisible();
     expect(api.fetchMemberMembership).toHaveBeenCalledOnce();
   });
+  it("affianca Apple Wallet a Google Wallet quando il profilo lo autorizza", async () => {
+    mount({ ...member, apple_wallet_available: true });
+    await waitFor(() => expect(api.fetchMemberMembership).toHaveBeenCalledOnce());
+    expect(screen.getByRole("link", { name: "Aggiungi a Apple Wallet" }))
+      .toHaveAttribute("href", "/api/me/wallet/apple/pass");
+    expect(screen.getByRole("button", { name: "Aggiungi a Google Wallet" })).toBeVisible();
+  });
   it("presenta per prima la tessera e nasconde temporanea e riepiloghi ripetuti se valida", async () => {
     mount(); await waitFor(() => expect(api.fetchMemberMembership).toHaveBeenCalled());
     expect(document.querySelector('[data-tour="member-dashboard-home"] section')?.getAttribute("aria-labelledby")).toBe("member-digital-card-title");

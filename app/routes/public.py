@@ -4,7 +4,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from datetime import date, datetime, time
+from datetime import date, datetime
 from time import monotonic
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, FileResponse, Response, HTMLResponse
@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import (
     AccountingShareLink,
-    AnnualMembershipTerm,
     BookingEvent,
     Member,
     MembershipPayment,
@@ -28,11 +27,13 @@ from app.services.accounting import (
     build_accounting_file_response,
     resolve_accounting_share_link,
 )
+from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
 from app.services.card_verification import (
     card_snapshot_membership_type,
     parse_card_verification_token,
     resolve_card_verification_membership,
 )
+from app.services.card_verification import card_snapshot_valid_until as _term_valid_until
 from app.services.db_rate_limit import enforce_db_rate_limit
 from app.services.forms import (
     create_booking_from_form_submission,
@@ -78,7 +79,6 @@ from app.services.member_membership import (
     membership_type_badge_label,
     membership_type_label,
     resolve_member_membership_type,
-    resolve_member_valid_until,
     serialize_membership_configuration,
 )
 from app.services.org_branding import (
@@ -1285,27 +1285,6 @@ def _render_card_download_html(
 </html>"""
 
 
-def _term_valid_until(term: AnnualMembershipTerm | None, member: Member | None):
-    from app.models import TemporaryMembershipPurchase
-    from app.services.annual_memberships import ROME_TIMEZONE, annual_membership_valid_through, as_rome_datetime
-
-    if isinstance(term, TemporaryMembershipPurchase):
-        return as_rome_datetime(term.valid_until) if term.valid_until else None
-    if term is not None:
-        term_expiry = datetime.combine(min(term.valid_through, annual_membership_valid_through(term.membership_year)), time.max, tzinfo=ROME_TIMEZONE)
-        if (
-            member is not None
-            and term.card_no is not None
-            and term.card_no == member.card_no
-            and term.card_year == member.card_year
-        ):
-            current_expiry = resolve_member_valid_until(member)
-            if current_expiry is not None:
-                return min(term_expiry, as_rome_datetime(current_expiry))
-        return term_expiry
-    return resolve_member_valid_until(member)
-
-
 @router.get("/api/cards/verify/{token}")
 def verify_member_card(request: Request, token: str, db: Session = Depends(get_db)):
     _enforce_public_card_rate_limit(db, request, bucket="verify")
@@ -1543,9 +1522,15 @@ def download_member_card(token: str, request: Request, db: Session = Depends(get
 
 
 @router.get("/api/cards/{token}/wallet/apple")
-def card_wallet_apple(token: str):
-    _ = parse_card_verification_token(token)
-    raise HTTPException(status_code=404, detail="Wallet non configurato")
+@router.head("/api/cards/{token}/wallet/apple", include_in_schema=False)
+def card_wallet_apple(token: str, request: Request, db: Session = Depends(get_db)):
+    _enforce_public_card_rate_limit(db, request, bucket="apple_wallet")
+    return apple_wallet_pass_response(
+        db,
+        qr_token=apple_wallet_download_qr_token(token),
+        backend_base_url=_get_backend_base_url(request),
+        head=request.method == "HEAD",
+    )
 
 
 @router.get("/api/cards/{token}/wallet/google")

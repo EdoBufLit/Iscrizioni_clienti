@@ -196,7 +196,8 @@ def test_no_identity_is_required_when_association_does_not_request_it(client, pe
     assert response.status_code == 200 and response.json()["completed"]
 
 
-def test_active_member_can_finish_after_admin_activates_before_email_click(client, pending):
+def test_active_member_can_finish_after_admin_activates_before_email_click(client, pending, monkeypatch):
+    monkeypatch.setattr("app.services.apple_wallet_delivery.apple_wallet_available", lambda: True)
     db, org, member, _ = pending
     token, _ = invitation(db, member)
     member.status = MemberStatus.ACTIVE; member.card_no = 999870
@@ -204,7 +205,10 @@ def test_active_member_can_finish_after_admin_activates_before_email_click(clien
     org.require_membership_document = False; db.commit()
     response = client.post("/api/member/onboarding/session", json={"token": token})
     assert response.status_code == 200 and response.json()["member"]["is_active"]
-    assert client.post("/api/member/onboarding/complete", data={"new_password": "ActiveLocal123!"}).status_code == 200
+    assert response.json()["card_wallet_apple_url"] is None
+    completed = client.post("/api/member/onboarding/complete", data={"new_password": "ActiveLocal123!"})
+    assert completed.status_code == 200
+    assert client.head(completed.json()["card_wallet_apple_url"]).status_code == 200
     assert client.get("/api/auth/me").status_code == 401
 
 

@@ -14,6 +14,8 @@ from app.config import settings
 from app.db import get_db
 from app.models import IntegrationApiKey, Member, Organization, SignupSource
 from app.services.card_verification import build_card_verification_token
+from app.services.apple_wallet_delivery import apple_wallet_download_url
+from app.services.member_sessions import resolve_member_session
 from app.services.card_identity import card_namespace
 from app.services.member_activity import is_member_active
 from app.services.integration_issuer import (
@@ -240,6 +242,15 @@ def _build_card_links(member: Member, backend_base_url: str) -> dict[str, str]:
     }
 
 
+def _own_apple_wallet_url(db: Session, request: Request, member_id: int) -> str | None:
+    # Email lookup can trigger delivery to the mailbox, but does not prove
+    # ownership for returning a private Apple Wallet download in the response.
+    member = resolve_member_session(request, db)
+    if member is None or member.id != member_id:
+        return None
+    return apple_wallet_download_url(member)
+
+
 def _find_active_member_for_email_year(
     db: Session,
     *,
@@ -388,7 +399,7 @@ def ingest_pienissimo_member(
             card_download_url=card_links["download_pdf_url"],
             verify_url=card_links["verify_url"],
             download_pdf_url=card_links["download_pdf_url"],
-            card_wallet_apple_url=f"{backend_base_url}/api/cards/{card_links['card_verification_token']}/wallet/apple",
+            card_wallet_apple_url=_own_apple_wallet_url(db, request, existing_active_member.id),
             card_wallet_google_url=f"{backend_base_url}/api/cards/{card_links['card_verification_token']}/wallet/google",
             wallet_enabled=False,
         )
@@ -490,7 +501,7 @@ def ingest_pienissimo_member(
         card_download_url=result.card_download_url,
         verify_url=result.card_verification_url,
         download_pdf_url=result.card_download_url,
-        card_wallet_apple_url=result.card_wallet_apple_url,
+        card_wallet_apple_url=_own_apple_wallet_url(db, request, result.member_id),
         card_wallet_google_url=result.card_wallet_google_url,
         wallet_enabled=result.wallet_enabled,
     )
