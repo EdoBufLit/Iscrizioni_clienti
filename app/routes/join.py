@@ -21,6 +21,7 @@ from app.services.file_deletion import enqueue_file_deletion
 from app.services.email_sender import build_sender_payload
 from app.utils import generate_token, save_upload_file_sync, hash_token
 from app.services.card_allocation import allocate_next_card
+from app.services.card_design import standard_card_design_variant
 from app.services.annual_memberships import annual_membership_valid_through, sync_annual_membership_term
 from app.services.fiscal_code import validate_fiscal_code
 from app.services.integration_issuer import (
@@ -852,6 +853,7 @@ def api_join_continue(
             member.card_namespace = "digital"
             member.batch_id = allocation.batch_id
             member.card_year = allocation.year
+            member.card_design_variant = standard_card_design_variant(member.organization, allocation.year)
             member.numbering_scope_id = allocation.numbering_scope_id
             member.status = MemberStatus.ACTIVE
             member.joined_at = datetime.utcnow()

@@ -109,6 +109,7 @@ const buildMemberCardDataFromProfile = (
       null,
     cardStatus: card?.status ?? compat.card_status ?? profile.status ?? null,
     cardYear: card?.year ?? compat.card_year ?? null,
+    cardDesignVariant: profile.card?.card_design_variant ?? profile.card_design_variant ?? null,
     membershipTypeLabel: compat.membership_type_label ?? null,
     validUntil: card?.valid_until ?? compat.valid_until ?? null,
     verificationUrl: card?.verification_url ?? compat.card_verification_url ?? null,

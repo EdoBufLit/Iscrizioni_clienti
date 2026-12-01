@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import logging
 import os
-import json
 from urllib.parse import quote_plus
 
 from fastapi import Request
@@ -15,6 +14,7 @@ from app.models import DocStatus, Member, MemberDocument, Organization, TokenTyp
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import card_namespace, card_number_for_render
+from app.services.card_design import organization_card_style, resolve_card_design_variant
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.member_sessions import issue_member_auth_token
@@ -42,17 +42,6 @@ _PUBLIC_MEMBER_CARD_VIEW_TEMPLATE = (
 
 def _resolve_org_logo_disk_path(org: Organization | None) -> str | None:
     return resolve_card_logo_disk_path(org)
-
-
-def _organization_card_style(org: Organization | None) -> dict[str, object]:
-    raw = (getattr(org, "card_style_json", None) or "").strip() if org else ""
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def _resolve_assonam_disk_path() -> str | None:
@@ -232,7 +221,9 @@ def _enqueue_member_card_ready_email(
             membership_type_label=membership_label,
             org_logo_path=_resolve_org_logo_disk_path(org),
             assonam_logo_path=_resolve_assonam_disk_path(),
-            card_style=_organization_card_style(org),
+            card_style=organization_card_style(org),
+            design_variant=resolve_card_design_variant(member, org),
+            email_preview=True,
         )
     except Exception:
         logger.exception(

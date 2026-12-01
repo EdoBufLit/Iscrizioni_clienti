@@ -1,5 +1,4 @@
 import html
-import json
 import logging
 import os
 import re
@@ -13,11 +12,13 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import (
     AccountingShareLink,
+    AnnualMembershipTerm,
     BookingEvent,
     Member,
     MembershipPayment,
     MembershipType,
     Organization,
+    TemporaryMembershipPurchase,
     Form as AssociationForm,
 )
 from app.config import settings
@@ -28,7 +29,9 @@ from app.services.accounting import (
     resolve_accounting_share_link,
 )
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
+from app.services.card_design import ORO_DIAGONALE_2027, organization_card_style, resolve_card_design_variant
 from app.services.card_verification import (
+    CardVerificationPayload,
     card_snapshot_membership_type,
     parse_card_verification_token,
     resolve_card_verification_membership,
@@ -92,7 +95,7 @@ from app.services.membership_payments import (
     serialize_public_membership_payment,
 )
 from app.services.card_pdf import generate_card_pdf_bytes
-from app.services.card_identity import DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESPACE, format_card_number_label
+from app.services.card_identity import DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESPACE, card_namespace, format_card_number_label
 from app.services.card_image import generate_card_image_bytes
 from app.services.qr_code import build_qr_data_uri, generate_qr_png_bytes
 from app.services.municipalities import search_municipalities
@@ -1126,6 +1129,7 @@ def _render_card_download_html(
     assonam_logo_url: str,
     organization_logo_url: str | None,
     requested_pdf_format: bool,
+    design_variant: str | None = None,
 ) -> str:
     normalized_org_slug = (organization_slug or "").strip().lower()
     is_oasi2_card = normalized_org_slug in {"oasi-2", "golden-age-club"}
@@ -1213,20 +1217,7 @@ def _render_card_download_html(
         </p>
         """
 
-    return f"""<!doctype html>
-<html lang="it">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Download Tessera</title>
-  </head>
-  <body style="margin:0;padding:0;background:#eef4f3;font-family:Arial,sans-serif;color:#123330;">
-    <main style="max-width:760px;margin:0 auto;padding:24px 16px 40px;">
-      <header style="text-align:center;margin-bottom:16px;">
-        <h1 style="margin:0;font-size:28px;color:#123330;">{safe_club}</h1>
-        <p style="margin:8px 0 0;font-size:14px;color:#506865;">Conferma tessera aggiornata al {safe_checked_at}</p>
-      </header>
-
+    card_front = f"""
       <section style="{card_section_style}">
         {org_logo_top_block}
         <div style="padding:20px 22px;border-top:{top_border_style};border-bottom:1px solid rgba(198,160,79,0.25);display:flex;align-items:flex-start;justify-content:space-between;gap:14px;">
@@ -1254,7 +1245,32 @@ def _render_card_download_html(
           <span style="display:inline-block;width:56px;height:38px;border-radius:8px;background:linear-gradient(145deg,#d4b45c 0%,#a8883a 50%,#d4b45c 100%);"></span>
         </div>
       </section>
+    """
+    if design_variant == ORO_DIAGONALE_2027:
+        image_url = html.escape(f"/api/cards/{token}/image.png")
+        card_front = f"""
+        <section>
+          <img src="{image_url}" width="1712" height="1080"
+               alt="Tessera ASSONAM {safe_card_year} n. {safe_card_number} di {safe_member}, {safe_association}"
+               style="display:block;width:100%;height:auto;" />
+          <p style="margin:10px 0 0;font-size:13px;font-weight:700;color:{status_tone};">{status_title}</p>
+        </section>"""
 
+    return f"""<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Download Tessera</title>
+  </head>
+  <body style="margin:0;padding:0;background:#eef4f3;font-family:Arial,sans-serif;color:#123330;">
+    <main style="max-width:760px;margin:0 auto;padding:24px 16px 40px;">
+      <header style="text-align:center;margin-bottom:16px;">
+        <h1 style="margin:0;font-size:28px;color:#123330;">{safe_club}</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#506865;">Conferma tessera aggiornata al {safe_checked_at}</p>
+      </header>
+
+      {card_front}
       {non_active_block}
 
       <section style="margin-top:18px;background:#ffffff;border:1px solid #dce5e3;border-radius:18px;padding:16px 18px;">
@@ -1517,6 +1533,7 @@ def download_member_card(token: str, request: Request, db: Session = Depends(get
         assonam_logo_url=assonam_logo_url,
         organization_logo_url=card_logo_url,
         requested_pdf_format=wants_pdf,
+        design_variant=_verified_card_design_variant(payload, member, annual_term, organization),
     )
     return HTMLResponse(content=html_content, status_code=200)
 
@@ -1547,17 +1564,23 @@ def _resolve_logo_disk_path(org: Organization | None) -> str | None:
     return resolve_card_logo_disk_path(org)
 
 
-def _organization_card_style(org: Organization | None) -> dict[str, object]:
-    if org is None:
-        return {}
-    raw = (getattr(org, "card_style_json", None) or "").strip()
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+def _verified_card_design_variant(
+    payload: CardVerificationPayload | None,
+    member: Member | None,
+    snapshot: AnnualMembershipTerm | TemporaryMembershipPurchase | None,
+    organization: Organization | None,
+) -> str | None:
+    if snapshot is not None:
+        return resolve_card_design_variant(snapshot, organization)
+    if (
+        member is not None
+        and payload is not None
+        and member.card_no == payload["card_number"]
+        and member.card_year == payload["card_year"]
+        and card_namespace(member) == payload.get("card_namespace", DIGITAL_CARD_NAMESPACE)
+    ):
+        return resolve_card_design_variant(member, organization)
+    return None
 
 
 def _resolve_assonam_disk_path() -> str | None:
@@ -1637,7 +1660,8 @@ def download_card_pdf(token: str, request: Request, db: Session = Depends(get_db
             valid_until_text=(
                 valid_until.strftime("%d/%m/%Y %H:%M") if valid_until else None
             ),
-            card_style=_organization_card_style(organization),
+            card_style=organization_card_style(organization),
+            design_variant=_verified_card_design_variant(payload, member, annual_term, organization),
         )
     except Exception as exc:
         logger.exception("Card PDF generation failed.")
@@ -1702,7 +1726,8 @@ def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
             membership_type_label=membership_type_label(membership_type),
             org_logo_path=org_logo_path,
             assonam_logo_path=assonam_logo_path,
-            card_style=_organization_card_style(organization),
+            card_style=organization_card_style(organization),
+            design_variant=_verified_card_design_variant(payload, member, annual_term, organization),
         )
     except Exception as exc:
         logger.exception("Card image generation failed.")

@@ -1,8 +1,10 @@
 import { useId, useMemo, useState } from "react";
 import { ASSONAM_LOGO_SRC, getCurrentCardYearLabel } from "../../lib/brand";
+import { ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
 import { buildMemberCardQrImageUrl } from "../../lib/memberCardQr";
 import { formatMemberDate } from "../../lib/memberDates";
 import { GoldenAgeCardBack, GoldenAgeCardFront } from "./GoldenAgeCardArtwork";
+import { OroDiagonaleCardFront } from "./OroDiagonaleCardArtwork";
 
 export type MemberCardPreviewData = {
   firstName?: string | null;
@@ -15,6 +17,7 @@ export type MemberCardPreviewData = {
   cardNumber?: string | number | null;
   cardStatus?: string | null;
   cardYear?: string | number | null;
+  cardDesignVariant?: string | null;
   membershipTypeLabel?: string | null;
   validUntil?: string | null;
   verificationUrl?: string | null;
@@ -62,7 +65,7 @@ export const isMemberCardPreviewData = (value: unknown): value is MemberCardPrev
   const stringFields = [
     "firstName", "lastName", "fullName", "clubDisplayName",
     "organizationSlug", "organizationName", "organizationLogoUrl",
-    "cardStatus", "verificationUrl", "membershipTypeLabel", "validUntil",
+    "cardStatus", "cardDesignVariant", "verificationUrl", "membershipTypeLabel", "validUntil",
   ];
   const stringsOk = stringFields.every((field) => {
     const fieldValue = data[field];
@@ -129,6 +132,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
   const organizationSlug = toSafeText(cardData.organizationSlug).toLowerCase();
   const organizationLogoUrl = toSafeText(cardData.organizationLogoUrl);
   const isOasi2Card = ["oasi-2", "golden-age-club"].includes(organizationSlug);
+  const isOroDiagonale = !isOasi2Card && cardData.cardDesignVariant === ORO_DIAGONALE_2027;
   const organizationLabel = clubDisplayName !== EMPTY ? clubDisplayName : organizationName;
   const cardNumber = toDisplayCardNumber(cardData.cardNumber);
   const cardYear = toDisplayYear(cardData.cardYear) || getCurrentCardYearLabel();
@@ -169,18 +173,20 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
         >
           {/* ─── FRONT FACE ─── */}
           <span
-            className="member-card-face member-card-face-front overflow-hidden rounded-[20px] sm:rounded-[24px]"
+            className={`member-card-face member-card-face-front overflow-hidden ${isOroDiagonale ? "oro-diagonale-card-face" : "rounded-[20px] sm:rounded-[24px]"}`}
             style={{
               backfaceVisibility: "hidden",
               WebkitBackfaceVisibility: "hidden",
               transform: "rotateY(0deg) translateZ(1px)",
               WebkitTransform: "rotateY(0deg) translateZ(1px)",
-              background: frontBg,
-              boxShadow,
+              background: isOroDiagonale ? undefined : frontBg,
+              boxShadow: isOroDiagonale ? undefined : boxShadow,
             }}
           >
             {isOasi2Card ? (
               <GoldenAgeCardFront name={displayName} association={organizationLabel} logoUrl={organizationLogoUrl} year={cardYear} number={cardNumber} status={toSafeText(cardData.cardStatus)} membershipType={membershipTypeLabel} />
+            ) : isOroDiagonale ? (
+              <OroDiagonaleCardFront name={displayName} association={organizationLabel} number={cardNumber} />
             ) : (
             <>
             {!isOasi2Card && (
@@ -449,7 +455,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
         <p id={cardDescriptionId} className="text-xs text-neutral-500">
           Clicca la tessera per vedere {isFlipped ? "il fronte" : "il retro"}.
           <span className="sr-only">
-            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}.`}
+            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}${isOroDiagonale && organizationLabel ? `, associazione ${organizationLabel}` : ""}.`}
           </span>
         </p>
         {verificationUrl && (

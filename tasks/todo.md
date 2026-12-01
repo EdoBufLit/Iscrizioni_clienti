@@ -6883,3 +6883,22 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Email e area socio ispezionate in Edge a 320, 390 e 1280 px in tema chiaro e scuro con dati sintetici. Verificati proporzioni, font, fallback email, disponibilità offline e download della tessera tramite navigazione dall’area socio.
 - Verifiche automatiche riuscite con 45 test backend mirati, 610 test frontend e build di produzione.
 - Correzione `c021a0b` distribuita sul web e sui worker. Confermati i badge pubblici, il rendering MIME e Cloudflare con il nuovo asset e la disponibilità di Apple Wallet in produzione. Controllo finale superato con servizi sani, disco al 54%, inode al 13% e cache di build Docker a zero. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46744136773)
+
+## Piano (Grafica standard Oro diagonale per le nuove tessere 2027 - 1 dicembre 2026)
+
+- [x] Verificare i percorsi di emissione, le copie storiche della tessera e la precedenza delle personalizzazioni.
+- [x] Preparare gli asset della proposta approvata e conservarne la scelta sulle nuove tessere digitali 2027 con grafica standard.
+- [x] Usare il fronte approvato in area socio, anteprime amministrative, immagine, email e PDF. Conservare il retro e verificare QR, personalizzazioni e tessere già emesse.
+- [x] Eseguire i test di regressione, verificare la migrazione e confrontare le schermate con il bozzetto.
+- [ ] Distribuire su Main e verificare migrazione, asset e generazione nel servizio in produzione.
+
+### Verifica del piano
+
+- Registrare la variante al momento dell’emissione effettiva e copiarla negli storici. Una prenotazione non assegna ancora la grafica. Le tessere già emesse non hanno un valore per la variante e continuano a usare la grafica storica. Una personalizzazione presente ha precedenza sullo standard.
+
+### Review
+
+- Il fronte Oro diagonale riprende la proposta approvata e usa Cormorant Garamond e Instrument Sans. Numero, associazione e nome socio sono dati della singola tessera.
+- La variante è assegnata all’emissione sulla base dell’anno della tessera. È registrata anche nelle copie storiche. Le grafiche personalizzate hanno precedenza e le tessere già emesse conservano la loro grafica.
+- Verificati 1.404 test backend, 22 test mirati inclusi i nuovi casi di emissione e 616 test frontend. Build di produzione e verifica di upgrade e downgrade della migrazione riuscite.
+- Verificati PNG e PDF a due pagine, il QR, le anteprime in area socio e area amministrativa e la consultazione offline. Il confronto visivo di Golden Age ha restituito immagini identiche a quelle precedenti.

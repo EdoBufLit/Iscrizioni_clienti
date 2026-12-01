@@ -453,6 +453,7 @@ def generate_card_pdf_bytes(
     membership_type_label: str | None = None,
     valid_until_text: str | None = None,
     card_style: dict[str, object] | None = None,
+    design_variant: str | None = None,
 ) -> bytes:
     """Generate a 2-page PDF.
 
@@ -491,6 +492,7 @@ def generate_card_pdf_bytes(
         org_logo_path=org_logo_path,
         assonam_logo_path=assonam_logo_path,
         card_style=card_style,
+        design_variant=design_variant,
     )
     back_png = generate_card_back_image_bytes(
         member_full_name=member_full_name,

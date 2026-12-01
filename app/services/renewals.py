@@ -38,6 +38,7 @@ from app.services.annual_memberships import (
     sync_annual_membership_term,
 )
 from app.services.card_allocation import allocate_next_card, lock_card_allocation
+from app.services.card_design import standard_card_design_variant
 from app.services.card_reservations import reserve_payment_card, reserved_payment_allocation
 from app.services.system_email_layout import build_system_email_html
 from app.services.email_outbox import build_email_payload, enqueue_email
@@ -328,6 +329,7 @@ def promote_renewal_term(
     member.card_no = term.card_no
     member.card_namespace = card_namespace(term)
     member.card_year = term.card_year
+    member.card_design_variant = term.card_design_variant
     member.batch_id = term.batch_id
     member.numbering_scope_id = term.numbering_scope_id
     member.membership_type = MembershipType.ANNUAL.value
@@ -408,6 +410,7 @@ def allocate_renewal_card(
     term.card_no = allocation.card_no
     term.card_namespace = DIGITAL_CARD_NAMESPACE
     term.card_year = allocation.year
+    term.card_design_variant = standard_card_design_variant(term.organization, allocation.year)
     term.batch_id = allocation.batch_id
     term.numbering_scope_id = allocation.numbering_scope_id
     term.issued_at = term.issued_at or _utc_now(now)

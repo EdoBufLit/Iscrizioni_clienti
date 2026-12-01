@@ -192,6 +192,7 @@ def sync_annual_membership_term(
             card_no=int(member.card_no),
             card_namespace=card_namespace(member),
             card_year=membership_year,
+            card_design_variant=getattr(member, "card_design_variant", None),
             batch_id=getattr(member, "batch_id", None),
             numbering_scope_id=getattr(member, "numbering_scope_id", None),
             issued_at=issued_at,
@@ -214,6 +215,7 @@ def sync_annual_membership_term(
     term.card_no = int(member.card_no)
     term.card_namespace = card_namespace(member)
     term.card_year = membership_year
+    term.card_design_variant = getattr(member, "card_design_variant", None)
     term.batch_id = getattr(member, "batch_id", None)
     term.numbering_scope_id = getattr(member, "numbering_scope_id", None)
     term.fee_amount = getattr(member, "membership_fee_snapshot", None)

@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { MemberCardPreview } from "../../../../components/cards/MemberCardPreview";
+import { OroDiagonaleCardFront } from "../../../../components/cards/OroDiagonaleCardArtwork";
 import type { OrgAdminCardStyle } from "../../../../lib/api";
 import "./CardDesignEditor.css";
 
@@ -9,6 +10,7 @@ type CardDesignEditorProps = {
   orgName?: string | null;
   orgSlug?: string | null;
   locked: boolean;
+  standard2027Preview?: boolean;
   saving: boolean;
   error?: string;
   onChange: <K extends keyof OrgAdminCardStyle>(key: K, value: OrgAdminCardStyle[K]) => void;
@@ -49,22 +51,27 @@ function CardDesignPreview({ style, logoUrl, orgName, side, year }: {
   </div>;
 }
 
-export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, locked, saving, error, onChange, onLogoFileChange, onSubmit }: CardDesignEditorProps) {
+export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, locked, standard2027Preview = false, saving, error, onChange, onLogoFileChange, onSubmit }: CardDesignEditorProps) {
   const [flipped, setFlipped] = useState(false);
   const id = useId();
   const disabled = locked || saving;
-  const year = new Intl.DateTimeFormat("en", { timeZone: "Europe/Rome", year: "numeric" }).format(new Date());
+  const year = standard2027Preview ? "2027" : new Intl.DateTimeFormat("en", { timeZone: "Europe/Rome", year: "numeric" }).format(new Date());
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!disabled) onSubmit(event);
+    if (!disabled && !standard2027Preview) onSubmit(event);
   };
   return <form className="card-design-editor" aria-label="Design tessera" onSubmit={handleSubmit}>
     {locked && <p className="card-design-editor__notice">Il design dedicato di questa associazione è gestito da ASSONAM.</p>}
+    {standard2027Preview && !locked && <p className="text-sm text-[var(--theme-text-muted)]">Oro diagonale è il design standard per le nuove tessere 2027.</p>}
     <div className="card-design-editor__preview">
       {locked ? <MemberCardPreview flipped={flipped} onFlippedChange={setFlipped} cardData={{ fullName: "Mario Rossi", organizationName: orgName, organizationSlug: orgSlug, organizationLogoUrl: logoUrl, cardNumber: "12345", cardYear: year, cardStatus: "attiva", membershipTypeLabel: "Annuale" }} /> :
         <div id={`${id}-preview`} className="card-design-editor__flip" role="img" aria-label={`Anteprima tessera: ${flipped ? "retro" : "fronte"}`}>
           <div className="card-design-editor__stage" data-flipped={flipped}>
-            <div className="card-design-editor__face" aria-hidden={flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} /></div>
+            <div className="card-design-editor__face" aria-hidden={flipped}>
+              {standard2027Preview
+                ? <OroDiagonaleCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" />
+                : <CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} />}
+            </div>
             <div className="card-design-editor__face card-design-editor__face--back" aria-hidden={!flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="back" year={year} /></div>
           </div>
         </div>}
@@ -94,7 +101,7 @@ export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, loc
         </div>
       </details>
       {error && <p role="alert" className="text-sm text-[var(--theme-danger)]">{error}</p>}
-      <button type="submit" className="btn-primary card-design-editor__save" disabled={disabled}>{saving ? "Salvataggio…" : "Salva design tessera"}</button>
+      <button type="submit" className="btn-primary card-design-editor__save" disabled={disabled || standard2027Preview}>{saving ? "Salvataggio…" : "Salva design tessera"}</button>
     </fieldset>
   </form>;
 }

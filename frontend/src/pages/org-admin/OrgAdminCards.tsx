@@ -1,6 +1,7 @@
 import { useApiCache } from "../../hooks/useApiCache";
 import { readCachedApi } from "../../lib/swrCache";
 import { quotesCacheKey } from "../../lib/dashboardCacheKeys";
+import { ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
 import { lazy, Suspense, type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -53,6 +54,17 @@ function normalizeCardStyle(style?: Partial<OrgAdminCardStyle> | null): OrgAdmin
   return { ...defaultCardStyle, ...(style || {}) };
 }
 
+function cardStylesMatch(draft: OrgAdminCardStyle, saved: OrgAdminCardStyle) {
+  return (Object.keys(draft) as Array<keyof OrgAdminCardStyle>).every((key) => {
+    const newValue = draft[key];
+    const savedValue = saved[key];
+    if (key.endsWith("_color") && typeof newValue === "string" && typeof savedValue === "string") {
+      return newValue.toLowerCase() === savedValue.toLowerCase();
+    }
+    return newValue === savedValue;
+  });
+}
+
 
 export default function OrgAdminCards() {
   const { admin, loading: adminLoading } = useOrgAdmin();
@@ -96,6 +108,9 @@ export default function OrgAdminCards() {
   const designLock = useRef(false);
   const [rulesError, setRulesError] = useState("");
   const [designError, setDesignError] = useState("");
+  const standard2027Preview = settings?.standard_card_design_variant === ORO_DIAGONALE_2027
+    && !logoFile
+    && cardStylesMatch(styleDraft, normalizeCardStyle(settings.card_style));
 
   const selectTab = useCallback((tab: CardsTab) => {
     setActiveTab(tab);
@@ -185,7 +200,7 @@ export default function OrgAdminCards() {
 
   const handleDesignSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (designLock.current || rulesLock.current || !settings || settings.card_style_locked) return;
+    if (designLock.current || rulesLock.current || !settings || settings.card_style_locked || standard2027Preview) return;
     const form = event.currentTarget;
     designLock.current = true; setDesignSaving(true); setDesignError("");
     let logoUploaded = false;
@@ -254,7 +269,7 @@ export default function OrgAdminCards() {
     <section role="tabpanel" id="cards-panel-design" aria-labelledby="cards-tab-design" hidden={activeTab !== "design"} className="cards-tab-content" tabIndex={0}>{visited.has("design") && <>
       {settingsLoading && !settings && <p role="status">Caricamento configurazione…</p>}
       {settingsLoadError && <div role="alert" className="cards-load-error"><span>{settingsLoadError}</span><button type="button" onClick={() => void loadSettings()}>Riprova configurazione</button></div>}
-      {settings && <><Suspense fallback={<p role="status">Caricamento anteprima…</p>}><CardDesignEditor style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} orgSlug={admin?.organization?.slug} locked={Boolean(settings.card_style_locked)} saving={designSaving || rulesSaving} error={designError} onChange={(key, value) => setStyleDraft(current => ({...current, [key]: value}))} onLogoFileChange={setLogoFile} onSubmit={handleDesignSubmit} /></Suspense><CardMembershipRules settings={settings} saving={rulesSaving || designSaving} error={rulesError} onSubmit={handleRulesSubmit} /></>}
+      {settings && <><Suspense fallback={<p role="status">Caricamento anteprima…</p>}><CardDesignEditor style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} orgSlug={admin?.organization?.slug} locked={Boolean(settings.card_style_locked)} standard2027Preview={standard2027Preview} saving={designSaving || rulesSaving} error={designError} onChange={(key, value) => setStyleDraft(current => ({...current, [key]: value}))} onLogoFileChange={setLogoFile} onSubmit={handleDesignSubmit} /></Suspense><CardMembershipRules settings={settings} saving={rulesSaving || designSaving} error={rulesError} onSubmit={handleRulesSubmit} /></>}
     </>}</section>
     <CardReplenishmentSheet open={sheetOpen} capability={capability} loading={capabilityLoading} onClose={closeSheet} onCreated={onReplenishmentCreated} />
   </div>;

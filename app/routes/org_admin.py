@@ -194,6 +194,11 @@ from app.services.booking_rooms import (
     validate_booking_assignment,
 )
 from app.services.card_allocation import release_card_number
+from app.services.card_design import (
+    organization_card_style,
+    resolve_card_design_variant,
+    standard_card_design_variant,
+)
 from app.services.card_availability import CardBatchAvailability, card_batch_availability, card_lot_status
 from app.services.annual_memberships import as_rome_datetime
 from app.services.card_lot_lifecycle import effective_issuance_year, is_closed_by_year
@@ -688,19 +693,6 @@ def _resolve_assonam_disk_path() -> str | None:
     return candidate if os.path.exists(candidate) else None
 
 
-def _organization_card_style(org: Organization | None) -> dict[str, object]:
-    if org is None:
-        return {}
-    raw = (getattr(org, "card_style_json", None) or "").strip()
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def _serialize_card_style(org: Organization) -> dict[str, object]:
     style = {
         "primary_color": "#5A001F",
@@ -719,7 +711,7 @@ def _serialize_card_style(org: Organization) -> dict[str, object]:
         "back_body": "",
         "back_show_member": True,
     }
-    style.update(_organization_card_style(org))
+    style.update(organization_card_style(org))
     return style
 
 
@@ -782,7 +774,8 @@ def _member_card_pdf_bytes(member: Member, request: Request) -> bytes:
                 if resolve_member_valid_until(member)
                 else None
             ),
-            card_style=_organization_card_style(organization),
+            card_style=organization_card_style(organization),
+            design_variant=resolve_card_design_variant(member, organization),
         )
     except HTTPException:
         raise
@@ -971,6 +964,7 @@ def _serialize_org_membership_settings(org: Organization) -> dict[str, object]:
             else getattr(org, "card_logo_url", None)
         ),
         "card_style": _serialize_card_style(org),
+        "standard_card_design_variant": standard_card_design_variant(org, 2027),
         "card_style_locked": (getattr(org, "slug", "") or "").strip().lower() in {"oasi-2", "golden-age-club"},
     }
 
@@ -1858,6 +1852,7 @@ def _build_org_member_detail_payload(
         "card_namespace": card_namespace(member),
         "card_number_label": card_number_label(member),
         "card_year": member.card_year,
+        "card_design_variant": resolve_card_design_variant(member, member.organization),
         "membership_type": resolve_member_membership_type(member),
         "can_correct_membership_type": can_correct_membership_type(member),
         "membership_type_label": membership_type_label(
@@ -7334,6 +7329,7 @@ def delete_member(
     member.password_hash = None
     member.card_no = None
     member.card_year = None
+    member.card_design_variant = None
     member.batch_id = None
     member.numbering_scope_id = None
     member.external_customer_id = None

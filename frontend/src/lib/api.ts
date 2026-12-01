@@ -60,6 +60,7 @@ export type MemberProfile = {
   card_number_label?: string | null;
   card_status?: string | null;
   card_year?: number | null;
+  card_design_variant?: string | null;
   membership_type?: "annual" | "temporary" | null;
   membership_type_label?: string | null;
   valid_until?: string | null;
@@ -70,6 +71,7 @@ export type MemberProfile = {
     number_label?: string | null;
     status: string | null;
     year: number | null;
+    card_design_variant?: string | null;
     verification_url: string | null;
     membership_type?: "annual" | "temporary" | null;
     valid_until?: string | null;
@@ -1177,6 +1179,7 @@ export type OrgAdminMembershipSettings = {
   online_payment_required: boolean;
   card_logo_url?: string | null;
   card_style_locked?: boolean;
+  standard_card_design_variant?: string | null;
   card_style: OrgAdminCardStyle;
 };
 
@@ -4424,6 +4427,7 @@ export type OrgAdminMemberDetail = {
   card_number_label?: string | null;
   card_number?: number | null;
   card_year?: number | null;
+  card_design_variant?: string | null;
   membership_type?: "annual" | "temporary" | null;
   membership_type_label?: string | null;
   valid_from?: string | null;

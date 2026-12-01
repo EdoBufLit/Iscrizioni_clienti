@@ -113,6 +113,22 @@ describe("OrgAdminMemberDetail", () => {
     expect(container.querySelector(".member-card-face-back")).toHaveTextContent("01/01/2028");
   });
 
+  it("mostra Oro diagonale dal design assegnato alla tessera del socio", async () => {
+    apiMocks.fetchMember.mockResolvedValue(makeMember({
+      card_year: 2027,
+      card_design_variant: "oro-diagonale-2027",
+      card_verification_url: "/api/cards/verify/signed-token",
+    }));
+    const { container } = renderDetail();
+    await screen.findByRole("heading", { name: /Tizia Caia/ });
+    const front = container.querySelector('[data-card-design-variant="oro-diagonale-2027"]');
+    expect(front).toHaveTextContent("tizia caia");
+    expect(front).toHaveTextContent("Club Futura");
+    fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));
+    expect(container.querySelector(".member-card-face-back img"))
+      .toHaveAttribute("src", "/api/cards/signed-token/qr.png");
+  });
+
   it("corregge una temporanea scaduta dal dettaglio anche quando i tipi personalizzati sono disattivati", async () => {
     apiMocks.fetchMember.mockResolvedValue(makeMember({ membership_type: "temporary", can_correct_membership_type: true, status: "EXPIRED", is_active: false }));
     apiMocks.correctType.mockResolvedValue(makeMember({ membership_type: "annual", can_correct_membership_type: false }));

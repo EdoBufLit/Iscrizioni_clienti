@@ -16,6 +16,11 @@ describe("Offline member card", () => {
     saveMemberSnapshot(profile); sessionStorage.clear();
     expect(readMemberSnapshot()).toBeNull();
   });
+  it("conserva il design assegnato alla tessera 2027 offline", () => {
+    vi.setSystemTime(new Date("2027-01-03T12:00:00Z"));
+    saveMemberSnapshot({ ...profile, card_year: 2027, card_design_variant: "oro-diagonale-2027" });
+    expect(readMemberSnapshot()?.profile.card_design_variant).toBe("oro-diagonale-2027");
+  });
   it("invalida lo snapshot dopo sette giorni, alla scadenza e al logout", () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-04T12:00:00Z")); saveMemberSnapshot(profile);
     vi.advanceTimersByTime(8 * 24 * 60 * 60 * 1000); expect(readMemberSnapshot()).toBeNull();

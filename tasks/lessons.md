@@ -432,3 +432,5 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 - 15 novembre 2026: quando un lotto anticipa l'annualita, verificare anno e scadenza fino agli output finali (Google Wallet, PDF, area socio, email, conferme pubbliche e dettagli admin), usando una tessera sintetica emessa dal lotto eccezionale. Non basta verificare allocazione o setup; anno di acquisto del lotto e anno della tessera devono restare distinti anche nei fallback e nelle cache.
 
 - 1 dicembre 2026: quando lo stesso badge di marca compare sul web e in email, usare lo stesso disegno ufficiale. Colmare i limiti dei client mail con dimensioni esplicite, immagine inline e un’alternativa leggibile in modo coerente. Verificare il messaggio MIME oltre alla pagina web, anche su mobile e tema scuro.
+
+- 1 dicembre 2026: per una tessera ASSONAM con finitura premium, scegliere un marrone caldo e profondo, oro con contrasto e una dicitura ASSO.N.A.M. in caratteri più ariosi. Controllare tutto l’insieme tipografico, inclusi anno, associazione e numero, nei bozzetti a formato ridotto.

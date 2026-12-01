@@ -7,6 +7,9 @@ import logging
 import os
 import re
 
+from app.services.card_design import ORO_DIAGONALE_2027
+from app.services.card_oro_diagonale import render_oro_diagonale
+
 # Palette (RGB)
 _BDX_DARK = (58, 0, 21)  # #3a0015
 _BDX_MID = (90, 8, 40)
@@ -454,10 +457,12 @@ def _generate_standard_back_image(
     return img
 
 
-def _image_to_png_bytes(img: "Image.Image") -> bytes:
-    result = img.convert("RGB")
+def _image_to_png_bytes(
+    img: "Image.Image", *, preserve_alpha: bool = False, optimize: bool = True
+) -> bytes:
+    result = img if preserve_alpha else img.convert("RGB")
     output = io.BytesIO()
-    result.save(output, format="PNG", optimize=True)
+    result.save(output, format="PNG", optimize=optimize)
     output.seek(0)
     return output.read()
 
@@ -475,13 +480,35 @@ def generate_card_image_bytes(
     org_logo_path: str | None,
     assonam_logo_path: str | None,
     card_style: dict[str, object] | None = None,
+    design_variant: str | None = None,
+    email_preview: bool = False,
 ) -> bytes:
-    """Return PNG bytes of the card front in bordeaux theme."""
+    """Return the card front as a PNG."""
     from PIL import Image, ImageDraw
 
     normalized_slug = (organization_slug or "").strip().lower()
     is_oasi2 = _is_legacy_card(normalized_slug)
     association_label = club_display_name or organization_name
+
+    if (
+        design_variant == ORO_DIAGONALE_2027
+        and card_year == 2027
+        and not is_oasi2
+        and not card_style
+    ):
+        try:
+            front = render_oro_diagonale(
+                member_full_name=member_full_name,
+                association_name=association_label,
+                card_number=card_number,
+            )
+            if email_preview:
+                front.thumbnail((_W, _H), Image.Resampling.LANCZOS)
+            return _image_to_png_bytes(
+                front, preserve_alpha=True, optimize=False,
+            )
+        except (OSError, ValueError):
+            logger.warning("Oro diagonale card artwork unavailable; using standard renderer.")
 
     if not _is_legacy_card(normalized_slug):
         return _image_to_png_bytes(

@@ -751,6 +751,7 @@ function MemberDetailContent() {
     cardNumber,
     cardStatus: member.status,
     cardYear: member.card_year ?? null,
+    cardDesignVariant: member.card_design_variant ?? null,
     membershipTypeLabel: member.membership_type_label ?? null,
     validUntil: member.valid_until ?? null,
     verificationUrl: member.card_verification_url ?? null,

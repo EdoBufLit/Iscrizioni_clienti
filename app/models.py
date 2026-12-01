@@ -2261,6 +2261,7 @@ class Member(Base):
     card_no = Column(Integer, nullable=True)
     card_namespace = Column(String(24), nullable=False, default="digital", server_default="digital")
     card_year = Column(Integer, nullable=True)
+    card_design_variant = Column(String(32), nullable=True)
     membership_type = Column(String, nullable=True)
     valid_from = Column(DateTime, nullable=True)
     valid_until = Column(DateTime, nullable=True, index=True)
@@ -2423,6 +2424,7 @@ class TemporaryMembershipPurchase(Base):
     source = Column(String(24), nullable=False, default="member_area")
     card_no = Column(Integer, nullable=True)
     card_year = Column(Integer, nullable=True)
+    card_design_variant = Column(String(32), nullable=True)
     batch_id = Column(Integer, ForeignKey("card_batches.id", ondelete="SET NULL"), nullable=True, index=True)
     numbering_scope_id = Column(Integer, ForeignKey("numbering_scopes.id"), nullable=True, index=True)
     issued_at = Column(DateTime(timezone=True), nullable=True)
@@ -2476,6 +2478,7 @@ class AnnualMembershipTerm(Base):
     card_no = Column(Integer, nullable=True)
     card_namespace = Column(String(24), nullable=False, default="digital", server_default="digital")
     card_year = Column(Integer, nullable=True)
+    card_design_variant = Column(String(32), nullable=True)
     batch_id = Column(
         Integer,
         ForeignKey("card_batches.id", ondelete="SET NULL"),

@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
-import json
 import logging
 from urllib.parse import quote_plus
 
@@ -24,6 +23,11 @@ from app.models import (
     TokenType,
 )
 from app.services.card_allocation import allocate_next_card, release_card_number
+from app.services.card_design import (
+    organization_card_style,
+    resolve_card_design_variant,
+    standard_card_design_variant,
+)
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_for_render
 from app.services.annual_memberships import (
     as_rome_datetime,
@@ -54,17 +58,6 @@ logger = logging.getLogger(__name__)
 
 def _resolve_org_logo_disk_path(org: Organization) -> str | None:
     return resolve_card_logo_disk_path(org)
-
-
-def _organization_card_style(org: Organization | None) -> dict[str, object]:
-    raw = (getattr(org, "card_style_json", None) or "").strip() if org else ""
-    if not raw:
-        return {}
-    try:
-        data = json.loads(raw)
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def _resolve_assonam_disk_path() -> str | None:
@@ -255,6 +248,7 @@ def _cleanup_deleted_conflicts(
         member.external_customer_id = None
         member.card_no = None
         member.card_year = None
+        member.card_design_variant = None
         member.batch_id = None
         member.numbering_scope_id = None
         member.signup_ip = None
@@ -447,6 +441,7 @@ def issue_member_from_integration(
         member.card_namespace = DIGITAL_CARD_NAMESPACE
         member.batch_id = allocation.batch_id
         member.card_year = allocation.year
+        member.card_design_variant = standard_card_design_variant(org, allocation.year)
         member.numbering_scope_id = allocation.numbering_scope_id
         member.card_email_sent_at = None
         member.card_delivered_at = None
@@ -565,7 +560,9 @@ def issue_member_from_integration(
                 membership_type_label=membership_label,
                 org_logo_path=_resolve_org_logo_disk_path(org),
                 assonam_logo_path=_resolve_assonam_disk_path(),
-                card_style=_organization_card_style(org),
+                card_style=organization_card_style(org),
+                design_variant=resolve_card_design_variant(member, org),
+                email_preview=True,
             )
         except Exception:
             card_image_bytes = None  # fallback: email senza immagine inline

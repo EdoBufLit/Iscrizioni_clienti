@@ -119,6 +119,24 @@ describe("OrgAdminCards workspace", () => {
     expect(mocks.patch).not.toHaveBeenCalled();
   });
 
+  it("mostra l’anteprima standard Oro diagonale finché la personalizzazione non viene modificata", async () => {
+    mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "oro-diagonale-2027" });
+    const { container } = renderPage();
+    await openDesign();
+    const approvedFront = () => container.querySelector('[data-card-design-variant="oro-diagonale-2027"]');
+    expect(approvedFront()).toHaveTextContent("Club Collaudo");
+    const save = screen.getByRole("button", { name: "Salva design tessera" });
+    expect(save).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Sfondo"), { target: { value: "#123456" } });
+    expect(approvedFront()).not.toBeInTheDocument();
+    expect(save).toBeEnabled();
+    fireEvent.change(screen.getByLabelText("Sfondo"), { target: { value: settings.card_style.primary_color } });
+    expect(approvedFront()).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    expect(mocks.patch).not.toHaveBeenCalled();
+  });
+
   it("preserves a disabled cash-only setting in a rules save and keeps its disclosure open", async () => {
     mocks.settings.mockResolvedValue({ ...settings, online_payment_required: true, cash_only_signup_payment: true });
     mocks.patch.mockImplementation(async payload => ({ ok: true, settings: { ...settings, ...payload, online_payment_required: true } }));

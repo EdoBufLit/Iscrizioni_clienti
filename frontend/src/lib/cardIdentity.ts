@@ -1,3 +1,5 @@
+export const ORO_DIAGONALE_2027 = "oro-diagonale-2027";
+
 type CardIdentity = {
   card_no?: number | null;
   card_number?: number | null;

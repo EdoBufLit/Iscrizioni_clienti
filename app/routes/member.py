@@ -30,6 +30,7 @@ from app.services.member_sessions import (
 )
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
+from app.services.card_design import resolve_card_design_variant
 from app.services.apple_wallet_delivery import (
     APPLE_WALLET_RESPONSE_HEADERS,
     apple_wallet_available_for_member,
@@ -1573,6 +1574,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
     organization_card_logo_url = resolve_card_logo_url(org, base_url=backend_base) if org else None
     membership_type = resolve_member_membership_type(member)
     valid_until = resolve_member_valid_until(member)
+    design_variant = resolve_card_design_variant(member, org)
 
     return {
         "id": member.id,
@@ -1588,6 +1590,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
         "card_namespace": card_namespace(member),
         "card_status": card_status,
         "card_year": card_year,
+        "card_design_variant": design_variant,
         "membership_type": membership_type,
         "membership_type_label": membership_type_label(membership_type),
         "valid_until": membership_datetime_iso(valid_until),
@@ -1599,6 +1602,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
             "card_namespace": card_namespace(member),
             "status": card_status,
             "year": card_year,
+            "card_design_variant": design_variant,
             "verification_url": verification_url,
         },
         "joined_at": member.joined_at.isoformat() if member.joined_at else None,

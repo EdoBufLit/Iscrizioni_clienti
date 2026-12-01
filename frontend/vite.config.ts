@@ -6,10 +6,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 type ManifestEntry = { file: string; isEntry?: boolean; imports?: string[]; css?: string[]; assets?: string[] };
 
+const OFFLINE_CARD_ART = [
+  "card-art/oro-diagonale-2027.png",
+  "card-art/cormorant-garamond-bold.ttf",
+  "card-art/instrument-sans-semibold.ttf",
+];
+
 /** Follow static imports only: installing the shell must not download every route. */
 function precacheShellFiles(manifest: Record<string, ManifestEntry>): Set<string> {
   const files = new Set(["index.html", "manifest.webmanifest", "assonam-logo.svg", "logo-transparent.png",
-    "apple-touch-icon.png", "assonam-pwa-192.png", "assonam-pwa-512.png", "assonam-pwa-maskable-512.png"]);
+    "apple-touch-icon.png", "assonam-pwa-192.png", "assonam-pwa-512.png", "assonam-pwa-maskable-512.png", ...OFFLINE_CARD_ART]);
   const visited = new Set<string>();
   function visit(key: string) {
     if (visited.has(key)) return;
@@ -42,6 +48,7 @@ export default defineConfig(({ mode }) => ({
         "assonam-pwa-192.png",
         "assonam-pwa-512.png",
         "assonam-pwa-maskable-512.png",
+        ...OFFLINE_CARD_ART,
       ],
       manifest: {
         id: "/",
