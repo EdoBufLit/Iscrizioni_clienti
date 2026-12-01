@@ -6928,7 +6928,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Adattare Oro diagonale e le grafiche delle associazioni ai due pass, con loghi interi, dati nativi e QR dinamico.
 - [x] Illustrare le anteprime e gli override dei due Wallet in Org Admin.
 - [x] Verificare anteprime, download e aggiornamento dei pass già salvati.
-- [ ] Distribuire su Main e verificare i pass e gli asset nel servizio attivo.
+- [x] Distribuire su Main e verificare i pass e gli asset nel servizio attivo.
 
 ### Verifica del piano
 
@@ -6939,3 +6939,4 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Apple Wallet usa Poster Generic su iOS 27 e Generic sui dispositivi precedenti. Il marchio è dimensionato con margini di sicurezza e il pass usa gli stessi dati e QR nei due layout. Google Wallet usa il logo dimensionato per il ritaglio circolare e il fronte come immagine principale. I loghi locali PNG, JPEG e SVG mantengono le proporzioni.
 - I due Wallet ereditano Oro diagonale per le nuove standard 2027 o la grafica dell’associazione. Gli override sono indipendenti e rimovibili in Org Admin. Verificata la sincronizzazione Google dopo un cambio del design, con numero, identificativo e QR invariati.
 - Suite backend con 1.427 test passati e 16 saltati. Passati 78 test mirati dopo i ritocchi alla grafica. Suite frontend con 619 test passati e build di produzione riuscita. Anteprime aperte in Edge mobile e desktop, in tema chiaro e scuro.
+- Rilascio b5bb00a completato su Main. Verificati in produzione il pacchetto Apple firmato, entrambi i formati Apple, il marchio completo, il payload Google, la classe Google configurata e i PNG pubblici con HEAD, GET, ETag e checksum. Preparato anche un collegamento Google dimostrativo con QR fittizio. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46757098227)
