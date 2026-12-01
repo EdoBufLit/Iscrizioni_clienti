@@ -6890,7 +6890,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Preparare gli asset della proposta approvata e conservarne la scelta sulle nuove tessere digitali 2027 con grafica standard.
 - [x] Usare il fronte approvato in area socio, anteprime amministrative, immagine, email e PDF. Conservare il retro e verificare QR, personalizzazioni e tessere già emesse.
 - [x] Eseguire i test di regressione, verificare la migrazione e confrontare le schermate con il bozzetto.
-- [ ] Distribuire su Main e verificare migrazione, asset e generazione nel servizio in produzione.
+- [x] Distribuire su Main e verificare migrazione, asset e generazione nel servizio in produzione.
 
 ### Verifica del piano
 
@@ -6902,3 +6902,4 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - La variante è assegnata all’emissione sulla base dell’anno della tessera. È registrata anche nelle copie storiche. Le grafiche personalizzate hanno precedenza e le tessere già emesse conservano la loro grafica.
 - Verificati 1.404 test backend, 22 test mirati inclusi i nuovi casi di emissione e 616 test frontend. Build di produzione e verifica di upgrade e downgrade della migrazione riuscite.
 - Verificati PNG e PDF a due pagine, il QR, le anteprime in area socio e area amministrativa e la consultazione offline. Il confronto visivo di Golden Age ha restituito immagini identiche a quelle precedenti.
+- Rilascio 284b7fc completato su Main. Verificati la migrazione PostgreSQL, la generazione dimostrativa di PNG, anteprima email e PDF a due pagine, i file serviti via HTTPS e la cache offline. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46751895350)
