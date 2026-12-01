@@ -1097,6 +1097,27 @@ export async function orgAdminLogout(): Promise<void> {
   await fetch("/api/org-admin/auth/logout", { method: "POST" });
 }
 
+export type OrgAdminWalletBrandingPreview = {
+  source: "oro-diagonale-2027" | "organization" | "legacy";
+  apple: {
+    background_color: string;
+    foreground_color: string;
+    label_color: string;
+    title: string;
+    club_logo_url: string | null;
+    assonam_logo_url: string | null;
+    poster?: boolean;
+  };
+  google: {
+    background_color: string;
+    title: string;
+    logo_url: string | null;
+    hero_image_url: string | null;
+    club_logo_url: string | null;
+    assonam_logo_url: string | null;
+  };
+};
+
 export type OrgAdminOrganizationDetail = {
   id: number;
   name: string;
@@ -1135,6 +1156,7 @@ export type OrgAdminOrganizationDetail = {
   wallet_effective_logo_url?: string | null;
   wallet_effective_hero_image_url?: string | null;
   wallet_effective_title_override?: string | null;
+  wallet_branding_preview?: OrgAdminWalletBrandingPreview | null;
   apple_wallet_background_color?: string | null;
   apple_wallet_foreground_color?: string | null;
   apple_wallet_label_color?: string | null;
@@ -2031,6 +2053,8 @@ export async function patchOrgAdminOrganization(data: {
   wallet_bg_color?: string | null;
   wallet_title_override?: string | null;
   wallet_is_test_prefix?: boolean;
+  clear_wallet_logo?: boolean;
+  clear_wallet_hero_image?: boolean;
   apple_wallet_background_color?: string | null;
   apple_wallet_foreground_color?: string | null;
   apple_wallet_label_color?: string | null;

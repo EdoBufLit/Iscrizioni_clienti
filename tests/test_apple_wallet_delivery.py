@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import json
 from urllib.parse import parse_qs, urlsplit
@@ -8,9 +8,13 @@ from zipfile import ZipFile
 import pytest
 
 from app.db import SessionLocal
-from app.models import AdminRole, AdminUser, Member, MemberStatus, OrgAdminToken, Organization
+from app.models import (
+    AdminRole, AdminUser, AnnualMembershipTerm, Member, MemberStatus, OrgAdminToken, Organization,
+)
 from app.security import get_password_hash
 from app.services import apple_wallet_delivery
+from app.services.annual_memberships import annual_membership_valid_through
+from app.services.card_design import ORO_DIAGONALE_2027
 from app.utils import get_captured_emails, hash_token
 from tests.test_apple_wallet import signing_chain, signing_config
 from tests.test_ingest_pienissimo import _create_integration_key
@@ -95,6 +99,52 @@ def test_member_can_download_only_selected_card_and_qr_cannot_authorize(
     monkeypatch.setattr(apple_wallet_delivery, "apple_wallet_available", lambda: False)
     assert client.get("/api/auth/me").json()["apple_wallet_available"] is False
     assert client.head(_MEMBER_PASS_PATH).status_code == 503
+
+
+def test_member_apple_download_uses_saved_design_on_authoritative_annual_term(
+    client, db, signing_config, monkeypatch,
+):
+    class WalletClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 5, 1, 12, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(apple_wallet_delivery, "datetime", WalletClock)
+    member = new_member(db)
+    member.card_year = 2027
+    member.card_design_variant = ORO_DIAGONALE_2027
+    term = AnnualMembershipTerm(
+        member_id=member.id,
+        org_id=member.org_id,
+        membership_year=member.card_year,
+        starts_on=datetime(2027, 1, 1).date(),
+        valid_through=annual_membership_valid_through(member.card_year),
+        status="active",
+        card_no=member.card_no,
+        card_year=member.card_year,
+    )
+    db.add(term)
+    db.commit()
+    client.cookies.clear()
+    assert client.post("/api/auth/login", data={"email": member.email, "password": _PASSWORD}).status_code == 200
+
+    before = client.get(_MEMBER_PASS_PATH)
+    assert before.status_code == 200
+    with ZipFile(BytesIO(before.content)) as archive:
+        original = json.loads(archive.read("pass.json"))
+        assert "posterGeneric" not in original
+
+    term.card_design_variant = ORO_DIAGONALE_2027
+    member.card_design_variant = None
+    db.commit()
+    after = client.get(_MEMBER_PASS_PATH)
+    assert after.status_code == 200
+    with ZipFile(BytesIO(after.content)) as archive:
+        updated = json.loads(archive.read("pass.json"))
+        assert "posterGeneric" in updated
+        assert "artwork@3x.png" in archive.namelist()
+    assert updated["serialNumber"] == original["serialNumber"]
+    assert updated["barcodes"] == original["barcodes"]
 
 
 def test_public_apple_wallet_capability_expires_and_cannot_follow_reissued_card(

@@ -97,6 +97,7 @@ from app.services.membership_payments import (
 from app.services.card_pdf import generate_card_pdf_bytes
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESPACE, card_namespace, format_card_number_label
 from app.services.card_image import generate_card_image_bytes
+from app.services.google_wallet_artwork import render_google_wallet_artwork
 from app.services.qr_code import build_qr_data_uri, generate_qr_png_bytes
 from app.services.municipalities import search_municipalities
 
@@ -940,6 +941,38 @@ def get_organization_logo(slug: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="File missing on disk")
 
     return FileResponse(full_path)
+
+
+@router.api_route("/api/wallet/artwork/{org_id}/{rendition}/{version}.png", methods=["GET", "HEAD"])
+def get_google_wallet_artwork(
+    org_id: int, rendition: str, version: str, request: Request, db: Session = Depends(get_db)
+):
+    if org_id <= 0 or not re.fullmatch(r"[a-f0-9]{24}", version):
+        raise HTTPException(status_code=404, detail="Wallet artwork not found")
+    organization = (
+        db.query(Organization)
+        .filter(
+            Organization.id == org_id,
+            Organization.is_active.is_(True),
+            Organization.deleted_at.is_(None),
+        )
+        .first()
+    )
+    artwork = render_google_wallet_artwork(organization, rendition, version)
+    if artwork is None:
+        raise HTTPException(status_code=404, detail="Wallet artwork not found")
+    etag = f'"{version}"'
+    headers = {
+        "ETag": etag,
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if request.method == "HEAD":
+        headers["Content-Length"] = str(len(artwork))
+        return Response(media_type="image/png", headers=headers)
+    return Response(content=artwork, media_type="image/png", headers=headers)
 
 
 @router.get("/api/organizations/{slug}/statute")

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrgAdminSettings from "./OrgAdminSettings";
@@ -57,6 +57,26 @@ const baseOrg = {
   wallet_is_test_prefix: false,
   wallet_logo_url: "/static/card-logos/golden-age.png",
   wallet_hero_image_url: null,
+};
+
+const inheritedWallet = {
+  source: "oro-diagonale-2027",
+  apple: {
+    background_color: "#F7ECDB",
+    foreground_color: "#342119",
+    label_color: "#724328",
+    title: "Tessera associativa",
+    assonam_logo_url: "/brand/assonam.png",
+    club_logo_url: "/brand/club.png",
+  },
+  google: {
+    background_color: "#F7ECDB",
+    title: "Circolo San Lorenzo",
+    logo_url: "/brand/inherited-wallet-logo.png",
+    hero_image_url: "/brand/inherited-wallet-hero.png",
+    assonam_logo_url: "/brand/assonam.png",
+    club_logo_url: "/brand/club.png",
+  },
 };
 
 describe("OrgAdminSettings tabbed architecture", () => {
@@ -192,7 +212,7 @@ describe("OrgAdminSettings tabbed architecture", () => {
       </MemoryRouter>,
     );
 
-    const titleInput = await screen.findByLabelText("Titolo Wallet (override)");
+    const titleInput = await screen.findByLabelText("Titolo Google Wallet");
     fireEvent.change(titleInput, { target: { value: "Golden Age VIP" } });
 
     const logoInput = screen.getByLabelText("Logo Wallet");
@@ -243,5 +263,106 @@ describe("OrgAdminSettings tabbed architecture", () => {
       apple_wallet_title: "Tessera Club",
     });
     expect(mocks.uploadWalletAssets).not.toHaveBeenCalled();
+  });
+
+  it("mostra l’eredità Oro diagonale e salva i valori Google ereditati come null", async () => {
+    mocks.fetchOrg.mockResolvedValue({
+      ...baseOrg, wallet_bg_color: null, wallet_title_override: null, wallet_logo_url: null,
+      wallet_branding_preview: inheritedWallet,
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+    const colorInput = await screen.findByLabelText("Colore sfondo Wallet");
+    const titleInput = screen.getByLabelText("Titolo Google Wallet");
+    expect(colorInput).toHaveValue("");
+    expect(colorInput).toHaveAttribute("placeholder", "#F7ECDB");
+    expect(titleInput).toHaveValue("");
+    expect(titleInput).toHaveAttribute("placeholder", "Circolo San Lorenzo");
+    expect(screen.getByText(/Le nuove tessere partono dal design Oro diagonale 2027/)).toBeInTheDocument();
+
+    const preview = within(screen.getByRole("complementary", { name: "Anteprima Google Wallet" }));
+    expect(preview.getByText("Circolo San Lorenzo")).toBeInTheDocument();
+    expect(preview.getByRole("img", { name: "Logo Wallet in anteprima" }))
+      .toHaveAttribute("src", "/brand/inherited-wallet-logo.png");
+    expect(preview.getByRole("img", { name: "Immagine di apertura in anteprima" })).toHaveClass("object-contain");
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche Wallet" }));
+    await waitFor(() => expect(mocks.patchOrg).toHaveBeenCalledExactlyOnceWith({
+      wallet_bg_color: null, wallet_title_override: null, wallet_is_test_prefix: false,
+    }));
+  });
+
+  it("usa le immagini normalizzate Google e mostra l’eredità quando si rimuovono le immagini specifiche", async () => {
+    const orgWithImages = {
+      ...baseOrg, wallet_branding_preview: inheritedWallet, wallet_hero_image_url: "/uploads/hero.png",
+      wallet_effective_logo_url: "/brand/custom-wallet-logo.png",
+      wallet_effective_hero_image_url: "/brand/custom-wallet-hero.png",
+    };
+    mocks.fetchOrg.mockResolvedValue(orgWithImages);
+    mocks.patchOrg.mockResolvedValueOnce({
+      organization: {
+        ...orgWithImages, wallet_logo_url: null, wallet_hero_image_url: null,
+        wallet_effective_logo_url: inheritedWallet.google.logo_url,
+        wallet_effective_hero_image_url: inheritedWallet.google.hero_image_url,
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+    const logoReset = await screen.findByRole("checkbox", { name: "Usa logo ereditato" });
+    const imageReset = screen.getByRole("checkbox", { name: "Usa immagine ereditata" });
+    const preview = within(screen.getByRole("complementary", { name: "Anteprima Google Wallet" }));
+    const logo = preview.getByRole("img", { name: "Logo Wallet in anteprima" });
+    const image = preview.getByRole("img", { name: "Immagine di apertura in anteprima" });
+    expect(preview.getByText("Golden Age Club")).toBeInTheDocument();
+    expect(preview.getByText("Circolo San Lorenzo")).toBeInTheDocument();
+    expect(logo).toHaveAttribute("src", "/brand/custom-wallet-logo.png");
+    expect(image).toHaveAttribute("src", "/brand/custom-wallet-hero.png");
+
+    fireEvent.click(logoReset);
+    fireEvent.click(imageReset);
+    expect(logo).toHaveAttribute("src", "/brand/inherited-wallet-logo.png");
+    expect(image).toHaveAttribute("src", "/brand/inherited-wallet-hero.png");
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche Wallet" }));
+    await waitFor(() => expect(mocks.patchOrg).toHaveBeenCalledWith(
+      expect.objectContaining({ clear_wallet_logo: true, clear_wallet_hero_image: true }),
+    ));
+    expect(await screen.findByText("Modifiche Google Wallet salvate correttamente.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Usa logo ereditato" })).not.toBeInTheDocument();
+    expect(logo).toHaveAttribute("src", "/brand/inherited-wallet-logo.png");
+    expect(mocks.uploadWalletAssets).not.toHaveBeenCalled();
+  });
+
+  it("rispetta il design Apple ereditato e ricalcola il contrasto solo per i colori non impostati", async () => {
+    mocks.fetchOrg.mockResolvedValue({
+      ...baseOrg, wallet_branding_preview: { ...inheritedWallet, source: "organization" },
+      apple_wallet_title: "Tessera VIP", apple_wallet_label_color: "#FFDDAA",
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=apple-wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+    const title = await screen.findByLabelText("Titolo tessera Apple Wallet");
+    const background = screen.getByLabelText("Colore sfondo");
+    const foreground = screen.getByLabelText("Colore testo");
+    const labels = screen.getByLabelText("Colore etichette");
+    const preview = within(screen.getByRole("complementary", { name: "Anteprima Apple Wallet" }));
+    expect(screen.getByText(/Le nuove tessere riprendono il design dell’associazione/)).toBeInTheDocument();
+    expect(preview.getByRole("img", { name: "Logo ASSO.N.A.M." })).toHaveClass("object-contain");
+    expect(preview.getByRole("img", { name: "Logo associazione" })).toHaveAttribute("src", "/brand/club.png");
+    expect(preview.getByText("Tessera VIP")).toBeInTheDocument();
+    expect(foreground).toHaveAttribute("placeholder", "#342119");
+
+    fireEvent.change(title, { target: { value: "" } });
+    fireEvent.change(background, { target: { value: "#1A1A1A" } });
+    expect(preview.getByText("Tessera associativa")).toBeInTheDocument();
+    expect(foreground).toHaveAttribute("placeholder", "#FFFFFF");
+    expect(labels).toHaveValue("#FFDDAA");
+    expect(preview.getByText("Socio")).toHaveStyle({ color: "#FFDDAA" });
   });
 });

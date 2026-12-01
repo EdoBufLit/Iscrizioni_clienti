@@ -194,11 +194,13 @@ from app.services.booking_rooms import (
     validate_booking_assignment,
 )
 from app.services.card_allocation import release_card_number
+from app.services.apple_wallet import apple_wallet_branding_defaults
 from app.services.card_design import (
     organization_card_style,
     resolve_card_design_variant,
     standard_card_design_variant,
 )
+from app.services.google_wallet import google_wallet_branding
 from app.services.card_availability import CardBatchAvailability, card_batch_availability, card_lot_status
 from app.services.annual_memberships import as_rome_datetime
 from app.services.card_lot_lifecycle import effective_issuance_year, is_closed_by_year
@@ -290,7 +292,7 @@ from app.services.org_branding import (
     resolve_card_logo_disk_path,
     resolve_card_logo_url,
     resolve_club_display_name,
-    wallet_branding_defaults,
+    resolve_wallet_title_override,
 )
 from app.services.org_admin_sessions import (
     clear_org_admin_session_cookie,
@@ -882,8 +884,13 @@ def _serialize_org_admin_organization(
     request: Request,
     org: Organization,
 ) -> dict[str, object]:
-    wallet_defaults = wallet_branding_defaults(
-        org, base_url=str(request.base_url).rstrip("/")
+    base_url = str(request.base_url).rstrip("/")
+    design_variant = standard_card_design_variant(org, 2027)
+    google_default = google_wallet_branding(
+        org, backend_base_url=base_url, design_variant=design_variant, include_overrides=False,
+    )
+    google_effective = google_wallet_branding(
+        org, backend_base_url=base_url, design_variant=design_variant,
     )
     communications_settings = _serialize_org_admin_communications_settings(org)
     return {
@@ -933,10 +940,19 @@ def _serialize_org_admin_organization(
             "booking_whatsapp_reminder_template"
         ],
         "mail_from_domain": communications_settings["mail_from_domain"],
-        "wallet_effective_bg_color": wallet_defaults["wallet_bg_color"],
-        "wallet_effective_logo_url": wallet_defaults["wallet_logo_url"],
-        "wallet_effective_hero_image_url": wallet_defaults["wallet_hero_image_url"],
-        "wallet_effective_title_override": wallet_defaults["wallet_title_override"],
+        "wallet_effective_bg_color": google_effective["background_color"],
+        "wallet_effective_logo_url": google_effective["logo_url"],
+        "wallet_effective_hero_image_url": google_effective["hero_image_url"],
+        "wallet_effective_title_override": resolve_wallet_title_override(org),
+        "wallet_branding_preview": {
+            "source": design_variant or "organization",
+            "apple": {
+                **apple_wallet_branding_defaults(org, design_variant=design_variant),
+                "assonam_logo_url": google_default["assonam_logo_url"],
+                "club_logo_url": google_default["club_logo_url"],
+            },
+            "google": google_default,
+        },
         "system_email_sender": communications_settings["system_email_sender"],
         "association_email_sender": communications_settings["association_email_sender"],
         "membership_config": serialize_membership_configuration(org),
@@ -2988,6 +3004,8 @@ class PatchOrgOrganization(BaseModel):
     wallet_bg_color: Optional[str] = None
     wallet_title_override: Optional[str] = None
     wallet_is_test_prefix: Optional[bool] = None
+    clear_wallet_logo: bool = False
+    clear_wallet_hero_image: bool = False
     apple_wallet_background_color: Optional[str] = None
     apple_wallet_foreground_color: Optional[str] = None
     apple_wallet_label_color: Optional[str] = None
@@ -3921,6 +3939,11 @@ def patch_organization(
 
     org = admin.organization
     update_data = body.model_dump(exclude_unset=True)
+
+    if update_data.pop("clear_wallet_logo", False):
+        update_data["wallet_logo_url"] = None
+    if update_data.pop("clear_wallet_hero_image", False):
+        update_data["wallet_hero_image_url"] = None
 
     if "wallet_bg_color" in update_data:
         raw_color = str(update_data.get("wallet_bg_color") or "").strip()
@@ -5303,15 +5326,17 @@ async def upload_wallet_assets(
     )
     db.commit()
 
-    wallet_defaults = wallet_branding_defaults(
-        org, base_url=str(request.base_url).rstrip("/")
+    google_effective = google_wallet_branding(
+        org,
+        backend_base_url=str(request.base_url).rstrip("/"),
+        design_variant=standard_card_design_variant(org, 2027),
     )
     return {
         "ok": True,
         "wallet_logo_url": org.wallet_logo_url,
         "wallet_hero_image_url": org.wallet_hero_image_url,
-        "wallet_effective_logo_url": wallet_defaults["wallet_logo_url"],
-        "wallet_effective_hero_image_url": wallet_defaults["wallet_hero_image_url"],
+        "wallet_effective_logo_url": google_effective["logo_url"],
+        "wallet_effective_hero_image_url": google_effective["hero_image_url"],
     }
 
 

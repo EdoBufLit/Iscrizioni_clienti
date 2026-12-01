@@ -6920,3 +6920,22 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Firmata una tessera dimostrativa Oro diagonale 2027 con seriale dedicato e dati fittizi. Il poster verticale è destinato a iOS 27 e il layout Generic riprende marchio, palette e diagonali. Entrambi contengono i dati richiesti e un QR dimostrativo.
 - Verificati 15 asset PNG e il manifest. OpenSSL ha verificato la firma CMS con WWDR G4. HEAD e GET pubblici rispondono con il tipo PassKit, con checksum corrispondente e cache disattivata.
 - Verificati il rifiuto delle richieste senza firma e con scadenza superata e il timer di rimozione. Il link è valido fino alle 22:55 del 3 dicembre, ora di Roma.
+
+
+## Piano (Grafica standard e personalizzata in Apple e Google Wallet - 1 dicembre 2026)
+
+- [x] Confermare i formati grafici di Apple e Google Wallet e l’ordine delle personalizzazioni.
+- [x] Adattare Oro diagonale e le grafiche delle associazioni ai due pass, con loghi interi, dati nativi e QR dinamico.
+- [x] Illustrare le anteprime e gli override dei due Wallet in Org Admin.
+- [x] Verificare anteprime, download e aggiornamento dei pass già salvati.
+- [ ] Distribuire su Main e verificare i pass e gli asset nel servizio attivo.
+
+### Verifica del piano
+
+- La grafica segue la variante salvata all’emissione oppure il design dell’associazione. Gli override del singolo Wallet hanno precedenza. Apple usa il poster su iOS 27 e il layout Generic sui dispositivi precedenti. Google usa le immagini dimensionate secondo il formato Generic ed aggiorna gli oggetti tramite il worker esistente.
+
+### Review
+
+- Apple Wallet usa Poster Generic su iOS 27 e Generic sui dispositivi precedenti. Il marchio è dimensionato con margini di sicurezza e il pass usa gli stessi dati e QR nei due layout. Google Wallet usa il logo dimensionato per il ritaglio circolare e il fronte come immagine principale. I loghi locali PNG, JPEG e SVG mantengono le proporzioni.
+- I due Wallet ereditano Oro diagonale per le nuove standard 2027 o la grafica dell’associazione. Gli override sono indipendenti e rimovibili in Org Admin. Verificata la sincronizzazione Google dopo un cambio del design, con numero, identificativo e QR invariati.
+- Suite backend con 1.427 test passati e 16 saltati. Passati 78 test mirati dopo i ritocchi alla grafica. Suite frontend con 619 test passati e build di produzione riuscita. Anteprime aperte in Edge mobile e desktop, in tema chiaro e scuro.

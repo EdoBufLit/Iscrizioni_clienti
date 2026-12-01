@@ -19,8 +19,16 @@ from app.models_wallet import GoogleWalletPass, GoogleWalletSyncJob
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
 
 logger = logging.getLogger(__name__)
-_MEMBER_FIELDS = {"first_name", "last_name", "status", "deleted_at", "expired_at", "card_no", "card_year", "card_namespace", "membership_type", "valid_from", "valid_until", "google_wallet_object_id", "google_wallet_class_id"}
-_ORG_FIELDS = {"name", "slug", "club_display_name", "is_active", "card_logo_url", "logo_path", "wallet_bg_color", "wallet_logo_url", "wallet_hero_image_url", "wallet_title_override", "wallet_is_test_prefix"}
+_MEMBER_FIELDS = {
+    "first_name", "last_name", "status", "deleted_at", "expired_at", "card_no", "card_year",
+    "card_namespace", "card_design_variant", "membership_type", "valid_from", "valid_until",
+    "google_wallet_object_id", "google_wallet_class_id",
+}
+_ORG_FIELDS = {
+    "name", "slug", "club_display_name", "is_active", "card_logo_url", "card_style_json",
+    "logo_path", "wallet_bg_color", "wallet_logo_url", "wallet_hero_image_url",
+    "wallet_title_override", "wallet_is_test_prefix",
+}
 
 
 def _utc(value):
@@ -82,7 +90,7 @@ def snapshot_wallet_member(db, member):
     except GoogleWalletConfigError:
         # Provisioning reports configuration failures through the API's existing handler.
         identity = None
-    fields = ("id", "org_id", "first_name", "last_name", "status", "card_no", "card_year", "card_namespace", "membership_type", "valid_from", "valid_until", "joined_at", "deleted_at", "expired_at", "google_wallet_object_id", "google_wallet_class_id")
+    fields = _MEMBER_FIELDS | {"id", "org_id", "email", "joined_at"}
     organization = member.organization
     org_fields = _ORG_FIELDS | {"id", "card_email_subject", "logo_url", "wallet_test_mode"}
     org_snapshot = SimpleNamespace(**{key: getattr(organization, key, None) for key in org_fields})
@@ -210,7 +218,7 @@ def _payload_for_pass(db, record):
         purchase = db.get(TemporaryMembershipPurchase, record.temporary_purchase_id) if record.temporary_purchase_id else None
         if purchase is not None:
             snapshot = snapshot_wallet_member(db, member)
-            for name in ("card_no", "card_year", "valid_from", "valid_until"):
+            for name in ("card_no", "card_year", "card_design_variant", "valid_from", "valid_until"):
                 setattr(snapshot, name, getattr(purchase, name))
             snapshot.membership_type = "temporary"
             snapshot.card_namespace = DIGITAL_CARD_NAMESPACE

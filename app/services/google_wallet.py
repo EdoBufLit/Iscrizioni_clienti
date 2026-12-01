@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote, urlparse
 
@@ -14,8 +15,18 @@ import requests
 
 from app.config import settings
 from app.models import Member, Organization
+from app.services.card_design import (
+    ORO_DIAGONALE_2027,
+    organization_card_style,
+    resolve_card_design_variant,
+)
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import card_namespace, card_number_label
+from app.services.card_image import _card_style
+from app.services.google_wallet_artwork import (
+    ORO_WALLET_BACKGROUND,
+    google_wallet_image_urls,
+)
 from app.services.member_activity import is_member_active
 from app.services.member_membership import (
     membership_type_label,
@@ -314,6 +325,54 @@ def _organization_label(org: Organization | None) -> str:
     return resolve_club_display_name(org) or org.name or "ASSONAM"
 
 
+def google_wallet_branding(
+    org: Organization | None,
+    *,
+    backend_base_url: str,
+    frontend_base_url: str | None = None,
+    design_variant: str | None = None,
+    include_overrides: bool = True,
+) -> dict[str, str | None]:
+    inherited_org = (
+        SimpleNamespace(**{
+            field: getattr(org, field, None)
+            for field in ("id", "slug", "name", "club_display_name", "card_style_json", "card_logo_url", "logo_path")
+        })
+        if org is not None and not include_overrides else org
+    )
+    style = organization_card_style(inherited_org)
+    slug = (getattr(inherited_org, "slug", None) or "").strip().lower()
+    dedicated_background = str(getattr(inherited_org, "wallet_bg_color", None) or "").strip()
+    wallet_logo = resolve_wallet_logo_url(inherited_org, base_url=backend_base_url)
+    club_logo = resolve_card_logo_url(inherited_org, base_url=backend_base_url)
+    issuer_logo = resolve_assonam_logo_url(
+        frontend_base_url=frontend_base_url, backend_base_url=backend_base_url,
+    )
+    images = google_wallet_image_urls(
+        org, base_url=backend_base_url, design_variant=design_variant,
+        include_overrides=include_overrides,
+    )
+    if re.fullmatch(r"#[0-9A-Fa-f]{6}", dedicated_background):
+        background_color = dedicated_background.upper()
+    elif design_variant == ORO_DIAGONALE_2027:
+        background_color = ORO_WALLET_BACKGROUND
+    elif slug not in {"oasi-2", "golden-age-club"} and (
+        style or getattr(inherited_org, "card_logo_url", None)
+    ):
+        background_color = str(_card_style(style)["primary_color"])
+    else:
+        background_color = resolve_wallet_bg_color(inherited_org)
+
+    return {
+        "background_color": background_color,
+        "title": resolve_wallet_title_override(inherited_org) or _organization_label(inherited_org),
+        "logo_url": images.get("logo") or wallet_logo or club_logo or issuer_logo,
+        "hero_image_url": images.get("hero") or resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url),
+        "club_logo_url": club_logo,
+        "assonam_logo_url": issuer_logo,
+    }
+
+
 def _build_generic_class_payload(*, class_id: str) -> dict[str, Any]:
     return {
         "id": class_id,
@@ -343,31 +402,28 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
         else str(card_year)
     )
 
-    assonam_logo_url = resolve_assonam_logo_url(
-        frontend_base_url=frontend_base_url,
+    branding = google_wallet_branding(
+        org,
         backend_base_url=backend_base_url,
+        frontend_base_url=frontend_base_url,
+        design_variant=resolve_card_design_variant(member, org),
     )
-    org_wallet_logo_url = resolve_wallet_logo_url(org, base_url=backend_base_url)
-    org_wallet_hero_url = resolve_wallet_hero_image_url(org, base_url=backend_base_url)
-    # If no dedicated wallet logo is configured, re-use the card/org logo before falling back to ASSONAM.
-    card_logo_fallback_url = resolve_card_logo_url(org, base_url=backend_base_url) if org_wallet_logo_url is None else None
-    logo_url = org_wallet_logo_url or card_logo_fallback_url or assonam_logo_url
-    logo_description = "Logo associazione" if (org_wallet_logo_url or card_logo_fallback_url) else "Logo ASSO.N.A.M."
-    # Google defines cardTitle as the business/program name. Keep the title
-    # aligned with the association logo instead of giving every unconfigured
-    # tenant the same generic label.
-    card_title = resolve_wallet_title_override(org) or organization_label or "ASSO.N.A.M."
-    card_title = f"{_wallet_test_prefix(org)}{card_title}".strip()
+    logo_url = branding["logo_url"]
+    hero_url = branding["hero_image_url"]
+    title = branding["title"] or organization_label
+    logo_description = "Logo della tessera associativa"
 
     payload: dict[str, Any] = {
         "id": object_id,
         "classId": class_id,
         "genericType": "GENERIC_OTHER",
         "state": member_state,
-        "cardTitle": _localized_string(card_title),
+        "cardTitle": _localized_string(f"{_wallet_test_prefix(org)}{title}".strip()),
         "header": _localized_string(full_name),
-        "subheader": _localized_string("Tessera socio"),
-        "hexBackgroundColor": resolve_wallet_bg_color(org),
+        "subheader": _localized_string(
+            "Tessera socio" if title.casefold() == organization_label.casefold() else organization_label
+        ),
+        "hexBackgroundColor": branding["background_color"],
         "textModulesData": [
             {
                 "id": "membership",
@@ -387,7 +443,7 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
         "barcode": {
             "type": "QR_CODE",
             "value": verify_url,
-            "alternateText": f"Tessera n. {card_number}",
+            "alternateText": f"Tessera n. {card_number} · {card_year}",
         },
         "linksModuleData": {
             "uris": [
@@ -423,15 +479,15 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
             logo_url,
         )
 
-    if org_wallet_hero_url and _is_public_wallet_image_url(org_wallet_hero_url):
+    if hero_url and _is_public_wallet_image_url(hero_url):
         payload["heroImage"] = {
-            "sourceUri": {"uri": org_wallet_hero_url},
-            "contentDescription": _localized_string(f"Hero {organization_label}"),
+            "sourceUri": {"uri": hero_url},
+            "contentDescription": _localized_string(f"Grafica tessera {organization_label}"),
         }
-    elif org_wallet_hero_url:
+    elif hero_url:
         logger.info(
             "Skipping Google Wallet hero image because URL is not publicly reachable url=%s",
-            org_wallet_hero_url,
+            hero_url,
         )
     return payload
 

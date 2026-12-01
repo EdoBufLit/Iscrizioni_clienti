@@ -16,8 +16,9 @@ from cryptography.x509.oid import NameOID, ObjectIdentifier
 from PIL import Image
 
 from app.config import settings
-from app.models import Member, Organization
+from app.models import AnnualMembershipTerm, Member, Organization
 from app.services import apple_wallet
+from app.services.card_design import ORO_DIAGONALE_2027
 from app.services.card_verification import build_card_verification_token, parse_card_verification_token
 
 _PASS_TYPE = "pass.it.assonam.tessere"
@@ -188,7 +189,7 @@ def test_pass_has_current_metadata_artwork_manifest_and_verifiable_qr(signing_co
     logo_file = Path(settings.UPLOAD_DIR) / "org" / str(member.org_id) / "wallet" / "club.png"
     logo_file.parent.mkdir(parents=True)
     Image.new("RGB", (95, 31), (191, 8, 27)).save(logo_file)
-    member.organization.card_logo_url = f"/uploads/org/{member.org_id}/wallet/club.png"
+    member.organization.logo_path = f"org/{member.org_id}/wallet/club.png"
 
     assert apple_wallet.apple_wallet_available()
     with ZipFile(io.BytesIO(_pass(member))) as archive:
@@ -223,6 +224,7 @@ def test_pass_has_current_metadata_artwork_manifest_and_verifiable_qr(signing_co
     assert data["labelColor"] == "rgb(0, 0, 0)"
     assert data["expirationDate"] == "2028-01-01T23:59:59+01:00"
     assert data["sharingProhibited"] is True
+    assert "posterGeneric" not in data
     assert "private@example.test" not in json.dumps(data)
     assert "voided" not in data and "webServiceURL" not in data and "authenticationToken" not in data
     assert data["generic"]["headerFields"][0]["value"] == "2027"
@@ -239,11 +241,15 @@ def test_pass_has_current_metadata_artwork_manifest_and_verifiable_qr(signing_co
     assert back["verification"] == barcode["message"]
 
 
-def test_detached_signature_verifies_with_openssl(signing_config, signing_chain, member, tmp_path):
+@pytest.mark.parametrize("design_variant", [None, ORO_DIAGONALE_2027])
+def test_detached_signature_verifies_with_openssl(
+    signing_config, signing_chain, member, tmp_path, design_variant,
+):
     openssl = shutil.which("openssl")
     if openssl is None:
         pytest.skip("OpenSSL command not installed")
     _, intermediate, leaf, _, _ = signing_chain
+    member.card_design_variant = design_variant
     with ZipFile(io.BytesIO(_pass(member))) as archive:
         signature = archive.read("signature")
         manifest = archive.read("manifest.json")
@@ -270,6 +276,196 @@ def test_detached_signature_verifies_with_openssl(signing_config, signing_chain,
     assert b"signingTime" in details.stdout
     manifest_file.write_bytes(manifest + b"\n")
     assert subprocess.run(verify, capture_output=True, timeout=10).returncode != 0
+
+
+def _clear_apple_branding(organization):
+    organization.apple_wallet_title = None
+    organization.apple_wallet_background_color = None
+    organization.apple_wallet_foreground_color = None
+    organization.apple_wallet_label_color = None
+
+
+def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signing_config, member):
+    _clear_apple_branding(member.organization)
+    member.card_design_variant = ORO_DIAGONALE_2027
+    logo_file = Path(settings.UPLOAD_DIR) / "org" / str(member.org_id) / "club.svg"
+    logo_file.parent.mkdir(parents=True)
+    logo_file.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32" viewBox="0 0 160 32">'
+        '<rect width="160" height="32" fill="#1467B8"/><rect width="10" height="32" fill="#DA3120"/>'
+        '<rect x="150" width="10" height="32" fill="#E0A211"/></svg>',
+        encoding="utf-8",
+    )
+    member.organization.logo_path = f"org/{member.org_id}/club.svg"
+
+    with ZipFile(io.BytesIO(_pass(member))) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert len(manifest) == 16
+        assert set(manifest) == set(archive.namelist()) - {"manifest.json", "signature"}
+        for scale, suffix in enumerate(("", "@2x", "@3x"), start=1):
+            with Image.open(io.BytesIO(archive.read(f"artwork{suffix}.png"))) as artwork:
+                assert artwork.size == (358 * scale, 448 * scale)
+            with Image.open(io.BytesIO(archive.read(f"thumbnail{suffix}.png"))) as thumbnail:
+                assert thumbnail.size == (90 * scale, 90 * scale)
+                assert thumbnail.getpixel((0, 0))[3] == 0
+            for name, width, height, region in (
+                ("logo", 116, 50, (54, 3, 114, 47)),
+                ("primaryLogo", 126, 30, (51, 3, 122, 27)),
+            ):
+                with Image.open(io.BytesIO(archive.read(f"{name}{suffix}.png"))) as logo:
+                    assert logo.size == (width * scale, height * scale)
+                    logo_area = logo.crop(tuple(value * scale for value in region))
+                    bounds = logo_area.getbbox()
+                    assert (bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) == pytest.approx(5, rel=0.1)
+                    colors = set(logo_area.getdata())
+                    # Preserve detail at both sides of the very wide club logo.
+                    assert (218, 49, 32, 255) in colors
+                    assert (224, 162, 17, 255) in colors
+        data = json.loads(archive.read("pass.json"))
+        original_artwork = archive.read("artwork@3x.png")
+
+    assert "logoText" not in data
+    title = {"key": "passTitle", "label": "ANNO 2027", "value": "Tessera associativa"}
+    assert data["generic"]["headerFields"] == [title]
+    assert data["backgroundColor"] == "rgb(247, 236, 219)"
+    assert data["foregroundColor"] == "rgb(52, 33, 25)"
+    assert data["labelColor"] == "rgb(114, 67, 40)"
+    assert data["generic"]["primaryFields"][0]["value"] == "Nicolò D'Amico"
+    poster = data["posterGeneric"]
+    assert poster["headerFields"] == [title]
+    assert [field["value"] for field in poster["primaryFields"]] == ["Nicolò D'Amico", "Circolo delle Arti"]
+    assert poster["footerFields"][0]["value"] == "7350"
+    assert any(field["key"] == "membershipYear" and field["value"] == "2027" for field in poster["backFields"])
+    assert any(field["key"] == "expiration" and field["value"] == "01/01/2028" for field in poster["backFields"])
+    assert parse_card_verification_token(data["barcodes"][0]["message"].rsplit("/", 1)[-1]) == _CARD
+
+    member.first_name = "Un altro nome"
+    with ZipFile(io.BytesIO(_pass(member))) as archive:
+        # A member profile change updates native fields while keeping the decorative asset identical.
+        assert archive.read("artwork@3x.png") == original_artwork
+        assert json.loads(archive.read("pass.json"))["posterGeneric"]["primaryFields"][0]["value"] == (
+            "Un altro nome D'Amico"
+        )
+
+
+def test_verified_snapshot_controls_oro_eligibility(signing_config, member):
+    member.card_design_variant = ORO_DIAGONALE_2027
+    snapshot = AnnualMembershipTerm(card_year=2027, card_namespace="digital")
+    with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
+        assert "posterGeneric" not in json.loads(archive.read("pass.json"))
+
+    member.card_design_variant = None
+    snapshot.card_design_variant = ORO_DIAGONALE_2027
+    with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
+        assert "posterGeneric" in json.loads(archive.read("pass.json"))
+
+
+@pytest.mark.parametrize(
+    "changes", [{"card_year": 2026}, {"card_namespace": "paper_exception"}],
+)
+def test_oro_requires_verified_2027_digital_identity(signing_config, member, changes):
+    member.card_design_variant = ORO_DIAGONALE_2027
+    with ZipFile(io.BytesIO(_pass(member, payload={**_CARD, **changes}))) as archive:
+        assert "posterGeneric" not in json.loads(archive.read("pass.json"))
+        assert "artwork.png" not in archive.namelist()
+
+
+def test_custom_design_and_apple_overrides_apply_to_both_styles(signing_config, member):
+    org = member.organization
+    _clear_apple_branding(org)
+    org.card_style_json = json.dumps({
+        "primary_color": "#224E54",
+        "secondary_color": "#112233",
+        "accent_color": "#56ABCD",
+        "text_color": "#FAF1EE",
+        "muted_text_color": "#DCE6E0",
+        "surface_pattern": "none",
+    })
+    old_card = {**_CARD, "card_year": 2026}
+    member.card_year = 2026
+    defaults = {
+        "background_color": "#224E54",
+        "foreground_color": "#FAF1EE",
+        "label_color": "#DCE6E0",
+        "title": "Tessera socio",
+        "poster": True,
+    }
+    assert apple_wallet.apple_wallet_branding_defaults(org) == defaults
+    with ZipFile(io.BytesIO(_pass(member, payload=old_card))) as archive:
+        data = json.loads(archive.read("pass.json"))
+        original_artwork = archive.read("artwork.png")
+        assert {"generic", "posterGeneric"} <= data.keys()
+        assert data["backgroundColor"] == "rgb(34, 78, 84)"
+        assert data["foregroundColor"] == "rgb(250, 241, 238)"
+        assert data["labelColor"] == "rgb(220, 230, 224)"
+
+    org.apple_wallet_title = "Tessera Apple personalizzata"
+    org.apple_wallet_background_color = "#F8F3DE"
+    org.apple_wallet_foreground_color = "#541F31"
+    org.apple_wallet_label_color = "#685524"
+    assert apple_wallet.apple_wallet_branding_defaults(org) == defaults
+    with ZipFile(io.BytesIO(_pass(member, payload=old_card))) as archive:
+        data = json.loads(archive.read("pass.json"))
+        assert archive.read("artwork.png") != original_artwork
+        with Image.open(io.BytesIO(archive.read("artwork.png"))) as image:
+            assert image.getpixel((179, 224)) == (248, 243, 222)
+    assert "logoText" not in data
+    assert data["generic"]["headerFields"][0]["value"] == "Tessera Apple personalizzata"
+    assert data["posterGeneric"]["headerFields"][0]["value"] == "Tessera Apple personalizzata"
+    assert data["backgroundColor"] == "rgb(248, 243, 222)"
+    assert data["foregroundColor"] == "rgb(84, 31, 49)"
+    assert data["labelColor"] == "rgb(104, 85, 36)"
+
+
+def test_golden_age_retains_bordeaux_as_apple_branding_base(signing_config, member):
+    _clear_apple_branding(member.organization)
+    member.organization.slug = "golden-age-club"
+    member.card_design_variant = ORO_DIAGONALE_2027
+    with ZipFile(io.BytesIO(_pass(member))) as archive:
+        data = json.loads(archive.read("pass.json"))
+        assert data["backgroundColor"] == "rgb(58, 0, 21)"
+        assert data["labelColor"] == "rgb(212, 180, 92)"
+        assert "posterGeneric" in data
+
+
+def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_config, member, monkeypatch):
+    issuer = Image.new("RGBA", (30, 120), "#135B9A")
+    issuer.paste("#48B14A", (0, 0, 30, 25))
+    issuer.paste("#DA4E19", (0, 95, 30, 120))
+    club = Image.new("RGBA", (160, 32), "#5C347F")
+    club.paste("#E8A76C", (0, 0, 26, 32))
+    club.paste("#AD2448", (134, 0, 160, 32))
+    monkeypatch.setattr(apple_wallet, "_issuer_logo", lambda name: issuer)
+    monkeypatch.setattr(apple_wallet, "_club_logo", lambda organization: club)
+    member.card_design_variant = ORO_DIAGONALE_2027
+
+    with ZipFile(io.BytesIO(_pass(member))) as archive:
+        for filename, issuer_region, club_region in (
+            ("logo@3x.png", (0, 0, 50, 50), (50, 0, 116, 50)),
+            ("primaryLogo@3x.png", (0, 0, 48, 30), (48, 0, 126, 30)),
+        ):
+            with Image.open(io.BytesIO(archive.read(filename))) as image:
+                issuer_pixels = set(image.crop(tuple(3 * v for v in issuer_region)).getdata())
+                club_pixels = set(image.crop(tuple(3 * v for v in club_region)).getdata())
+                assert {(72, 177, 74, 255), (218, 78, 25, 255)} <= issuer_pixels
+                assert {(232, 167, 108, 255), (173, 36, 72, 255)} <= club_pixels
+
+
+def test_oro_with_no_club_logo_uses_fitted_issuer_wordmark_in_both_slots(signing_config, member):
+    _clear_apple_branding(member.organization)
+    member.card_design_variant = ORO_DIAGONALE_2027
+    with ZipFile(io.BytesIO(_pass(member))) as archive:
+        for name, width, height, left in (("primaryLogo", 126, 30, 48), ("logo", 148, 50, 50)):
+            for scale, suffix in enumerate(("", "@2x", "@3x"), start=1):
+                with Image.open(io.BytesIO(archive.read(f"{name}{suffix}.png"))) as logo:
+                    assert logo.size == (width * scale, height * scale)
+                    assert logo.getpixel((3 * scale, 3 * scale))[3] == 0
+                    wordmark = logo.crop((left * scale, 0, width * scale, height * scale))
+                    bounds = wordmark.getbbox()
+                    assert bounds is not None
+                    assert bounds[2] < wordmark.width - (2 * scale)
+                    assert bounds[1] > 0 and bounds[3] < wordmark.height
+                    assert (52, 33, 25, 255) in set(wordmark.getdata())
 
 
 def test_serial_uses_existing_identity_and_is_stable_across_downloads(signing_config, member):

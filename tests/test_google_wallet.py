@@ -276,7 +276,7 @@ def test_google_wallet_object_payload_applies_org_branding(db, monkeypatch):
     assert payload["hexBackgroundColor"] == "#123ABC"
     assert payload["cardTitle"]["defaultValue"]["value"] == "Golden Age Club"
     assert payload["genericType"] == "GENERIC_OTHER"
-    assert payload["subheader"]["defaultValue"]["value"] == "Tessera socio"
+    assert payload["subheader"]["defaultValue"]["value"] == org.name
     assert payload["logo"]["sourceUri"]["uri"] == "https://cdn.example.com/wallet/logo.png"
     assert payload["heroImage"]["sourceUri"]["uri"] == "https://cdn.example.com/wallet/hero.png"
     assert [item["id"] for item in payload["textModulesData"]] == ["membership", "validity"]
@@ -296,10 +296,85 @@ def test_google_wallet_object_payload_uses_assonam_fallback_without_org_branding
 
     assert payload["hexBackgroundColor"] == "#0B3C75"
     assert payload["cardTitle"]["defaultValue"]["value"] == member.organization.name
-    assert payload["logo"]["sourceUri"]["uri"].endswith("/logo-transparent.png")
+    assert "/legacy-logo/" in payload["logo"]["sourceUri"]["uri"]
     assert payload["heroImage"]["sourceUri"]["uri"].endswith(
         "/static/wallet-heroes/assonam-default-hero.png"
     )
+
+
+def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, monkeypatch):
+    from app.services.card_design import ORO_DIAGONALE_2027
+    from app.services.card_verification import parse_card_verification_token
+    from app.services.google_wallet_sync import snapshot_wallet_member
+
+    _force_public_wallet_urls(monkeypatch)
+    member = _create_active_member(db)
+    member.card_year = 2027
+    member.card_design_variant = ORO_DIAGONALE_2027
+    db.commit()
+    options = dict(class_id="issuer.members", object_id="issuer.demo")
+    standard = _build_generic_object_payload(member=snapshot_wallet_member(db, member), **options)
+    assert standard["hexBackgroundColor"] == "#F7ECDB"
+    assert "/oro-logo/" in standard["logo"]["sourceUri"]["uri"]
+    assert "/oro-hero/" in standard["heroImage"]["sourceUri"]["uri"]
+    assert standard["header"]["defaultValue"]["value"] == "Wallet Member"
+    assert standard["cardTitle"]["defaultValue"]["value"] == member.organization.name
+    assert standard["barcode"]["alternateText"] == f"Tessera n. {member.card_no} · 2027"
+    proof = parse_card_verification_token(standard["barcode"]["value"].rsplit("/", 1)[-1])
+    assert (proof["card_year"], proof["card_number"]) == (2027, member.card_no)
+
+    member.card_design_variant = None
+    historic = _build_generic_object_payload(member=member, **options)
+    assert historic["hexBackgroundColor"] == "#0B3C75"
+    assert "/legacy-logo/" in historic["logo"]["sourceUri"]["uri"]
+
+    member.card_design_variant = ORO_DIAGONALE_2027
+    member.organization.card_style_json = '{"primary_color":"#245A74","surface_pattern":"none"}'
+    db.commit()
+    custom = _build_generic_object_payload(member=snapshot_wallet_member(db, member), **options)
+    assert custom["hexBackgroundColor"] == "#245A74"
+    assert "/custom-hero/" in custom["heroImage"]["sourceUri"]["uri"]
+    assert custom["barcode"] == standard["barcode"]
+
+
+def test_wallet_admin_preview_and_google_asset_reset_use_the_inherited_design(client, db):
+    from datetime import timedelta
+
+    from app.models import AdminRole, AdminUser, OrgAdminToken
+    from app.utils import hash_token
+
+    member = _create_active_member(db)
+    org = member.organization
+    org.wallet_bg_color = "#123456"
+    org.wallet_logo_url = "https://cdn.example.com/wallet/logo.png"
+    org.wallet_hero_image_url = "https://cdn.example.com/wallet/hero.png"
+    admin = AdminUser(email=f"wallet-admin-{uuid.uuid4().hex}@example.test",
+                      role=AdminRole.ORG_ADMIN, org_id=org.id)
+    db.add(admin)
+    db.flush()
+    token = uuid.uuid4().hex
+    db.add(OrgAdminToken(
+        admin_id=admin.id, token_hash=hash_token(token),
+        expires_at=datetime.utcnow() + timedelta(minutes=5),
+    ))
+    db.commit()
+    response = client.get("/api/org-admin/auth/verify", params={"token": token}, follow_redirects=False)
+    assert response.status_code == 302
+    route = "/api/org-admin/organization"
+    details = client.get(route).json()
+    preview = details["wallet_branding_preview"]
+    assert preview["source"] == "oro-diagonale-2027"
+    assert preview["google"]["background_color"] == preview["apple"]["background_color"] == "#F7ECDB"
+    assert "/oro-logo/" in preview["google"]["logo_url"]
+    assert details["wallet_effective_bg_color"] == "#123456"
+    assert details["wallet_effective_logo_url"] == org.wallet_logo_url
+
+    response = client.patch(route, json={"clear_wallet_logo": True, "clear_wallet_hero_image": True})
+    assert response.status_code == 200
+    details = response.json()["organization"]
+    assert details["wallet_logo_url"] is None and details["wallet_hero_image_url"] is None
+    assert details["wallet_effective_logo_url"] == preview["google"]["logo_url"]
+    assert details["wallet_effective_hero_image_url"] == preview["google"]["hero_image_url"]
 
 
 @pytest.mark.parametrize("slug", ["oasi-2", "golden-age-club"])

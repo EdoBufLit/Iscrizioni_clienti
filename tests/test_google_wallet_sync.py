@@ -74,6 +74,32 @@ def test_rollback_does_not_enqueue_or_revoke_remote_pass(wallet_member):
         assert db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one().status == "completed"
 
 
+def test_card_design_change_updates_an_existing_google_wallet_pass(wallet_member, monkeypatch):
+    from app.services import google_wallet
+    from app.services.card_design import ORO_DIAGONALE_2027
+
+    monkeypatch.setattr(google_wallet, "_build_backend_base_url", lambda: "https://assonam.test")
+    member_id, _, object_id = wallet_member
+    deliveries = []
+    with SessionLocal() as db:
+        member = db.get(Member, member_id)
+        member.card_year = 2027
+        member.card_design_variant = ORO_DIAGONALE_2027
+        db.commit()
+    sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
+    assert "/oro-hero/" in deliveries[-1]["payload"]["heroImage"]["sourceUri"]["uri"]
+
+    with SessionLocal() as db:
+        db.get(Member, member_id).organization.card_style_json = '{"primary_color":"#324942"}'
+        db.commit()
+    sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
+    assert len(deliveries) == 2
+    assert deliveries[-1]["object_id"] == object_id
+    assert deliveries[-1]["payload"]["hexBackgroundColor"] == "#324942"
+    assert "/custom-hero/" in deliveries[-1]["payload"]["heroImage"]["sourceUri"]["uri"]
+    assert deliveries[-1]["payload"]["barcode"] == deliveries[0]["payload"]["barcode"]
+
+
 def test_expiry_is_delivered_without_member_login(wallet_member):
     member_id, pass_id, _ = wallet_member
     sync_service.process_wallet_sync_once(sync=lambda **_: None)

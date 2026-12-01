@@ -155,6 +155,7 @@ def apple_wallet_pass_response(
             issued_at=(getattr(snapshot, "issued_at", None) or member.valid_from or member.decision_at or member.joined_at),
             valid_until=card_snapshot_valid_until(snapshot, member),
             membership_type=card_snapshot_membership_type(snapshot, member),
+            snapshot=snapshot,
         )
     except (AppleWalletConfigError, AppleWalletCardDataError) as exc:
         logger.warning("apple_wallet_pass_failed error_type=%s", type(exc).__name__)

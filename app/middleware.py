@@ -64,10 +64,21 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             request.url.path.startswith("/api/cards/")
             and request.url.path.endswith("/qr.png")
         )
-        response.headers["Cross-Origin-Resource-Policy"] = (
-            "cross-origin" if is_public_upload or is_public_card_qr else "same-origin"
-        )
         response_content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+        is_public_wallet_artwork = (
+            request.method in {"GET", "HEAD"}
+            and bool(re.fullmatch(
+                r"/api/wallet/artwork/\d+/(?:oro|custom|uploaded|legacy)-(?:logo|hero)/[a-f0-9]{24}\.png",
+                request.url.path,
+            ))
+            and (
+                response.status_code == 304
+                or (response.status_code == 200 and response_content_type == "image/png")
+            )
+        )
+        response.headers["Cross-Origin-Resource-Policy"] = (
+            "cross-origin" if is_public_upload or is_public_card_qr or is_public_wallet_artwork else "same-origin"
+        )
         is_svg_response = (
             response_content_type == "image/svg+xml"
             or (is_public_upload and request.url.path.lower().endswith(".svg"))
@@ -94,7 +105,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             )
 
         # Prevent caching of API responses
-        if request.url.path.startswith("/api/"):
+        if request.url.path.startswith("/api/") and not is_public_wallet_artwork:
             response.headers["Cache-Control"] = "no-store"
         return response
 

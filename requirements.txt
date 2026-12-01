@@ -15,6 +15,7 @@ alembic
 reportlab
 qrcode[pil]
 Pillow
+resvg-py==0.5.0
 google-auth
 PyJWT
 psycopg2-binary

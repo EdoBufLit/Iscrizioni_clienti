@@ -8,9 +8,11 @@ import {
   uploadOrgAdminWalletAssets,
   AuthError,
   type OrgAdminOrganizationDetail,
+  type OrgAdminWalletBrandingPreview,
 } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
 import EnrollmentQrPanel from "../../components/EnrollmentQrPanel";
+import "../../components/cards/OroDiagonaleCardArtwork.css";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useUnsavedChangesGuard } from "../../components/ui/UnsavedChangesProvider";
 
@@ -32,8 +34,8 @@ const labelClass = "block text-xs font-semibold uppercase tracking-[0.08em] text
 const COMMUNICATIONS_LOCKED_MESSAGE =
   "Modulo Comunicazioni non attivo. Contatta ASSONAM per abilitarlo.";
 const MAX_VENUE_CAPACITY = 2_147_483_647;
-const APPLE_COLOR_HEX = /^#[0-9A-Fa-f]{6}$/;
-const APPLE_BACKGROUND = "#0B3C75";
+const WALLET_COLOR_HEX = /^#[0-9A-Fa-f]{6}$/;
+const DEFAULT_WALLET_BACKGROUND = "#0B3C75";
 const APPLE_COLOR_FIELDS = [
   { key: "apple_wallet_background_color", label: "Colore sfondo" },
   { key: "apple_wallet_foreground_color", label: "Colore testo" },
@@ -143,8 +145,8 @@ function organizationEmailSettingsSnapshot(org: OrgAdminOrganizationDetail | nul
 
 function organizationWalletSnapshot(org: OrgAdminOrganizationDetail | null) {
   return {
-    wallet_bg_color: org?.wallet_bg_color || org?.wallet_effective_bg_color || "#0B3C75",
-    wallet_title_override: org?.wallet_title_override || org?.wallet_effective_title_override || "",
+    wallet_bg_color: org?.wallet_bg_color || "",
+    wallet_title_override: org?.wallet_title_override || "",
     wallet_is_test_prefix: Boolean(org?.wallet_is_test_prefix),
   };
 }
@@ -159,12 +161,41 @@ function appleWalletSnapshot(org: Pick<OrgAdminOrganizationDetail,
   };
 }
 
-function automaticAppleForeground(background: string) {
+function walletColor(value?: string | null) {
+  const color = normalizeText(value);
+  return color && WALLET_COLOR_HEX.test(color) ? color : null;
+}
+
+function colorLuminance(color: string) {
   const [red, green, blue] = [1, 3, 5].map((start) => {
-    const channel = parseInt(background.slice(start, start + 2), 16) / 255;
+    const channel = parseInt(color.slice(start, start + 2), 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000000" : "#FFFFFF";
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function previewTextColor(background: string, inherited?: string | null) {
+  const luminance = colorLuminance(background);
+  const validInherited = walletColor(inherited);
+  if (validInherited) {
+    const inheritedLuminance = colorLuminance(validInherited);
+    const contrast = (Math.max(luminance, inheritedLuminance) + 0.05)
+      / (Math.min(luminance, inheritedLuminance) + 0.05);
+    if (contrast >= 4.5) return validInherited;
+  }
+  return luminance > 0.179 ? "#000000" : "#FFFFFF";
+}
+
+function WalletDesignSource({ source }: { source?: OrgAdminWalletBrandingPreview["source"] }) {
+  return (
+    <p className="text-sm leading-relaxed text-[var(--oa-muted)]">
+      {source === "oro-diagonale-2027" ? "Le nuove tessere partono dal design Oro diagonale 2027."
+        : source === "organization" ? "Le nuove tessere riprendono il design dell’associazione."
+          : "Le nuove tessere usano il design associativo di base."}
+      {" "}Il design e il logo dell’associazione si gestiscono nella scheda Design di{" "}
+      <Link to="/org-admin/tessere" className="font-semibold text-[var(--oa-brand-strong)] underline">Tessere</Link>.
+    </p>
+  );
 }
 
 function Spinner() {
@@ -243,16 +274,14 @@ const OrgAdminSettings = () => {
   const [emailSettingsSaved, setEmailSettingsSaved] = useState(false);
 
   // Tab 4: Google Wallet state
-  const [walletForm, setWalletForm] = useState({
-    wallet_bg_color: "#0B3C75",
-    wallet_title_override: "",
-    wallet_is_test_prefix: false,
-  });
+  const [walletForm, setWalletForm] = useState(() => organizationWalletSnapshot(null));
   const [walletSaving, setWalletSaving] = useState(false);
   const [walletSaveMsg, setWalletSaveMsg] = useState("");
   const [walletSaveError, setWalletSaveError] = useState("");
   const [walletLogoFile, setWalletLogoFile] = useState<File | null>(null);
   const [walletHeroFile, setWalletHeroFile] = useState<File | null>(null);
+  const [clearWalletLogo, setClearWalletLogo] = useState(false);
+  const [clearWalletHero, setClearWalletHero] = useState(false);
   const [walletLogoObjectUrl, setWalletLogoObjectUrl] = useState<string | null>(null);
   const [walletHeroObjectUrl, setWalletHeroObjectUrl] = useState<string | null>(null);
   const walletLogoInputRef = useRef<HTMLInputElement | null>(null);
@@ -511,7 +540,8 @@ const OrgAdminSettings = () => {
       allowedExt: [".png", ".jpg", ".jpeg"],
       allowedMime: ["image/png", "image/jpeg"],
     });
-    const validationError = logoError || heroError;
+    const invalidColor = normalizeText(walletForm.wallet_bg_color) && !walletColor(walletForm.wallet_bg_color);
+    const validationError = invalidColor ? "Inserisci il colore nel formato #RRGGBB." : logoError || heroError;
     if (validationError) {
       setWalletSaveMsg("");
       setWalletSaveError(validationError);
@@ -524,39 +554,48 @@ const OrgAdminSettings = () => {
 
     try {
       const payload = {
-        wallet_bg_color: walletForm.wallet_bg_color.trim() || null,
-        wallet_title_override: walletForm.wallet_title_override.trim() || null,
+        wallet_bg_color: walletColor(walletForm.wallet_bg_color),
+        wallet_title_override: normalizeText(walletForm.wallet_title_override),
         wallet_is_test_prefix: walletForm.wallet_is_test_prefix,
+        ...(clearWalletLogo ? { clear_wallet_logo: true } : {}),
+        ...(clearWalletHero ? { clear_wallet_hero_image: true } : {}),
       };
       const brandingResult = await patchOrgAdminOrganization(payload);
-      let nextOrg = brandingResult.organization ?? org;
+      const nextOrg = brandingResult.organization ?? (org && {
+        ...org,
+        wallet_bg_color: payload.wallet_bg_color,
+        wallet_title_override: payload.wallet_title_override,
+        wallet_is_test_prefix: payload.wallet_is_test_prefix,
+        wallet_logo_url: clearWalletLogo ? null : org.wallet_logo_url,
+        wallet_hero_image_url: clearWalletHero ? null : org.wallet_hero_image_url,
+        wallet_effective_logo_url: clearWalletLogo ? org.wallet_branding_preview?.google.logo_url : org.wallet_effective_logo_url,
+        wallet_effective_hero_image_url: clearWalletHero ? org.wallet_branding_preview?.google.hero_image_url : org.wallet_effective_hero_image_url,
+      });
+      if (nextOrg) {
+        setOrg(nextOrg);
+        setWalletForm(organizationWalletSnapshot(nextOrg));
+      }
+      setClearWalletLogo(false);
+      setClearWalletHero(false);
 
       if (walletLogoFile || walletHeroFile) {
         const assetsResult = await uploadOrgAdminWalletAssets({
           logo: walletLogoFile,
           heroImage: walletHeroFile,
         });
-        if (nextOrg) {
-          nextOrg = {
-            ...nextOrg,
-            wallet_logo_url: assetsResult.wallet_logo_url ?? nextOrg.wallet_logo_url,
-            wallet_hero_image_url: assetsResult.wallet_hero_image_url ?? nextOrg.wallet_hero_image_url,
-            wallet_effective_logo_url:
-              assetsResult.wallet_effective_logo_url ?? nextOrg.wallet_effective_logo_url,
-            wallet_effective_hero_image_url:
-              assetsResult.wallet_effective_hero_image_url ?? nextOrg.wallet_effective_hero_image_url,
-          };
-        }
+        setOrg((current) => current && ({
+          ...current,
+          wallet_logo_url: assetsResult.wallet_logo_url ?? current.wallet_logo_url,
+          wallet_hero_image_url: assetsResult.wallet_hero_image_url ?? current.wallet_hero_image_url,
+          wallet_effective_logo_url: assetsResult.wallet_effective_logo_url ?? current.wallet_effective_logo_url,
+          wallet_effective_hero_image_url: assetsResult.wallet_effective_hero_image_url ?? current.wallet_effective_hero_image_url,
+        }));
         setWalletLogoFile(null);
         setWalletHeroFile(null);
         if (walletLogoInputRef.current) walletLogoInputRef.current.value = "";
         if (walletHeroInputRef.current) walletHeroInputRef.current.value = "";
       }
 
-      if (nextOrg) {
-        setOrg(nextOrg);
-        setWalletForm(organizationWalletSnapshot(nextOrg));
-      }
       setWalletSaveMsg("Modifiche Google Wallet salvate correttamente.");
     } catch (err) {
       if (err instanceof AuthError) {
@@ -586,22 +625,52 @@ const OrgAdminSettings = () => {
     sanitizeEmailLocalPartPreview(emailSettingsForm.sender_email_local_part)
     || sanitizeEmailLocalPartPreview(normalizeText(form.name) || org?.name)
     || `org-${org?.id ?? "x"}`;
-  const walletPreviewLogo =
-    walletLogoObjectUrl || org?.wallet_logo_url || org?.wallet_effective_logo_url || "/logo-transparent.png";
-  const walletPreviewHero =
-    walletHeroObjectUrl || org?.wallet_hero_image_url || org?.wallet_effective_hero_image_url;
-  const walletPreviewTitle = walletForm.wallet_title_override.trim() || org?.name || "ASSO.N.A.M.";
-  const appleBackground = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_background_color)
-    ? appleWalletForm.apple_wallet_background_color : APPLE_BACKGROUND;
-  const appleAutomaticTextColor = automaticAppleForeground(appleBackground);
-  const appleForeground = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_foreground_color)
-    ? appleWalletForm.apple_wallet_foreground_color : appleAutomaticTextColor;
-  const appleLabel = APPLE_COLOR_HEX.test(appleWalletForm.apple_wallet_label_color)
-    ? appleWalletForm.apple_wallet_label_color : appleAutomaticTextColor;
+  const walletBrandingPreview = org?.wallet_branding_preview;
+  const googleDefaults = walletBrandingPreview?.google;
+  const googleDefaultBackground = walletColor(googleDefaults?.background_color)
+    ?? walletColor(!org?.wallet_bg_color ? org?.wallet_effective_bg_color : null)
+    ?? DEFAULT_WALLET_BACKGROUND;
+  const googleBackground = walletColor(walletForm.wallet_bg_color) ?? googleDefaultBackground;
+  const googleForeground = previewTextColor(googleBackground);
+  const googleDefaultTitle = googleDefaults?.title
+    || (!org?.wallet_title_override && org?.wallet_effective_title_override)
+    || org?.name || "ASSO.N.A.M.";
+  const googleDefaultLogo = googleDefaults?.logo_url
+    || (!org?.wallet_logo_url && org?.wallet_effective_logo_url)
+    || googleDefaults?.club_logo_url || org?.card_logo_url || googleDefaults?.assonam_logo_url || "/logo-transparent.png";
+  const googleDefaultHero = googleDefaults
+    ? googleDefaults.hero_image_url
+    : (!org?.wallet_hero_image_url ? org?.wallet_effective_hero_image_url : null);
+  const googleSavedLogo = org?.wallet_logo_url && (org.wallet_effective_logo_url || org.wallet_logo_url);
+  const googleSavedHero = org?.wallet_hero_image_url && (org.wallet_effective_hero_image_url || org.wallet_hero_image_url);
+  const walletPreviewLogo = walletLogoObjectUrl || (!clearWalletLogo && googleSavedLogo) || googleDefaultLogo;
+  const walletPreviewHero = walletHeroObjectUrl || (!clearWalletHero && googleSavedHero) || googleDefaultHero;
+  const walletPreviewTitle = normalizeText(walletForm.wallet_title_override) || googleDefaultTitle;
+  const walletPreviewSubtitle = walletPreviewTitle.toLowerCase() === googleDefaultTitle.toLowerCase()
+    ? "Tessera socio" : googleDefaultTitle;
+
+  const appleDefaults = walletBrandingPreview?.apple;
+  const appleDefaultBackground = walletColor(appleDefaults?.background_color) ?? DEFAULT_WALLET_BACKGROUND;
+  const appleBackground = walletColor(appleWalletForm.apple_wallet_background_color) ?? appleDefaultBackground;
+  const appleDefaultForeground = previewTextColor(appleBackground, appleDefaults?.foreground_color);
+  const appleDefaultLabel = previewTextColor(appleBackground, appleDefaults?.label_color);
+  const appleForeground = walletColor(appleWalletForm.apple_wallet_foreground_color) ?? appleDefaultForeground;
+  const appleLabel = walletColor(appleWalletForm.apple_wallet_label_color) ?? appleDefaultLabel;
+  const appleDefaultTitle = appleDefaults?.title || "Tessera socio";
+  const applePreviewTitle = normalizeText(appleWalletForm.apple_wallet_title) || appleDefaultTitle;
+  const appleClubLogo = appleDefaults ? appleDefaults.club_logo_url : (org?.card_logo_url || org?.logo_url);
+  const appleAssonamLogo = appleDefaults?.assonam_logo_url || "/logo-transparent.png";
+  const appleOro = walletBrandingPreview?.source === "oro-diagonale-2027";
+  const applePoster = appleDefaults?.poster ?? appleOro;
   const applePreviewColors = {
     apple_wallet_background_color: appleBackground,
     apple_wallet_foreground_color: appleForeground,
     apple_wallet_label_color: appleLabel,
+  };
+  const appleColorPlaceholders = {
+    apple_wallet_background_color: appleDefaultBackground,
+    apple_wallet_foreground_color: appleDefaultForeground,
+    apple_wallet_label_color: appleDefaultLabel,
   };
 
   function updateAppleWalletField(field: keyof typeof appleWalletForm, value: string) {
@@ -618,7 +687,7 @@ const OrgAdminSettings = () => {
       apple_wallet_label_color: normalizeText(appleWalletForm.apple_wallet_label_color),
       apple_wallet_title: normalizeText(appleWalletForm.apple_wallet_title),
     };
-    if (APPLE_COLOR_FIELDS.some(({ key }) => payload[key] && !APPLE_COLOR_HEX.test(payload[key]))) {
+    if (APPLE_COLOR_FIELDS.some(({ key }) => payload[key] && !walletColor(payload[key]))) {
       setAppleWalletFeedback({ error: true, message: "Inserisci i colori nel formato #RRGGBB." });
       return;
     }
@@ -654,13 +723,15 @@ const OrgAdminSettings = () => {
       || JSON.stringify(emailSettingsForm) !== JSON.stringify(organizationEmailSettingsSnapshot(org))
       || JSON.stringify(walletForm) !== JSON.stringify(organizationWalletSnapshot(org))
       || JSON.stringify(appleWalletForm) !== JSON.stringify(appleWalletSnapshot(org))
-      || Boolean(statuteFile || walletLogoFile || walletHeroFile)
+      || Boolean(statuteFile || walletLogoFile || walletHeroFile || clearWalletLogo || clearWalletHero)
     );
   }, [
     appleWalletForm,
     appleWalletSaving,
     capacity,
     capacitySaving,
+    clearWalletHero,
+    clearWalletLogo,
     emailSettingsForm,
     emailSettingsSaving,
     form,
@@ -1316,25 +1387,16 @@ const OrgAdminSettings = () => {
       {/* TAB 4: GOOGLE WALLET BRANDING */}
       {activeTab === "wallet" && (
         <form onSubmit={handleWalletUnifiedSave} className="org-section-panel p-5 md:p-7 space-y-6">
-          <div className="border-b border-[var(--oa-line)] pb-4">
-            <h2 className="text-base font-semibold text-[var(--oa-text)]">Google Wallet Branding</h2>
-            <p className="mt-1 text-xs sm:text-sm text-[var(--oa-muted)]">
-              Personalizza la tessera aperta e la miniatura compatta mostrata in Google Wallet (Android).
-            </p>
+          <div className="space-y-2 border-b border-[var(--oa-line)] pb-4">
+            <h2 className="text-base font-semibold text-[var(--oa-text)]">Tessera Google Wallet</h2>
+            <WalletDesignSource source={walletBrandingPreview?.source} />
           </div>
 
-          <div
-            className="rounded-xl border border-[var(--oa-brand)]/40 bg-[var(--oa-panel-soft)] px-4 py-3.5 text-sm text-[var(--oa-text)]"
-            role="note"
-          >
-            <p className="font-semibold text-[var(--oa-text)]">Il formato della miniatura lo decide Google.</p>
-            <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[var(--oa-muted)]">
-              Un pass socio non può diventare alto come un biglietto cinema. Possiamo renderlo più curato con logo reale, colore e hero; il QR resta nell&apos;area di verifica e non va usato come logo.
-            </p>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <fieldset disabled={walletSaving} className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
             <div className="space-y-6">
+              <p className="text-xs leading-relaxed text-[var(--oa-muted)]">
+                I valori e le immagini impostati qui hanno priorità in Google Wallet. Lascia vuoti titolo e colore per usare quelli ereditati.
+              </p>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label htmlFor="wallet-bg-color" className={labelClass}>
@@ -1342,55 +1404,43 @@ const OrgAdminSettings = () => {
                   </label>
                   <div className="mt-1.5 flex items-center gap-2.5">
                     <input
-                      id="wallet-bg-color"
                       type="color"
                       aria-label="Selettore colore sfondo Wallet"
                       className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-[var(--oa-line-strong)] bg-[var(--oa-panel)] p-1"
-                      value={
-                        /^#[0-9A-Fa-f]{6}$/.test(walletForm.wallet_bg_color.trim())
-                          ? walletForm.wallet_bg_color.trim()
-                          : "#0B3C75"
-                      }
+                      value={googleBackground}
                       onChange={(e) =>
                         setWalletForm((prev) => ({ ...prev, wallet_bg_color: e.target.value }))
                       }
                     />
                     <input
-                      className={`${inputClass} !mt-0 font-mono`}
+                      id="wallet-bg-color"
+                      className={`${inputClass} !mt-0 min-w-0 font-mono`}
                       type="text"
-                      placeholder="#0B3C75"
+                      maxLength={7}
+                      spellCheck={false}
+                      placeholder={googleDefaultBackground}
                       value={walletForm.wallet_bg_color}
                       onChange={(e) =>
                         setWalletForm((prev) => ({ ...prev, wallet_bg_color: e.target.value }))
                       }
                     />
                   </div>
-                  {org?.wallet_effective_bg_color && !org.wallet_bg_color && (
-                    <p className="mt-1.5 text-xs text-[var(--oa-muted)]">
-                      Fallback attivo: {org.wallet_effective_bg_color} (es. Golden Age).
-                    </p>
-                  )}
                 </div>
 
                 <div>
                   <label htmlFor="wallet-title" className={labelClass}>
-                    Titolo Wallet (override)
+                    Titolo Google Wallet
                   </label>
                   <input
                     id="wallet-title"
                     className={inputClass}
                     type="text"
-                    placeholder="ASSO.N.A.M. / Golden Age Club"
+                    placeholder={googleDefaultTitle}
                     value={walletForm.wallet_title_override}
                     onChange={(e) =>
                       setWalletForm((prev) => ({ ...prev, wallet_title_override: e.target.value }))
                     }
                   />
-                  {org?.wallet_effective_title_override && !org.wallet_title_override && (
-                    <p className="mt-1.5 text-xs text-[var(--oa-muted)]">
-                      Fallback attivo: {org.wallet_effective_title_override}
-                    </p>
-                  )}
                 </div>
 
                 <div className="md:col-span-2">
@@ -1412,18 +1462,18 @@ const OrgAdminSettings = () => {
               </div>
 
               <div className="border-t border-[var(--oa-line)] pt-5">
-                <h3 className="text-sm font-semibold text-[var(--oa-text)]">Asset immagini</h3>
+                <h3 className="text-sm font-semibold text-[var(--oa-text)]">Immagini specifiche per Google Wallet</h3>
                 <p className="mt-1 text-xs text-[var(--oa-muted)]">
-                  Logo quadrato (1:1, consigliato 660×660 PNG) e Hero image (consigliata 1032×812 PNG/JPG). Max 2 MB per file.
+                  Logo quadrato consigliato 660 × 660 px. Immagine di apertura consigliata 1032 × 812 px. Limite di 2 MB per file.
                 </p>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <div className="rounded-xl border border-[var(--oa-line-strong)] bg-[var(--oa-panel-soft)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className={labelClass}>Logo Wallet (1:1)</span>
-                      {(org?.wallet_logo_url || org?.wallet_effective_logo_url) && (
+                      {walletPreviewLogo && !walletLogoObjectUrl && (
                         <a
-                          href={org.wallet_logo_url || org.wallet_effective_logo_url || "#"}
+                          href={walletPreviewLogo}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-xs font-semibold text-[var(--oa-brand-strong)] hover:underline"
@@ -1433,7 +1483,7 @@ const OrgAdminSettings = () => {
                       )}
                     </div>
                     <p className="mt-1 text-xs text-[var(--oa-muted)]">
-                      Google ritaglia il logo in una maschera circolare (lascia 15% di margine).
+                      L&apos;anteprima mostra il logo nella miniatura circolare.
                     </p>
                     <input
                       ref={walletLogoInputRef}
@@ -1442,9 +1492,12 @@ const OrgAdminSettings = () => {
                       accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                       aria-label="Logo Wallet"
                       className="sr-only"
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setWalletLogoFile(e.target.files?.[0] ?? null)
-                      }
+                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                        const file = e.target.files?.[0] ?? null;
+                        if (!file) return;
+                        setWalletLogoFile(file);
+                        setClearWalletLogo(false);
+                      }}
                     />
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
@@ -1459,36 +1512,51 @@ const OrgAdminSettings = () => {
                           {walletLogoFile.name}
                         </span>
                       )}
+                      {walletLogoFile && (
+                        <button type="button" className="text-xs font-semibold underline" onClick={() => {
+                          setWalletLogoFile(null);
+                          if (walletLogoInputRef.current) walletLogoInputRef.current.value = "";
+                        }}>Annulla selezione logo</button>
+                      )}
                     </div>
+                    {org?.wallet_logo_url && !walletLogoFile && (
+                      <label className="mt-3 flex items-center gap-2 text-xs text-[var(--oa-text)]">
+                        <input type="checkbox" checked={clearWalletLogo} onChange={(event) => setClearWalletLogo(event.target.checked)} />
+                        Usa logo ereditato
+                      </label>
+                    )}
                   </div>
 
                   <div className="rounded-xl border border-[var(--oa-line-strong)] bg-[var(--oa-panel-soft)] p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={labelClass}>Hero image Wallet</span>
-                      {(org?.wallet_hero_image_url || org?.wallet_effective_hero_image_url) && (
+                      <span className={labelClass}>Immagine di apertura</span>
+                      {walletPreviewHero && !walletHeroObjectUrl && (
                         <a
-                          href={org.wallet_hero_image_url || org.wallet_effective_hero_image_url || "#"}
+                          href={walletPreviewHero}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-xs font-semibold text-[var(--oa-brand-strong)] hover:underline"
                         >
-                          Apri hero image
+                          Apri immagine
                         </a>
                       )}
                     </div>
                     <p className="mt-1 text-xs text-[var(--oa-muted)]">
-                      Banner orizzontale visibile aprendo il pass (1032×812, senza QR né testo).
+                      L&apos;immagine compare quando il socio apre la tessera.
                     </p>
                     <input
                       ref={walletHeroInputRef}
                       id="wallet-hero-input"
                       type="file"
                       accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                      aria-label="Hero image Wallet"
+                      aria-label="Immagine di apertura Wallet"
                       className="sr-only"
-                      onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                        setWalletHeroFile(e.target.files?.[0] ?? null)
-                      }
+                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                        const file = e.target.files?.[0] ?? null;
+                        if (!file) return;
+                        setWalletHeroFile(file);
+                        setClearWalletHero(false);
+                      }}
                     />
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
@@ -1496,65 +1564,76 @@ const OrgAdminSettings = () => {
                         className="btn-secondary !px-3 !py-1.5 text-xs font-semibold"
                         onClick={() => walletHeroInputRef.current?.click()}
                       >
-                        {walletHeroFile ? "Cambia hero" : "Scegli hero"}
+                        {walletHeroFile ? "Cambia immagine" : "Scegli immagine"}
                       </button>
                       {walletHeroFile && (
                         <span className="truncate text-xs font-medium text-[var(--oa-text)]">
                           {walletHeroFile.name}
                         </span>
                       )}
+                      {walletHeroFile && (
+                        <button type="button" className="text-xs font-semibold underline" onClick={() => {
+                          setWalletHeroFile(null);
+                          if (walletHeroInputRef.current) walletHeroInputRef.current.value = "";
+                        }}>Annulla selezione immagine</button>
+                      )}
                     </div>
+                    {org?.wallet_hero_image_url && !walletHeroFile && (
+                      <label className="mt-3 flex items-center gap-2 text-xs text-[var(--oa-text)]">
+                        <input type="checkbox" checked={clearWalletHero} onChange={(event) => setClearWalletHero(event.target.checked)} />
+                        Usa immagine ereditata
+                      </label>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            <aside className="lg:sticky lg:top-24">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--oa-muted)]">
-                Anteprima indicativa
-              </p>
+            <aside className="xl:sticky xl:top-24" aria-label="Anteprima Google Wallet">
+              <p className={labelClass}>Anteprima Google Wallet</p>
               <div
-                className="mt-2 overflow-hidden rounded-2xl border border-white/15 shadow-[0_18px_45px_rgba(15,23,42,0.28)]"
-                style={{ backgroundColor: walletForm.wallet_bg_color || "#0B3C75" }}
+                className="mt-2 overflow-hidden rounded-2xl border border-[var(--oa-line)] shadow-sm"
+                style={{ backgroundColor: googleBackground, color: googleForeground }}
               >
-                <div className="flex items-center gap-3 px-4 py-4 text-white">
+                <div className="flex items-center gap-3 px-4 pt-4">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm">
                     <img
                       src={walletPreviewLogo}
                       alt="Logo Wallet in anteprima"
-                      className="h-full w-full object-contain p-1"
+                      className={`object-contain ${walletLogoObjectUrl || !googleDefaults ? "h-[70%] w-[70%]" : "h-full w-full"}`}
                     />
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-semibold text-white">
-                      {walletForm.wallet_is_test_prefix ? `[SOLO TEST] ${walletPreviewTitle}` : walletPreviewTitle}
-                    </p>
-                    <p className="text-sm text-white/75">Tessera socio</p>
+                  <p className="min-w-0 break-words text-sm font-semibold">
+                    {walletForm.wallet_is_test_prefix ? `[SOLO TEST] ${walletPreviewTitle}` : walletPreviewTitle}
+                  </p>
+                </div>
+                <div className="px-4 pt-4">
+                  <p className="text-xs font-semibold">{walletPreviewSubtitle}</p>
+                  <p className="text-xl font-semibold">Nome Cognome</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 px-4 py-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider">Tessera</p>
+                    <p className="mt-0.5 text-sm font-medium">N. 027314 · 2027</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider">Validità</p>
+                    <p className="mt-0.5 text-sm font-medium">Attiva</p>
                   </div>
                 </div>
                 {walletPreviewHero && (
                   <img
                     src={walletPreviewHero}
-                    alt="Hero Wallet in anteprima"
-                    className="aspect-[1032/812] w-full object-cover"
+                    alt="Immagine di apertura in anteprima"
+                    className="aspect-[1032/812] w-full object-contain"
                   />
                 )}
-                <div className="grid grid-cols-2 gap-3 px-4 py-4 text-white">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/65">Tessera</p>
-                    <p className="mt-0.5 text-sm font-medium text-white">N. 0000 · 2026</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/65">Validità</p>
-                    <p className="mt-0.5 text-sm font-medium text-white">Attiva</p>
-                  </div>
-                </div>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-[var(--oa-muted)]">
-                La hero appare quando la tessera viene aperta; nella home Wallet restano visibili soprattutto logo, titolo e colore.
+                Google Wallet adatta campi e immagini allo schermo.
               </p>
             </aside>
-          </div>
+          </fieldset>
 
           {walletSaveMsg && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
@@ -1582,22 +1661,23 @@ const OrgAdminSettings = () => {
 
       {activeTab === "apple-wallet" && (
         <form onSubmit={handleAppleWalletSave} className="org-section-panel space-y-6 p-5 md:p-7">
-          <div className="border-b border-[var(--oa-line)] pb-4">
+          <div className="space-y-2 border-b border-[var(--oa-line)] pb-4">
             <h2 className="text-base font-semibold text-[var(--oa-text)]">Tessera Apple Wallet</h2>
-            <p className="mt-1 text-sm text-[var(--oa-muted)]">
-              Personalizza il titolo e i colori della tessera. Apple Wallet adatta la disposizione dei campi al dispositivo.
-            </p>
+            <WalletDesignSource source={walletBrandingPreview?.source} />
           </div>
 
           <fieldset disabled={appleWalletSaving} className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
             <div className="space-y-5">
+              <p className="text-xs leading-relaxed text-[var(--oa-muted)]">
+                Titolo e colori impostati qui hanno priorità in Apple Wallet. Lascia vuoti i campi per usare i valori ereditati.
+              </p>
               <div>
                 <label htmlFor="apple-wallet-title" className={labelClass}>Titolo tessera Apple Wallet</label>
                 <input
                   id="apple-wallet-title"
                   className={inputClass}
                   maxLength={40}
-                  placeholder="Tessera socio"
+                  placeholder={appleDefaultTitle}
                   value={appleWalletForm.apple_wallet_title}
                   onChange={(event) => updateAppleWalletField("apple_wallet_title", event.target.value)}
                 />
@@ -1620,46 +1700,71 @@ const OrgAdminSettings = () => {
                         maxLength={7}
                         spellCheck={false}
                         value={appleWalletForm[key]}
-                        placeholder={applePreviewColors[key]}
+                        placeholder={appleColorPlaceholders[key]}
                         onChange={(event) => updateAppleWalletField(key, event.target.value)}
                       />
                     </div>
                   </div>
                 ))}
               </div>
-              <p className="text-xs leading-relaxed text-[var(--oa-muted)]">
-                Lascia vuoti i colori per usare la combinazione predefinita. Il logo dell’associazione si gestisce nella scheda Design della sezione{" "}
-                <Link to="/org-admin/tessere" className="font-semibold text-[var(--oa-brand-strong)] underline">Tessere</Link>.
-              </p>
             </div>
             <aside aria-label="Anteprima Apple Wallet">
-              <p className={`${labelClass} mb-2`}>Anteprima</p>
+              <p className={`${labelClass} mb-2`}>Anteprima Apple Wallet</p>
               <div
-                className="space-y-4 rounded-2xl p-4"
-                style={{ backgroundColor: appleBackground, color: appleForeground }}
+                className="relative flex flex-col overflow-hidden rounded-2xl border border-[var(--oa-line)] shadow-sm"
+                style={{
+                  aspectRatio: applePoster ? "358 / 448" : undefined,
+                  backgroundColor: appleBackground,
+                  color: appleForeground,
+                  backgroundImage: appleOro && applePoster
+                    ? "linear-gradient(135deg, #623820 4%, #D29D58 4%, #D29D58 8%, transparent 8%), linear-gradient(144deg, transparent 72%, #D29D58 72%, #D29D58 77%, #623820 77%)"
+                    : undefined,
+                }}
               >
-                <div className="flex items-center gap-2">
-                  <img className="h-7 w-14 object-contain" src="/logo-transparent.png" alt="ASSO.N.A.M." />
-                  {(org?.card_logo_url || org?.logo_url) && (
-                    <img className="h-7 w-14 object-contain" src={org.card_logo_url || org.logo_url || undefined} alt="Logo associazione" />
-                  )}
-                  <p className="min-w-0 truncate text-sm font-semibold">{appleWalletForm.apple_wallet_title.trim() || "Tessera socio"}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Socio</p>
-                  <p className="text-xl font-semibold">Nome Cognome</p>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Associazione</p>
-                    <p className="break-words text-sm">{org?.name}</p>
+                <div className="relative flex flex-1 flex-col gap-4 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <img className="h-9 w-14 shrink-0 object-contain" src={appleAssonamLogo} alt="Logo ASSO.N.A.M." />
+                      {appleClubLogo && (
+                        <img className="h-9 w-16 shrink-0 object-contain" src={appleClubLogo} alt="Logo associazione" />
+                      )}
+                      {appleOro && !appleClubLogo && (
+                        <span className="whitespace-nowrap text-base font-bold tracking-wider" aria-hidden="true"
+                          style={{ fontFamily: '"Oro Diagonale Cormorant", Georgia, serif' }}>
+                          ASSO.N.A.M.
+                        </span>
+                      )}
+                    </div>
+                    <div className={`min-w-[6rem] flex-1 ${applePoster ? "text-right" : "self-center"}`}>
+                      {applePoster && (
+                        <p className="text-[10px] font-semibold uppercase" style={{ color: appleLabel }}>Anno 2027</p>
+                      )}
+                      <p className="break-words text-sm font-semibold">{applePreviewTitle}</p>
+                    </div>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Tessera</p>
-                    <p className="text-sm">N. 0000</p>
+                    <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Socio</p>
+                    <p className="text-xl font-semibold">Nome Cognome</p>
+                  </div>
+                  <div className={`grid gap-3 ${applePoster
+                    ? "flex-1 auto-rows-max grid-cols-1 content-between"
+                    : "grid-cols-[3fr_2fr]"}`}>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Associazione</p>
+                      <p className="break-words text-sm">{org?.name}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Tessera</p>
+                      <p className="text-sm">N. 027314</p>
+                    </div>
                   </div>
                 </div>
               </div>
+              <p className="mt-3 text-xs leading-relaxed text-[var(--oa-muted)]">
+                {applePoster
+                  ? "Il layout a tutta altezza è disponibile sui dispositivi compatibili. Gli altri mostrano il formato compatto."
+                  : "Apple Wallet adatta campi e immagini in base al dispositivo."}
+              </p>
             </aside>
           </fieldset>
 

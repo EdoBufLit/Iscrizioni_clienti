@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from functools import lru_cache
 import hashlib
@@ -20,23 +20,37 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey, RSAPublicKey
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.x509.oid import NameOID, ObjectIdentifier
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from app.config import settings
-from app.models import Member, Organization
+from app.models import AnnualMembershipTerm, Member, Organization, TemporaryMembershipPurchase
 from app.services.annual_memberships import as_rome_datetime
+from app.services.apple_wallet_artwork import WALLET_IMAGE_SCALES, poster_image_assets
+from app.services.card_design import (
+    ORO_DIAGONALE_2027,
+    organization_card_style,
+    resolve_card_design_variant,
+)
 from app.services.card_identity import (
     CARD_NAMESPACES,
     DIGITAL_CARD_NAMESPACE,
     format_card_number_label,
 )
+from app.services.card_image import _card_style
+from app.services.card_oro_diagonale import _asset
 from app.services.card_verification import CardVerificationPayload, build_card_verification_token
 from app.services.member_activity import member_inactive_reason_label
 from app.services.member_membership import MEMBERSHIP_TYPE_TEMPORARY, membership_type_label
-from app.services.org_branding import resolve_card_logo_disk_path, resolve_club_display_name
+from app.services.org_branding import (
+    GOLDEN_AGE_WALLET_BG_COLOR,
+    resolve_card_logo_disk_path,
+    resolve_club_display_name,
+)
+from app.services.wallet_logo_raster import load_wallet_logo_svg
 
 APPLE_WALLET_MIME_TYPE = "application/vnd.apple.pkpass"
 _DEFAULT_BACKGROUND = "#0B3C75"
+_ORO_BACKGROUND = "#F7ECDB"
 _APP_DIR = Path(__file__).resolve().parents[1]
 _PASS_CERTIFICATE_OID = ObjectIdentifier("1.2.840.113635.100.6.1.16")
 # Apple's public WWDR G4 certificate, as published at apple.com/certificateauthority/.
@@ -61,6 +75,18 @@ class _SigningMaterial:
     certificate: x509.Certificate
     private_key: RSAPrivateKey
     intermediate: x509.Certificate
+
+
+@dataclass(frozen=True)
+class _Branding:
+    background_color: str = _DEFAULT_BACKGROUND
+    foreground_color: str = "#FFFFFF"
+    label_color: str = "#FFFFFF"
+    title: str = "Tessera socio"
+    accent_color: str = "#D4B45C"
+    secondary_color: str = "#2A0010"
+    pattern: str | None = None
+    oro: bool = False
 
 
 def _credential_file_version(value: str) -> _CredentialVersion:
@@ -160,6 +186,8 @@ def _read_logo(path: Path) -> Image.Image | None:
         info = path.stat()
         if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_LOGO_BYTES:
             return None
+        if path.suffix.lower() == ".svg":
+            return load_wallet_logo_svg(path, max_bytes=_MAX_LOGO_BYTES)
         with path.open("rb") as file:
             raw = file.read(_MAX_LOGO_BYTES + 1)
         if len(raw) > _MAX_LOGO_BYTES:
@@ -232,25 +260,82 @@ def _as_png(image: Image.Image) -> bytes:
     return output.getvalue()
 
 
-def _artwork(organization: Organization) -> dict[str, bytes]:
+def _place_oro_wordmark(
+    canvas: Image.Image, *, x: int, width: int, font_size: int, color: str
+) -> None:
+    wordmark = "ASSO.N.A.M."
+    try:
+        font_path = _asset("cormorant-garamond-bold.ttf")
+        font = ImageFont.truetype(font_path, font_size)
+        left, _, right, _ = font.getbbox(wordmark)
+        while right - left > width and font_size > 1:
+            font_size = max(1, min(font_size - 1, int(font_size * width / (right - left))))
+            font = ImageFont.truetype(font_path, font_size)
+            left, _, right, _ = font.getbbox(wordmark)
+    except OSError:
+        font = ImageFont.load_default(size=min(font_size, width // len(wordmark)))
+    left, top, _, bottom = font.getbbox(wordmark)
+    ImageDraw.Draw(canvas).text(
+        (x - left, (canvas.height - (bottom - top)) // 2 - top), wordmark, font=font, fill=color,
+    )
+
+
+def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes]:
     icon = _issuer_logo("assonam-pwa-512.png")
     issuer = _issuer_logo("logo-transparent.png")
     club = _club_logo(organization)
+    has_wordmark = branding.oro and club is None
+    add_issuer_plate = not branding.oro or branding.background_color != _ORO_BACKGROUND
     assets = {}
-    for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+    for scale, suffix in WALLET_IMAGE_SCALES:
         icon_size = 38 * scale
         square = Image.new("RGBA", (icon_size, icon_size))
         _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
         assets[f"icon{suffix}.png"] = _as_png(square)
 
-        logo = Image.new("RGBA", ((116 if club else 50) * scale, 50 * scale))
+        logo_width = 148 if has_wordmark else (116 if club else 50)
+        logo = Image.new("RGBA", (logo_width * scale, 50 * scale))
         # A compact white plate keeps the official multicolor mark legible on
         # the association's selected background without recoloring the logo.
-        logo.paste((255, 255, 255, 255), (3 * scale, 3 * scale, 47 * scale, 47 * scale))
+        if add_issuer_plate:
+            logo.paste((255, 255, 255, 255), (3 * scale, 3 * scale, 47 * scale, 47 * scale))
         _place_logo(logo, issuer, x=5 * scale, y=5 * scale, width=40 * scale, height=40 * scale)
         if club is not None:
             _place_logo(logo, club, x=54 * scale, y=3 * scale, width=60 * scale, height=44 * scale)
+        elif has_wordmark:
+            _place_oro_wordmark(
+                logo, x=53 * scale, width=91 * scale, font_size=25 * scale,
+                color=branding.foreground_color,
+            )
         assets[f"logo{suffix}.png"] = _as_png(logo)
+
+        if branding.pattern is not None:
+            primary_logo = Image.new("RGBA", ((126 if club or has_wordmark else 48) * scale, 30 * scale))
+            if add_issuer_plate:
+                primary_logo.paste((255, 255, 255, 255), (3 * scale, 2 * scale, 44 * scale, 28 * scale))
+            _place_logo(
+                primary_logo, issuer, x=5 * scale, y=4 * scale, width=37 * scale, height=22 * scale,
+            )
+            if club is not None:
+                _place_logo(
+                    primary_logo, club, x=51 * scale, y=3 * scale, width=71 * scale, height=24 * scale,
+                )
+            elif has_wordmark:
+                _place_oro_wordmark(
+                    primary_logo, x=49 * scale, width=73 * scale, font_size=22 * scale,
+                    color=branding.foreground_color,
+                )
+            assets[f"primaryLogo{suffix}.png"] = _as_png(primary_logo)
+    if branding.pattern is not None:
+        assets.update(
+            poster_image_assets(
+                _parse_color(branding.background_color),
+                _parse_color(branding.accent_color),
+                _parse_color(branding.secondary_color),
+                oro=branding.oro,
+                pattern=branding.pattern,
+            )
+        )
     return assets
 
 
@@ -258,23 +343,100 @@ def _text(value: object, max_length: int) -> str:
     return " ".join(_CONTROL_CHARACTERS.sub(" ", str(value or "")).split())[:max_length]
 
 
-def _color(value: str | None, fallback: str) -> tuple[int, int, int]:
-    selected = value if value and re.fullmatch(r"#[0-9A-Fa-f]{6}", value) else fallback
-    return int(selected[1:3], 16), int(selected[3:5], 16), int(selected[5:7], 16)
+def _hex_color(value: object, fallback: str) -> str:
+    return value.upper() if isinstance(value, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", value) else fallback
 
 
-def _contrast_color(background: tuple[int, int, int]) -> str:
-    channels = [component / 255 for component in background]
+def _parse_color(color: str) -> tuple[int, int, int]:
+    return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16)
+
+
+def _luminance(color: str) -> float:
+    channels = [component / 255 for component in _parse_color(color)]
     linear = [
         channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
         for channel in channels
     ]
-    luminance = sum(component * weight for component, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
-    return "#000000" if luminance > 0.179 else "#FFFFFF"
+    return sum(component * weight for component, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
 
 
-def _rgb(color: tuple[int, int, int]) -> str:
-    return f"rgb({color[0]}, {color[1]}, {color[2]})"
+def _readable_color(color: str, background_color: str) -> str:
+    background = _luminance(background_color)
+    light, dark = sorted((_luminance(color), background), reverse=True)
+    if (light + 0.05) / (dark + 0.05) >= 4.5:
+        return color
+    return "#000000" if background > 0.179 else "#FFFFFF"
+
+
+def _base_branding(organization: Organization | None, design_variant: str | None) -> _Branding:
+    stored_style = organization_card_style(organization)
+    slug = (getattr(organization, "slug", None) or "").strip().lower()
+    golden_age = slug in {"oasi-2", "golden-age-club"}
+    custom_logo = (getattr(organization, "card_logo_url", None) or "").strip()
+    if stored_style or custom_logo or golden_age:
+        style = _card_style(stored_style)
+        if golden_age:
+            style = {
+                **style,
+                "primary_color": _hex_color(stored_style.get("primary_color"), GOLDEN_AGE_WALLET_BG_COLOR),
+                "muted_text_color": _hex_color(stored_style.get("muted_text_color"), "#D4B45C"),
+            }
+        background_color = str(style["primary_color"])
+        return _Branding(
+            background_color=background_color,
+            foreground_color=_readable_color(str(style["text_color"]), background_color),
+            label_color=_readable_color(str(style["muted_text_color"]), background_color),
+            accent_color=str(style["accent_color"]),
+            secondary_color=str(style["secondary_color"]),
+            pattern=str(style["surface_pattern"]),
+        )
+    if design_variant == ORO_DIAGONALE_2027:
+        return _Branding(
+            background_color=_ORO_BACKGROUND,
+            foreground_color="#342119",
+            label_color="#724328",
+            title="Tessera associativa",
+            accent_color="#D29D58",
+            secondary_color="#623820",
+            pattern="geometric",
+            oro=True,
+        )
+    return _Branding()
+
+
+def apple_wallet_branding_defaults(
+    organization: Organization | None, *, design_variant: str | None = None
+) -> dict[str, str | bool]:
+    """Unconfigured Wallet fields inherited from this card design."""
+    branding = _base_branding(organization, design_variant)
+    return {
+        "background_color": branding.background_color,
+        "foreground_color": branding.foreground_color,
+        "label_color": branding.label_color,
+        "title": branding.title,
+        "poster": branding.pattern is not None,
+    }
+
+
+def _effective_branding(organization: Organization, design_variant: str | None) -> _Branding:
+    branding = _base_branding(organization, design_variant)
+    background = _hex_color(organization.apple_wallet_background_color, branding.background_color)
+    return replace(
+        branding,
+        background_color=background,
+        foreground_color=_hex_color(
+            organization.apple_wallet_foreground_color, _readable_color(branding.foreground_color, background)
+        ),
+        label_color=_hex_color(
+            organization.apple_wallet_label_color, _readable_color(branding.label_color, background)
+        ),
+        title=_text(organization.apple_wallet_title, 40) or branding.title,
+    )
+
+
+def _rgb(color: str) -> str:
+    red, green, blue = _parse_color(color)
+    return f"rgb({red}, {green}, {blue})"
 
 
 def _field(key: str, label: str, value: str) -> dict[str, str]:
@@ -285,6 +447,7 @@ def _pass_json(
     *,
     member: Member,
     organization: Organization,
+    branding: _Branding,
     payload: CardVerificationPayload,
     verification_url: str,
     issued_at: date | datetime | None,
@@ -294,15 +457,10 @@ def _pass_json(
 ) -> dict:
     issuer = _text(settings.APPLE_ORGANIZATION_NAME, 100)
     club = _text(resolve_club_display_name(organization), 120) or issuer
-    title = _text(organization.apple_wallet_title, 40) or "Tessera socio"
     member_name = _text(f"{member.first_name or ''} {member.last_name or ''}", 120) or "Socio"
     card_number = format_card_number_label(
         payload["card_number"], payload.get("card_namespace", DIGITAL_CARD_NAMESPACE)
     )
-    background = _color(organization.apple_wallet_background_color, _DEFAULT_BACKGROUND)
-    default_text_color = _contrast_color(background)
-    foreground = _color(organization.apple_wallet_foreground_color, default_text_color)
-    label = _color(organization.apple_wallet_label_color, default_text_color)
     status = member_inactive_reason_label(inactive_reason) if inactive_reason else "Attiva"
     local_expiry = as_rome_datetime(valid_until) if valid_until is not None else None
     expiry_format = (
@@ -322,17 +480,22 @@ def _pass_json(
         )
         back_fields.append(_field("issuedAt", "Emessa il", issued_date.strftime("%d/%m/%Y")))
 
+    year_field = _field("membershipYear", "ANNO", str(payload["card_year"]))
+    member_field = _field("holder", "SOCIO", member_name)
+    club_field = _field("club", "ASSOCIAZIONE", club)
+    number_field = _field("cardNumber", "TESSERA", card_number)
+    expiry_field = _field("expiration", "SCADENZA", expiry_label)
     result = {
         "formatVersion": 1,
         "passTypeIdentifier": settings.APPLE_PASS_TYPE_ID,
         "teamIdentifier": settings.APPLE_TEAM_ID,
         "serialNumber": apple_wallet_serial(payload),
         "organizationName": issuer,
-        "description": f"{title} · {club}",
-        "logoText": title,
-        "backgroundColor": _rgb(background),
-        "foregroundColor": _rgb(foreground),
-        "labelColor": _rgb(label),
+        "description": f"{branding.title} · {club}",
+        "logoText": branding.title,
+        "backgroundColor": _rgb(branding.background_color),
+        "foregroundColor": _rgb(branding.foreground_color),
+        "labelColor": _rgb(branding.label_color),
         "sharingProhibited": True,
         "barcodes": [
             {
@@ -343,17 +506,31 @@ def _pass_json(
             }
         ],
         "generic": {
-            "headerFields": [_field("membershipYear", "ANNO", str(payload["card_year"]))],
-            "primaryFields": [_field("holder", "SOCIO", member_name)],
-            "secondaryFields": [_field("club", "ASSOCIAZIONE", club)],
+            "headerFields": [year_field],
+            "primaryFields": [member_field],
+            "secondaryFields": [club_field],
             "auxiliaryFields": [
-                _field("cardNumber", "TESSERA", card_number),
-                _field("expiration", "SCADENZA", expiry_label),
+                number_field,
+                expiry_field,
                 _field("validity", "STATO", status),
             ],
             "backFields": back_fields,
         },
     }
+    if branding.pattern is not None:
+        # A long logoText competes for the same space as the marks on iPhone.
+        # Give the title a native field and reserve the image area for the logos.
+        del result["logoText"]
+        title_field = _field("passTitle", f"ANNO {payload['card_year']}", branding.title)
+        title_detail = _field("passTitleDetail", "Tessera", branding.title)
+        result["generic"]["headerFields"] = [title_field]
+        result["generic"]["backFields"] = [*back_fields, title_detail]
+        result["posterGeneric"] = {
+            "headerFields": [title_field],
+            "primaryFields": [member_field, club_field],
+            "footerFields": [number_field],
+            "backFields": [*back_fields, year_field, expiry_field, title_detail],
+        }
     if local_expiry is not None:
         result["expirationDate"] = local_expiry.isoformat(timespec="seconds")
     if inactive_reason:
@@ -399,6 +576,7 @@ def build_apple_wallet_pass(
     inactive_reason: str = "",
     web_service_url: str | None = None,
     authentication_token: str | None = None,
+    snapshot: AnnualMembershipTerm | TemporaryMembershipPurchase | None = None,
 ) -> bytes:
     organization = member.organization
     if (
@@ -409,9 +587,14 @@ def build_apple_wallet_pass(
     ):
         raise AppleWalletCardDataError("Tessera non disponibile.")
     _validate_verification_url(verification_url, payload)
+    design_variant = None
+    if payload["card_year"] == 2027 and payload.get("card_namespace", DIGITAL_CARD_NAMESPACE) == DIGITAL_CARD_NAMESPACE:
+        design_variant = resolve_card_design_variant(snapshot if snapshot is not None else member, organization)
+    branding = _effective_branding(organization, design_variant)
     data = _pass_json(
         member=member,
         organization=organization,
+        branding=branding,
         payload=payload,
         verification_url=verification_url,
         issued_at=issued_at,
@@ -437,7 +620,7 @@ def build_apple_wallet_pass(
         data["authenticationToken"] = authentication_token
 
     material = _signing_material()
-    entries = {"pass.json": _json_bytes(data), **_artwork(organization)}
+    entries = {"pass.json": _json_bytes(data), **_artwork(organization, branding)}
     # PassKit requires SHA-1 for these file checksums. The manifest itself is
     # authenticated by the detached CMS signature using SHA-256.
     manifest = _json_bytes(
