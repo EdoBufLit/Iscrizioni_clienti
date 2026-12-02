@@ -21,7 +21,7 @@ from app.services.card_design import (
     resolve_card_design_variant,
 )
 from app.services.card_verification import build_card_verification_token
-from app.services.card_identity import card_namespace, card_number_label
+from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
 from app.services.card_image import _card_style
 from app.services.google_wallet_artwork import (
     ORO_WALLET_BACKGROUND,
@@ -391,6 +391,9 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
     full_name = _member_full_name(member)
     card_year = int(member.card_year or datetime.utcnow().year)
     card_number = card_number_label(member) or "0"
+    barcode_label = f"Tessera n. {card_number}"
+    if card_namespace(member) == DIGITAL_CARD_NAMESPACE:
+        barcode_label += f" · {card_year}"
     member_state = _member_state(member)
     membership_type = resolve_member_membership_type(member)
     membership_label = membership_type_label(membership_type)
@@ -443,7 +446,7 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
         "barcode": {
             "type": "QR_CODE",
             "value": verify_url,
-            "alternateText": f"Tessera n. {card_number} · {card_year}",
+            "alternateText": barcode_label,
         },
         "linksModuleData": {
             "uris": [
