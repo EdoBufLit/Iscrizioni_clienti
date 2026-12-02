@@ -430,7 +430,7 @@ def test_advanced_initial_card_save_link_and_create_or_update_use_issued_year(cl
         return response
 
     def sign(**values):
-        signed_payloads.append(values["object_payload"])
+        signed_payloads.append((values["object_id"], values["class_id"]))
         return "https://pay.google.com/gp/v/save/synthetic"
 
     monkeypatch.setattr(wallet_service, "_wallet_request", provider)
@@ -439,5 +439,35 @@ def test_advanced_initial_card_save_link_and_create_or_update_use_issued_year(cl
     assert result.object_id.endswith(f".{member.card_year}")
     assert result.url.endswith("/synthetic")
     assert [call["method"] for call in calls] == ["GET", "PATCH" if remote_exists else "POST"]
-    assert calls[-1]["payload"] == signed_payloads[0]
+    provisioned = calls[-1]["payload"]
+    assert signed_payloads == [(provisioned["id"], provisioned["classId"])]
     _assert_advanced_wallet_payload(calls[-1]["payload"], member)
+
+
+def test_google_wallet_save_jwt_only_references_the_provisioned_object(monkeypatch):
+    import jwt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from app.services.google_wallet import build_google_wallet_save_link
+
+    _force_public_wallet_urls(monkeypatch)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key_pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    service_account = {
+        "client_email": "wallet@example.test",
+        "private_key": key_pem,
+        "private_key_id": "sample-key",
+    }
+    object_id = "1234567890.org.1234.2027"
+    class_id = "1234567890.assonam_membership_v1"
+    link = build_google_wallet_save_link(
+        service_account_info=service_account, object_id=object_id, class_id=class_id,
+    )
+    assert link.startswith("https://pay.google.com/gp/v/save/")
+    token = link.rsplit("/", 1)[-1]
+    assert len(token) < 1800
+    claims = jwt.decode(token, key.public_key(), algorithms=["RS256"], audience="google")
+    assert claims["payload"] == {"genericObjects": [{"id": object_id, "classId": class_id}]}
+    assert claims["typ"] == "savetowallet"

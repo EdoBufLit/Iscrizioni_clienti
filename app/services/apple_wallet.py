@@ -20,7 +20,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey, RSAPublicKey
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.x509.oid import NameOID, ObjectIdentifier
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageOps
 
 from app.config import settings
 from app.models import AnnualMembershipTerm, Member, Organization, TemporaryMembershipPurchase
@@ -37,7 +37,6 @@ from app.services.card_identity import (
     format_card_number_label,
 )
 from app.services.card_image import _card_style
-from app.services.card_oro_diagonale import _asset
 from app.services.card_verification import CardVerificationPayload, build_card_verification_token
 from app.services.member_activity import member_inactive_reason_label
 from app.services.member_membership import MEMBERSHIP_TYPE_TEMPORARY, membership_type_label
@@ -260,31 +259,10 @@ def _as_png(image: Image.Image) -> bytes:
     return output.getvalue()
 
 
-def _place_oro_wordmark(
-    canvas: Image.Image, *, x: int, width: int, font_size: int, color: str
-) -> None:
-    wordmark = "ASSO.N.A.M."
-    try:
-        font_path = _asset("cormorant-garamond-bold.ttf")
-        font = ImageFont.truetype(font_path, font_size)
-        left, _, right, _ = font.getbbox(wordmark)
-        while right - left > width and font_size > 1:
-            font_size = max(1, min(font_size - 1, int(font_size * width / (right - left))))
-            font = ImageFont.truetype(font_path, font_size)
-            left, _, right, _ = font.getbbox(wordmark)
-    except OSError:
-        font = ImageFont.load_default(size=min(font_size, width // len(wordmark)))
-    left, top, _, bottom = font.getbbox(wordmark)
-    ImageDraw.Draw(canvas).text(
-        (x - left, (canvas.height - (bottom - top)) // 2 - top), wordmark, font=font, fill=color,
-    )
-
-
 def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes]:
     icon = _issuer_logo("assonam-pwa-512.png")
     issuer = _issuer_logo("logo-transparent.png")
     club = _club_logo(organization)
-    has_wordmark = branding.oro and club is None
     add_issuer_plate = not branding.oro or branding.background_color != _ORO_BACKGROUND
     assets = {}
     for scale, suffix in WALLET_IMAGE_SCALES:
@@ -293,7 +271,7 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
         _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
         assets[f"icon{suffix}.png"] = _as_png(square)
 
-        logo_width = 148 if has_wordmark else (116 if club else 50)
+        logo_width = 116 if club else 50
         logo = Image.new("RGBA", (logo_width * scale, 50 * scale))
         # A compact white plate keeps the official multicolor mark legible on
         # the association's selected background without recoloring the logo.
@@ -302,15 +280,10 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
         _place_logo(logo, issuer, x=5 * scale, y=5 * scale, width=40 * scale, height=40 * scale)
         if club is not None:
             _place_logo(logo, club, x=54 * scale, y=3 * scale, width=60 * scale, height=44 * scale)
-        elif has_wordmark:
-            _place_oro_wordmark(
-                logo, x=53 * scale, width=91 * scale, font_size=25 * scale,
-                color=branding.foreground_color,
-            )
         assets[f"logo{suffix}.png"] = _as_png(logo)
 
         if branding.pattern is not None:
-            primary_logo = Image.new("RGBA", ((126 if club or has_wordmark else 48) * scale, 30 * scale))
+            primary_logo = Image.new("RGBA", ((126 if club else 48) * scale, 30 * scale))
             if add_issuer_plate:
                 primary_logo.paste((255, 255, 255, 255), (3 * scale, 2 * scale, 44 * scale, 28 * scale))
             _place_logo(
@@ -320,11 +293,6 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
                 _place_logo(
                     primary_logo, club, x=51 * scale, y=3 * scale, width=71 * scale, height=24 * scale,
                 )
-            elif has_wordmark:
-                _place_oro_wordmark(
-                    primary_logo, x=49 * scale, width=73 * scale, font_size=22 * scale,
-                    color=branding.foreground_color,
-                )
             assets[f"primaryLogo{suffix}.png"] = _as_png(primary_logo)
     if branding.pattern is not None:
         assets.update(
@@ -332,8 +300,8 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
                 _parse_color(branding.background_color),
                 _parse_color(branding.accent_color),
                 _parse_color(branding.secondary_color),
-                oro=branding.oro,
                 pattern=branding.pattern,
+                issuer=issuer if branding.oro else None,
             )
         )
     return assets

@@ -13,13 +13,14 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization.pkcs7 import load_der_pkcs7_certificates
 from cryptography.x509.oid import NameOID, ObjectIdentifier
-from PIL import Image
+from PIL import Image, ImageChops
 
 from app.config import settings
 from app.models import AnnualMembershipTerm, Member, Organization
 from app.services import apple_wallet
 from app.services.card_design import ORO_DIAGONALE_2027
 from app.services.card_verification import build_card_verification_token, parse_card_verification_token
+from app.services.wallet_oro_artwork import render_oro_wallet_artwork
 
 _PASS_TYPE = "pass.it.assonam.tessere"
 _TEAM_ID = "7XP2552ZN7"
@@ -451,21 +452,26 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
                 assert {(232, 167, 108, 255), (173, 36, 72, 255)} <= club_pixels
 
 
-def test_oro_with_no_club_logo_uses_fitted_issuer_wordmark_in_both_slots(signing_config, member):
+def test_oro_centers_the_relief_and_keeps_discreet_issuer_logos(signing_config, member):
     _clear_apple_branding(member.organization)
     member.card_design_variant = ORO_DIAGONALE_2027
     with ZipFile(io.BytesIO(_pass(member))) as archive:
-        for name, width, height, left in (("primaryLogo", 126, 30, 48), ("logo", 148, 50, 50)):
+        for name, width, height in (("primaryLogo", 48, 30), ("logo", 50, 50)):
             for scale, suffix in enumerate(("", "@2x", "@3x"), start=1):
                 with Image.open(io.BytesIO(archive.read(f"{name}{suffix}.png"))) as logo:
                     assert logo.size == (width * scale, height * scale)
                     assert logo.getpixel((3 * scale, 3 * scale))[3] == 0
-                    wordmark = logo.crop((left * scale, 0, width * scale, height * scale))
-                    bounds = wordmark.getbbox()
-                    assert bounds is not None
-                    assert bounds[2] < wordmark.width - (2 * scale)
-                    assert bounds[1] > 0 and bounds[3] < wordmark.height
-                    assert (52, 33, 25, 255) in set(wordmark.getdata())
+                    left, top, right, bottom = logo.getbbox(alpha_only=True)
+                    assert 0 < left < right < logo.width
+                    assert 0 < top < bottom < logo.height
+
+        for name, layout in (("artwork", "poster"), ("thumbnail", "thumbnail")):
+            with Image.open(io.BytesIO(archive.read(f"{name}.png"))) as artwork:
+                plain = render_oro_wallet_artwork(None, artwork.size, layout=layout)
+                difference = ImageChops.difference(artwork.convert("RGB"), plain.convert("RGB"))
+                left, top, right, bottom = difference.getbbox()
+                assert 0 < left < artwork.width // 2 < right < artwork.width
+                assert 0 < top < bottom < artwork.height
 
 
 def test_serial_uses_existing_identity_and_is_stable_across_downloads(signing_config, member):

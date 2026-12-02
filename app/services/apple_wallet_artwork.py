@@ -2,15 +2,18 @@
 
 import io
 from functools import lru_cache
+import zlib
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
+
+from app.services.wallet_oro_artwork import render_oro_wallet_artwork
 
 WALLET_IMAGE_SCALES = ((1, ""), (2, "@2x"), (3, "@3x"))
 _POSTER_SIZE = (358, 448)
 _THUMBNAIL_SIZE = (90, 90)
 _WHITE = (255, 255, 255)
-_ORO_IVORY = (247, 236, 219)
 _Color = tuple[int, int, int]
+_Silhouette = tuple[tuple[int, int], bytes]
 
 
 def _mix(a: _Color, b: _Color, amount: float) -> _Color:
@@ -23,7 +26,6 @@ def _surface(
     accent: _Color,
     secondary: _Color,
     *,
-    oro: bool,
     pattern: str,
 ) -> Image.Image:
     width, height = size
@@ -31,18 +33,15 @@ def _surface(
     across = gradient.transpose(Image.Transpose.ROTATE_270).resize(size)
     down = gradient.resize(size)
     diagonally = ImageChops.add(across, down, scale=2)
-    if oro and background == _ORO_IVORY:
-        light, edge = (249, 241, 227), (228, 192, 162)
-    else:
-        light = _mix(background, _WHITE, 0.07)
-        edge = _mix(background, secondary, 0.22)
+    light = _mix(background, _WHITE, 0.07)
+    edge = _mix(background, secondary, 0.22)
     image = ImageOps.colorize(diagonally, light, edge, mid=background)
 
     def points(*coordinates: tuple[float, float]) -> list[tuple[int, int]]:
         return [(round(x * width), round(y * height)) for x, y in coordinates]
 
     draw = ImageDraw.Draw(image)
-    if oro or pattern == "geometric":
+    if pattern == "geometric":
         draw.polygon(points((0, 0), (0.125, 0), (0, 0.10)), fill=accent)
         draw.polygon(points((0, 0), (0.075, 0), (0, 0.06)), fill=secondary)
         draw.polygon(points((0.35, 1), (1, 0.48), (1, 1)), fill=accent)
@@ -61,27 +60,55 @@ def _surface(
     return image
 
 
-@lru_cache(maxsize=24)
 def poster_image_assets(
     background: _Color,
     accent: _Color,
     secondary: _Color,
     *,
-    oro: bool,
     pattern: str,
+    issuer: Image.Image | None = None,
 ) -> tuple[tuple[str, bytes], ...]:
-    """Cache only palette artwork. Logos and member data are composed separately."""
+    """Render a reusable palette or Oro issuer silhouette, independent of member data."""
+    silhouette = None
+    if issuer is not None:
+        alpha = issuer.getchannel("A")
+        silhouette = (alpha.size, zlib.compress(alpha.tobytes(), level=1))
+    return _poster_image_assets(background, accent, secondary, pattern, silhouette)
+
+
+@lru_cache(maxsize=24)
+def _poster_image_assets(
+    background: _Color,
+    accent: _Color,
+    secondary: _Color,
+    pattern: str,
+    silhouette: _Silhouette | None,
+) -> tuple[tuple[str, bytes], ...]:
+    issuer = None
+    if silhouette is not None:
+        silhouette_size, compressed_alpha = silhouette
+        issuer = Image.new("RGBA", silhouette_size)
+        issuer.putalpha(Image.frombytes("L", silhouette_size, zlib.decompress(compressed_alpha)))
+
     assets = []
-    for name, dimensions in (("artwork", _POSTER_SIZE), ("thumbnail", _THUMBNAIL_SIZE)):
+    for name, layout, dimensions in (
+        ("artwork", "poster", _POSTER_SIZE),
+        ("thumbnail", "thumbnail", _THUMBNAIL_SIZE),
+    ):
         for scale, suffix in WALLET_IMAGE_SCALES:
             size = (dimensions[0] * scale, dimensions[1] * scale)
-            image = _surface(size, background, accent, secondary, oro=oro, pattern=pattern)
-            if name == "thumbnail":
-                mask = Image.new("L", size)
-                ImageDraw.Draw(mask).rounded_rectangle(
-                    (0, 0, size[0] - 1, size[1] - 1), radius=12 * scale, fill=255,
+            if issuer is not None:
+                image = render_oro_wallet_artwork(
+                    issuer, size, layout=layout, background=background, accent=accent, secondary=secondary,
                 )
-                image.putalpha(mask)
+            else:
+                image = _surface(size, background, accent, secondary, pattern=pattern)
+                if layout == "thumbnail":
+                    mask = Image.new("L", size)
+                    ImageDraw.Draw(mask).rounded_rectangle(
+                        (0, 0, size[0] - 1, size[1] - 1), radius=12 * scale, fill=255,
+                    )
+                    image.putalpha(mask)
             output = io.BytesIO()
             image.save(output, "PNG")
             assets.append((f"{name}{suffix}.png", output.getvalue()))

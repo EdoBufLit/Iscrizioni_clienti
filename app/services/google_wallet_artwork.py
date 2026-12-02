@@ -24,6 +24,7 @@ from app.services.card_image import (
 )
 from app.services.card_oro_diagonale import _asset
 from app.services.org_branding import resolve_card_logo_disk_path, resolve_wallet_bg_color
+from app.services.wallet_oro_artwork import render_oro_wallet_artwork
 
 ORO_WALLET_BACKGROUND = "#F7ECDB"
 _HERO_SIZE = (1032, 812)
@@ -31,6 +32,7 @@ _LOGO_SIZE = (660, 660)
 _MAX_ASSET_BYTES = 2 * 1024 * 1024
 _MAX_PIXELS = 16_000_000
 _ARTWORK_REVISION = "1"
+_ORO_HERO_REVISION = "2"
 _APP_DIR = Path(__file__).resolve().parents[1]
 _DRAWING_MODES = frozenset({
     "oro-logo", "oro-hero", "custom-logo", "custom-hero",
@@ -48,6 +50,7 @@ class _Artwork:
     issuer: Path | None
     style_json: str = "{}"
     background: str = "#FFFFFF"
+    previous_version: str | None = None
 
 
 def _owned_brand_image(root: Path, filename: str) -> Path | None:
@@ -133,6 +136,10 @@ def _fingerprint(path: Path | None) -> str:
         return ""
 
 
+def _artwork_version(version_info: list[str]) -> str:
+    return hashlib.sha256(json.dumps(version_info).encode()).hexdigest()[:24]
+
+
 def _artwork_for_org(organization, mode: str) -> _Artwork | None:
     if not organization or mode not in _DRAWING_MODES:
         return None
@@ -161,10 +168,12 @@ def _artwork_for_org(organization, mode: str) -> _Artwork | None:
     else:
         source = _club_image(organization)
     version_info = [_ARTWORK_REVISION, mode, style_json, background, _fingerprint(source), _fingerprint(issuer)]
+    previous_version = None
     if mode == "oro-hero":
         version_info.append(_fingerprint(_asset("cormorant-garamond-bold.ttf")))
-    version = hashlib.sha256(json.dumps(version_info).encode()).hexdigest()[:24]
-    return _Artwork(mode, version, source, issuer, style_json, background)
+        previous_version = _artwork_version(version_info)
+        version_info[0] = _ORO_HERO_REVISION
+    return _Artwork(mode, _artwork_version(version_info), source, issuer, style_json, background, previous_version)
 
 
 def google_wallet_image_urls(
@@ -234,8 +243,8 @@ def _fit(image: Image.Image, logo: Image.Image | None, box: tuple[int, int, int,
     image.alpha_composite(fitted, (x + (width - fitted.width) // 2, y + (height - fitted.height) // 2))
 
 
-def _oro_hero(issuer: Image.Image | None) -> Image.Image:
-    """Carry the approved ivory, gold and warm brown diagonals into a hero."""
+def _previous_oro_hero(issuer: Image.Image | None) -> Image.Image:
+    """Keep the former artwork available to passes with its exact URL."""
     width, height = _HERO_SIZE
     base = Image.new("RGBA", _HERO_SIZE)
     draw = ImageDraw.Draw(base)
@@ -285,7 +294,7 @@ def _custom_hero(
 
 
 @lru_cache(maxsize=12)
-def _render(artwork: _Artwork) -> bytes:
+def _render(artwork: _Artwork, *, previous_oro_hero: bool = False) -> bytes:
     preset, field = artwork.mode.split("-")
     issuer = _load_image(artwork.issuer)
     source = _load_image(artwork.source)
@@ -300,7 +309,10 @@ def _render(artwork: _Artwork) -> bytes:
         # 660 px circular mask, including logos whose marks fill all corners.
         _fit(image, source or issuer, (115, 115, 430, 430))
     elif preset == "oro":
-        image = _oro_hero(issuer)
+        image = (
+            _previous_oro_hero(issuer) if previous_oro_hero
+            else render_oro_wallet_artwork(issuer, _HERO_SIZE, layout="hero")
+        )
     elif preset == "custom":
         image = _custom_hero(issuer, source, style)
     else:
@@ -313,6 +325,10 @@ def _render(artwork: _Artwork) -> bytes:
 
 def render_google_wallet_artwork(organization, mode: str, version: str) -> bytes | None:
     artwork = _artwork_for_org(organization, mode)
-    if artwork is None or artwork.version != version:
+    if artwork is None:
         return None
-    return _render(artwork)
+    if version == artwork.version:
+        return _render(artwork)
+    if artwork.previous_version is not None and version == artwork.previous_version:
+        return _render(artwork, previous_oro_hero=True)
+    return None

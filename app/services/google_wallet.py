@@ -587,9 +587,9 @@ def ensure_google_wallet_generic_object(
     return object_payload
 
 
-def build_google_wallet_save_link(*, service_account_info: dict[str, Any], object_payload: dict[str, Any]) -> str:
+def build_google_wallet_save_link(*, service_account_info: dict[str, Any], object_id: str, class_id: str) -> str:
     jwt_module = _load_pyjwt_module()
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     claims = {
         "iss": str(service_account_info.get("client_email") or "").strip(),
         "aud": "google",
@@ -598,7 +598,7 @@ def build_google_wallet_save_link(*, service_account_info: dict[str, Any], objec
         "exp": int((now + timedelta(hours=1)).timestamp()),
         "origins": _build_allowed_origins(),
         "payload": {
-            "genericObjects": [object_payload],
+            "genericObjects": [{"id": object_id, "classId": class_id}],
         },
     }
     private_key = str(service_account_info.get("private_key") or "").strip()
@@ -629,7 +629,7 @@ def generate_google_wallet_save_link_for_member(member: Member) -> GoogleWalletS
     class_id, object_id = _build_wallet_ids(issuer_id=issuer_id, member=member)
 
     ensure_google_wallet_generic_class(class_id=class_id, access_token=access_token)
-    object_payload = ensure_google_wallet_generic_object(
+    ensure_google_wallet_generic_object(
         member=member,
         class_id=class_id,
         object_id=object_id,
@@ -637,7 +637,8 @@ def generate_google_wallet_save_link_for_member(member: Member) -> GoogleWalletS
     )
     save_url = build_google_wallet_save_link(
         service_account_info=service_account_info,
-        object_payload=object_payload,
+        object_id=object_id,
+        class_id=class_id,
     )
     return GoogleWalletSaveLinkResult(url=save_url, class_id=class_id, object_id=object_id)
 

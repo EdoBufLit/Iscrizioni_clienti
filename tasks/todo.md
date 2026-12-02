@@ -6940,3 +6940,36 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - I due Wallet ereditano Oro diagonale per le nuove standard 2027 o la grafica dell’associazione. Gli override sono indipendenti e rimovibili in Org Admin. Verificata la sincronizzazione Google dopo un cambio del design, con numero, identificativo e QR invariati.
 - Suite backend con 1.427 test passati e 16 saltati. Passati 78 test mirati dopo i ritocchi alla grafica. Suite frontend con 619 test passati e build di produzione riuscita. Anteprime aperte in Edge mobile e desktop, in tema chiaro e scuro.
 - Rilascio b5bb00a completato su Main. Verificati in produzione il pacchetto Apple firmato, entrambi i formati Apple, il marchio completo, il payload Google, la classe Google configurata e i PNG pubblici con HEAD, GET, ETag e checksum. Preparato anche un collegamento Google dimostrativo con QR fittizio. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46757098227)
+
+
+## Piano (Link di prova Google Wallet Oro diagonale 2027 - 1 dicembre 2026)
+
+- [x] Confrontare il collegamento inviato con il token originario e verificare la specifica Google.
+- [x] Registrare il pass dimostrativo su Google Wallet e firmare un nuovo collegamento con identificativi di tessera e classe.
+- [x] Pubblicare e verificare il collegamento breve, il pass recuperato da Google e le immagini pubbliche.
+- [ ] Applicare i collegamenti compatti anche all’area socio per prevenire lo stesso problema nei pass effettivi.
+
+### Verifica del piano
+
+- Riutilizzare l’identificativo esclusivo della demo con dati fittizi. Consegnare un redirect HTTPS temporaneo verificato byte per byte, in modo da evitare errori di copia.
+
+### Review
+
+- Confermata la firma non valida del collegamento precedente a causa di un carattere alterato nel testo consegnato. Il token completo di 2.106 caratteri superava anche i 1.800 raccomandati da Google.
+- Il pass dimostrativo con QR fittizio è stato registrato e riletto via API Google. Il nuovo JWT di 902 caratteri contiene gli identificativi della classe e del pass. Verificati firma, redirect HTTPS byte per byte, richiesta da Android, scadenza e pulizia programmata. [Guida ai link Google Wallet](https://developers.google.com/wallet/generic/web)
+
+## Piano (Rilievo ASSONAM sullo sfondo Apple e Google Wallet - 1 dicembre 2026)
+
+- [x] Verificare le immagini ammesse nei layout nativi e la posizione dei dati.
+- [x] Rendere il marchio protagonista nello sfondo del poster Apple, nella miniatura compatibile e nell’immagine principale Google.
+- [x] Verificare le anteprime e i pacchetti locali.
+- [ ] Aggiornare i due pass di prova e verificare il rilascio su Main.
+
+### Verifica del piano
+
+- Inserire un rilievo oro con riflessi statici nello sfondo della grafica Oro diagonale. Mantenere leggibili i campi e il QR nativi. Aggiornare le anteprime della grafica standard e conservare la precedenza delle personalizzazioni.
+
+### Review
+
+- Realizzati il rilievo ASSONAM e i riflessi oro per poster Apple, miniatura Apple e immagine Google. L’anteprima standard in Org Admin usa il file effettivo del poster. Le grafiche personalizzate Apple sono state confrontate con la versione precedente. Gli URL validi della grafica Google precedente restano disponibili mentre il worker aggiorna i pass.
+- Verificati i pacchetti Apple e gli asset nativi in tutte le risoluzioni previste, le immagini Google e la schermata Org Admin in Edge su mobile e desktop. I test Google verificano anche la firma del JWT con solo gli identificativi e una scadenza UTC verificabile.

@@ -55,6 +55,8 @@ In **Org Admin → Associazione** le sezioni Apple Wallet e Google Wallet mostra
 
 Su iOS 27 la grafica adattata appare come sfondo del pass Poster Generic. Il pass include il layout Generic con i marchi e la palette per le versioni precedenti di iOS. Google Wallet usa il layout Generic con logo dimensionato per il ritaglio circolare e immagine principale. PNG, JPEG e SVG locali vengono adattati mantenendo le proporzioni. I nomi, l’associazione, l’anno, il numero tessera e il QR sono campi dei pass. [Layout Poster Generic di Apple](https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass) · [Linee guida per le immagini di Google Wallet](https://developers.google.com/wallet/generic/resources/brand-guidelines).
 
+Il marchio Oro diagonale è in rilievo nel poster Apple, nella miniatura Apple dove visualizzata e nell’immagine principale di Google Wallet. I riflessi e la texture sono parte dei file PNG. Il link Google Wallet contiene gli identificativi della classe e del pass già registrato via API, così la lunghezza resta entro il limite raccomandato. [Link di salvataggio Google Wallet](https://developers.google.com/wallet/generic/web).
+
 1. In un ambiente HTTPS con i certificati installati, salvare titolo e colori nell’area org admin. Emettere una tessera di collaudo e aprire la conferma in Safari su iPhone.
 2. Toccare il badge Apple, verificare l’anteprima e aggiungere il pass. Controllare i due marchi con un logo PNG del circolo, titolo, colori, socio, numero, anno e scadenza.
 3. Aprire l’email di consegna su iPhone e ripetere dall’area socio. Eseguire ogni prova anche da una sessione indipendente per collaudare il link pubblico firmato.

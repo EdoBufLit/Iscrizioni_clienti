@@ -12,7 +12,6 @@ import {
 } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
 import EnrollmentQrPanel from "../../components/EnrollmentQrPanel";
-import "../../components/cards/OroDiagonaleCardArtwork.css";
 import { useToast } from "../../components/ui/ToastProvider";
 import { useUnsavedChangesGuard } from "../../components/ui/UnsavedChangesProvider";
 
@@ -662,6 +661,13 @@ const OrgAdminSettings = () => {
   const appleAssonamLogo = appleDefaults?.assonam_logo_url || "/logo-transparent.png";
   const appleOro = walletBrandingPreview?.source === "oro-diagonale-2027";
   const applePoster = appleDefaults?.poster ?? appleOro;
+  const isOroPoster = appleOro && applePoster;
+  const showOroArtwork = isOroPoster && appleBackground.toUpperCase() === "#F7ECDB";
+  const appleBackgroundImage = showOroArtwork
+    ? 'url("/card-art/oro-diagonale-wallet-poster.png")'
+    : isOroPoster
+      ? "linear-gradient(135deg, #623820 4%, #D29D58 4%, #D29D58 8%, transparent 8%), linear-gradient(144deg, transparent 72%, #D29D58 72%, #D29D58 77%, #623820 77%)"
+      : undefined;
   const applePreviewColors = {
     apple_wallet_background_color: appleBackground,
     apple_wallet_foreground_color: appleForeground,
@@ -1716,23 +1722,31 @@ const OrgAdminSettings = () => {
                   aspectRatio: applePoster ? "358 / 448" : undefined,
                   backgroundColor: appleBackground,
                   color: appleForeground,
-                  backgroundImage: appleOro && applePoster
-                    ? "linear-gradient(135deg, #623820 4%, #D29D58 4%, #D29D58 8%, transparent 8%), linear-gradient(144deg, transparent 72%, #D29D58 72%, #D29D58 77%, #623820 77%)"
-                    : undefined,
+                  backgroundImage: appleBackgroundImage,
+                  backgroundPosition: showOroArtwork ? "center" : undefined,
+                  backgroundSize: showOroArtwork ? "cover" : undefined,
                 }}
               >
+                {isOroPoster && !showOroArtwork && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[16%] top-[27%] h-[31%] w-[68%] opacity-20"
+                    style={{
+                      backgroundColor: appleForeground,
+                      mask: 'url("/logo-transparent.png") center / contain no-repeat',
+                    }}
+                  />
+                )}
                 <div className="relative flex flex-1 flex-col gap-4 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <img className="h-9 w-14 shrink-0 object-contain" src={appleAssonamLogo} alt="Logo ASSO.N.A.M." />
+                      <img
+                        className={`shrink-0 object-contain ${appleOro ? "h-7 w-8" : "h-9 w-14"}`}
+                        src={appleAssonamLogo}
+                        alt="Logo ASSO.N.A.M."
+                      />
                       {appleClubLogo && (
                         <img className="h-9 w-16 shrink-0 object-contain" src={appleClubLogo} alt="Logo associazione" />
-                      )}
-                      {appleOro && !appleClubLogo && (
-                        <span className="whitespace-nowrap text-base font-bold tracking-wider" aria-hidden="true"
-                          style={{ fontFamily: '"Oro Diagonale Cormorant", Georgia, serif' }}>
-                          ASSO.N.A.M.
-                        </span>
                       )}
                     </div>
                     <div className={`min-w-[6rem] flex-1 ${applePoster ? "text-right" : "self-center"}`}>
@@ -1753,7 +1767,10 @@ const OrgAdminSettings = () => {
                       <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Associazione</p>
                       <p className="break-words text-sm">{org?.name}</p>
                     </div>
-                    <div>
+                    <div
+                      className={isOroPoster ? "justify-self-start rounded-lg px-2.5 py-1.5" : undefined}
+                      style={isOroPoster ? { backgroundColor: appleBackground } : undefined}
+                    >
                       <p className="text-xs font-semibold uppercase" style={{ color: appleLabel }}>Tessera</p>
                       <p className="text-sm">N. 027314</p>
                     </div>

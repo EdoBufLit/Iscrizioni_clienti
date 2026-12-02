@@ -437,3 +437,6 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 
 
 - 1 dicembre 2026: quando una grafica tessera passa in Apple o Google Wallet, verificare gli asset di ogni layout alle dimensioni pubblicate, conservare margini di sicurezza e proporzioni per tutto il marchio, distinguere grafiche ereditate e override, e mantenere i dati e il QR nei campi nativi.
+
+
+- 1 dicembre 2026: per i link Google Wallet verificare il token che si consegna e la risposta dell’API per l’oggetto. Quando il pass è già registrato, firmare il solo identificativo per restare nel limite di lunghezza raccomandato e usare un link breve verificato.

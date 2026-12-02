@@ -15,6 +15,7 @@ from app.services.google_wallet_artwork import (
     google_wallet_image_urls,
     render_google_wallet_artwork,
 )
+from app.services.wallet_oro_artwork import render_oro_wallet_artwork
 
 
 def _org(**attributes):
@@ -45,8 +46,34 @@ def test_oro_wallet_uses_provider_sizes_palette_and_legacy_fallback():
     assert bounds is not None
     assert max(((x - 330) ** 2 + (y - 330) ** 2) ** .5 for x in bounds[::2] for y in bounds[1::2]) < 330
     assert hero.size == (1032, 812)
-    assert hero.getpixel((8, 8)) == (133, 75, 50)
-    assert hero.getpixel((1024, 800)) == (43, 23, 17)
+    previous_url = urls["hero"].rsplit("/", 1)[0] + "/040ad669d97a5427c2afa504.png"
+    assert previous_url != urls["hero"]
+    previous = _render(org, previous_url)
+    assert previous.getpixel((8, 8)) == (133, 75, 50)
+    assert previous.getpixel((1024, 800)) == (43, 23, 17)
+    assert ImageChops.difference(hero, previous).getbbox() is not None
+    red, green, blue = hero.getpixel((1024, 800))
+    assert 38 <= red < 70 and red > green > blue
+
+
+def test_oro_artwork_embosses_the_full_mark_and_keeps_native_field_space():
+    assets = Path(__file__).resolve().parents[1] / "frontend" / "public"
+    with Image.open(assets / "logo-transparent.png") as issuer:
+        for layout, size in (("poster", (716, 896)), ("hero", (1032, 812)), ("thumbnail", (180, 180))):
+            image = render_oro_wallet_artwork(issuer, size, layout=layout)
+            no_mark = render_oro_wallet_artwork(None, size, layout=layout)
+            bounds = ImageChops.difference(image.convert("RGB"), no_mark.convert("RGB")).getbbox()
+            assert bounds is not None
+            left, top, right, bottom = bounds
+            assert 0 < left < right < size[0] and 0 < top < bottom < size[1]
+            assert right - left > size[0] * 0.4
+            if layout == "poster":
+                assert 0.2 * size[1] < top < bottom < 0.65 * size[1]
+                with Image.open(assets / "card-art" / "oro-diagonale-wallet-poster.png") as preview:
+                    assert ImageChops.difference(image.convert("RGB"), preview).getbbox() is None
+            elif layout == "thumbnail":
+                assert image.getpixel((0, 0))[3] == 0
+                assert image.getpixel((90, 90))[3] == 255
 
 
 def test_upload_precedence_keeps_entire_wide_logo_and_tall_hero(tmp_path, monkeypatch):

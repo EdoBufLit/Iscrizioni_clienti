@@ -365,4 +365,26 @@ describe("OrgAdminSettings tabbed architecture", () => {
     expect(labels).toHaveValue("#FFDDAA");
     expect(preview.getByText("Socio")).toHaveStyle({ color: "#FFDDAA" });
   });
+
+  it("mostra l’artwork del poster Oro diagonale con il marchio nel fondo", async () => {
+    mocks.fetchOrg.mockResolvedValue({
+      ...baseOrg, wallet_branding_preview: inheritedWallet,
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=apple-wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+    const background = await screen.findByLabelText("Colore sfondo");
+    const preview = within(screen.getByRole("complementary", { name: "Anteprima Apple Wallet" }));
+    const poster = preview.getByText("Nome Cognome").closest("[style*='aspect-ratio']") as HTMLElement;
+    expect(poster.style.backgroundImage).toContain("/card-art/oro-diagonale-wallet-poster.png");
+    expect(preview.getByRole("img", { name: "Logo ASSO.N.A.M." })).toHaveClass("h-7", "object-contain");
+    expect(preview.getByText("N. 027314")).toBeInTheDocument();
+
+    fireEvent.change(background, { target: { value: "#1A1A1A" } });
+    expect(poster.style.backgroundImage).not.toContain("/card-art/oro-diagonale-wallet-poster.png");
+    expect(poster).toHaveStyle({ backgroundColor: "#1A1A1A" });
+    expect(preview.getByText("Nome Cognome")).toBeInTheDocument();
+  });
 });
