@@ -6947,7 +6947,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Confrontare il collegamento inviato con il token originario e verificare la specifica Google.
 - [x] Registrare il pass dimostrativo su Google Wallet e firmare un nuovo collegamento con identificativi di tessera e classe.
 - [x] Pubblicare e verificare il collegamento breve, il pass recuperato da Google e le immagini pubbliche.
-- [ ] Applicare i collegamenti compatti anche all’area socio per prevenire lo stesso problema nei pass effettivi.
+- [x] Applicare i collegamenti compatti anche all’area socio per prevenire lo stesso problema nei pass effettivi.
 
 ### Verifica del piano
 
@@ -6963,7 +6963,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Verificare le immagini ammesse nei layout nativi e la posizione dei dati.
 - [x] Rendere il marchio protagonista nello sfondo del poster Apple, nella miniatura compatibile e nell’immagine principale Google.
 - [x] Verificare le anteprime e i pacchetti locali.
-- [ ] Aggiornare i due pass di prova e verificare il rilascio su Main.
+- [x] Aggiornare i due pass di prova e verificare il rilascio su Main.
 
 ### Verifica del piano
 
@@ -6975,3 +6975,4 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - Verificati i pacchetti Apple e gli asset nativi in tutte le risoluzioni previste, le immagini Google e la schermata Org Admin in Edge su mobile e desktop. I test Google verificano anche la firma del JWT con solo gli identificativi e una scadenza UTC verificabile.
 
 - Affinamento del 2 dicembre. Marchio e dicitura centrata sotto il simbolo fanno parte dell’immagine principale dei due Wallet. Il marchio standard esce dall’intestazione. Verificata sul pass Google di prova la rimozione via PATCH, con ritorno HTTP 200 e campo logo assente alla lettura successiva.
+- Rilascio f50adbc completato. Verificati 1.433 test backend (16 saltati), 621 frontend, build e anteprime in Edge. Su Apple è stata verificata la firma CMS del pacchetto in produzione con i nove PNG previsti e i dati dimostrativi identici. Google restituisce l’oggetto aggiornato con la nuova immagine e logo di intestazione assente. I link di prova preesistenti restano validi fino alle 22:55 del 3 dicembre, ora di Roma. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46975253756)
