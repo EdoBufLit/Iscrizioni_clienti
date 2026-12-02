@@ -6976,3 +6976,19 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 
 - Affinamento del 2 dicembre. Marchio e dicitura centrata sotto il simbolo fanno parte dell’immagine principale dei due Wallet. Il marchio standard esce dall’intestazione. Verificata sul pass Google di prova la rimozione via PATCH, con ritorno HTTP 200 e campo logo assente alla lettura successiva.
 - Rilascio f50adbc completato. Verificati 1.433 test backend (16 saltati), 621 frontend, build e anteprime in Edge. Su Apple è stata verificata la firma CMS del pacchetto in produzione con i nove PNG previsti e i dati dimostrativi identici. Google restituisce l’oggetto aggiornato con la nuova immagine e logo di intestazione assente. I link di prova preesistenti restano validi fino alle 22:55 del 3 dicembre, ora di Roma. Il controllo finale dei servizi è riuscito. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/46975253756)
+
+
+## Piano (Leggibilità del QR dei Wallet sul lettore - 2 dicembre 2026)
+
+- [x] Confrontare il contenuto della tessera di prova con quello firmato per una tessera reale e provare la decodifica a più dimensioni.
+- [x] Portare i due pass dimostrativi alla stessa densità usando un identificativo che non corrisponde a un socio.
+- [x] Verificare che i due pass codifichino lo stesso link di verifica e conservino grafica, numero e scadenza.
+
+### Verifica del piano
+
+- I campi Barcode dei Wallet non hanno una misura impostabile dall’emittente. Usare il formato QR nativo e misurare il comportamento del decoder con immagini sintetiche. La prova successiva sul telefono e sul lettore verifica l’ottica e la visualizzazione del Wallet.
+
+### Review
+
+- ZXing ha decodificato le due simulazioni 2027, da 201 e 224 caratteri, a 248 px anche con inclinazione e lieve sfocatura. A dimensioni inferiori la lettura è stata variabile.
+- Aggiornati i due pass di prova con lo stesso QR di 217 caratteri. Verificati firma CMS, asset Apple identici, risposta del provider Google e scadenza dei due pass. Il QR dimostrativo aggiornato è stato decodificato a 188 e 248 px anche con lieve sfocatura. La verifica pubblica ha restituito tessera non attiva con numero e anno corretti e nessun socio associato. Il collaudo sul lettore fisico richiede un telefono con il pass aperto.

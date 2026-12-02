@@ -443,3 +443,6 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 
 
 - 2 dicembre 2026: se il marchio è già nello sfondo di un pass Oro diagonale, verificare sia le immagini del pacchetto sia il pass già salvato. Posizionare la dicitura ASSO.N.A.M. sotto il simbolo. Per rimuovere un logo precedente in Google Wallet, verificare via API che il patch con logo null l’abbia cancellato.
+
+
+- 2 dicembre 2026: il collaudo ottico dei Wallet deve usare un QR della stessa densità del link di verifica reale. Un QR dimostrativo breve non valuta la leggibilità del formato in produzione. Distinguere la decodifica simulata dal collaudo con il lettore fisico.
