@@ -8,6 +8,7 @@ _Color = tuple[int, int, int]
 _Box = tuple[float, float, float, float]
 _WHITE = (255, 255, 255)
 _INK = (38, 21, 17)
+_WORDMARK = "ASSO.N.A.M."
 
 # In a poster, keep the upper and lower areas available for Wallet fields.
 _EDGE_COORDINATES = {
@@ -162,12 +163,27 @@ def render_oro_wallet_artwork(
         _emboss(image, lighting, emblem, layout, background, accent, secondary)
 
     width, height = size
-    if layout == "hero":
+    if layout == "poster" and issuer is not None:
+        draw = ImageDraw.Draw(image)
+        font = ImageFont.truetype(_asset("cormorant-garamond-bold.ttf"), max(1, round(width * 0.05)))
+        left, _, right, _ = font.getbbox(_WORDMARK, anchor="ls")
+        background_lightness = sum(channel * weight for channel, weight in zip(background, (299, 587, 114)))
+        foreground = (
+            _mix(secondary, _INK, 0.68) if background_lightness >= 145_000 else _mix(accent, _WHITE, 0.77)
+        )
+        draw.text(
+            ((width - left - right) // 2, round(height * 0.636)),
+            _WORDMARK,
+            font=font,
+            fill=foreground,
+            anchor="ls",
+        )
+    elif layout == "hero":
         draw = ImageDraw.Draw(image)
         font = ImageFont.truetype(_asset("cormorant-garamond-bold.ttf"), max(1, round(width * 0.053)))
         draw.text(
             (round(width * 0.493), round(height * 0.638)),
-            "ASSO.N.A.M.",
+            _WORDMARK,
             font=font,
             fill=_mix(secondary, _INK, 0.68),
             anchor="ms",

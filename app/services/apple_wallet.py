@@ -263,7 +263,8 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
     icon = _issuer_logo("assonam-pwa-512.png")
     issuer = _issuer_logo("logo-transparent.png")
     club = _club_logo(organization)
-    add_issuer_plate = not branding.oro or branding.background_color != _ORO_BACKGROUND
+    if branding.oro and club is not None and club.size == issuer.size and club.tobytes() == issuer.tobytes():
+        club = None
     assets = {}
     for scale, suffix in WALLET_IMAGE_SCALES:
         icon_size = 38 * scale
@@ -271,12 +272,24 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
         _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
         assets[f"icon{suffix}.png"] = _as_png(square)
 
+        if branding.oro:
+            # The issuer mark is part of the artwork. Only a distinct club
+            # logo belongs in the native header.
+            if club is not None:
+                for name, width, height in (("logo", 116, 50), ("primaryLogo", 126, 30)):
+                    logo = Image.new("RGBA", (width * scale, height * scale))
+                    _place_logo(
+                        logo, club, x=3 * scale, y=3 * scale,
+                        width=(width - 6) * scale, height=(height - 6) * scale,
+                    )
+                    assets[f"{name}{suffix}.png"] = _as_png(logo)
+            continue
+
         logo_width = 116 if club else 50
         logo = Image.new("RGBA", (logo_width * scale, 50 * scale))
         # A compact white plate keeps the official multicolor mark legible on
         # the association's selected background without recoloring the logo.
-        if add_issuer_plate:
-            logo.paste((255, 255, 255, 255), (3 * scale, 3 * scale, 47 * scale, 47 * scale))
+        logo.paste((255, 255, 255, 255), (3 * scale, 3 * scale, 47 * scale, 47 * scale))
         _place_logo(logo, issuer, x=5 * scale, y=5 * scale, width=40 * scale, height=40 * scale)
         if club is not None:
             _place_logo(logo, club, x=54 * scale, y=3 * scale, width=60 * scale, height=44 * scale)
@@ -284,8 +297,7 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
 
         if branding.pattern is not None:
             primary_logo = Image.new("RGBA", ((126 if club else 48) * scale, 30 * scale))
-            if add_issuer_plate:
-                primary_logo.paste((255, 255, 255, 255), (3 * scale, 2 * scale, 44 * scale, 28 * scale))
+            primary_logo.paste((255, 255, 255, 255), (3 * scale, 2 * scale, 44 * scale, 28 * scale))
             _place_logo(
                 primary_logo, issuer, x=5 * scale, y=4 * scale, width=37 * scale, height=22 * scale,
             )

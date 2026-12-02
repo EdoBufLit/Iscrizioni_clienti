@@ -379,12 +379,32 @@ describe("OrgAdminSettings tabbed architecture", () => {
     const preview = within(screen.getByRole("complementary", { name: "Anteprima Apple Wallet" }));
     const poster = preview.getByText("Nome Cognome").closest("[style*='aspect-ratio']") as HTMLElement;
     expect(poster.style.backgroundImage).toContain("/card-art/oro-diagonale-wallet-poster.png");
-    expect(preview.getByRole("img", { name: "Logo ASSO.N.A.M." })).toHaveClass("h-7", "object-contain");
+    expect(preview.queryByRole("img", { name: "Logo ASSO.N.A.M." })).not.toBeInTheDocument();
     expect(preview.getByText("N. 027314")).toBeInTheDocument();
 
     fireEvent.change(background, { target: { value: "#1A1A1A" } });
     expect(poster.style.backgroundImage).not.toContain("/card-art/oro-diagonale-wallet-poster.png");
     expect(poster).toHaveStyle({ backgroundColor: "#1A1A1A" });
     expect(preview.getByText("Nome Cognome")).toBeInTheDocument();
+  });
+
+  it("usa l’iniziale nativa Google quando il marchio è già nella grafica Oro diagonale", async () => {
+    mocks.fetchOrg.mockResolvedValue({
+      ...baseOrg, wallet_logo_url: null, wallet_hero_image_url: null,
+      wallet_branding_preview: {
+        ...inheritedWallet,
+        google: { ...inheritedWallet.google, logo_url: null },
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={["/org-admin/associazione?tab=wallet"]}>
+        <OrgAdminSettings />
+      </MemoryRouter>,
+    );
+    const opening = await screen.findByRole("img", { name: "Immagine di apertura in anteprima" });
+    const preview = within(screen.getByRole("complementary", { name: "Anteprima Google Wallet" }));
+    expect(opening).toHaveAttribute("src", "/brand/inherited-wallet-hero.png");
+    expect(preview.queryByRole("img", { name: "Logo Wallet in anteprima" })).not.toBeInTheDocument();
+    expect(preview.getByText("G")).toHaveAttribute("aria-hidden", "true");
   });
 });

@@ -352,6 +352,15 @@ def google_wallet_branding(
         org, base_url=backend_base_url, design_variant=design_variant,
         include_overrides=include_overrides,
     )
+    hero_url = images.get("hero") or resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url)
+    artwork_root = f"{backend_base_url.rstrip('/')}/api/wallet/artwork/{getattr(org, 'id', '')}"
+    mark_in_hero = (
+        design_variant == ORO_DIAGONALE_2027
+        and (hero_url or "").startswith(f"{artwork_root}/oro-hero/")
+    )
+    logo_url = images.get("logo") or wallet_logo or club_logo or issuer_logo
+    if mark_in_hero and not wallet_logo:
+        logo_url = None
     if re.fullmatch(r"#[0-9A-Fa-f]{6}", dedicated_background):
         background_color = dedicated_background.upper()
     elif design_variant == ORO_DIAGONALE_2027:
@@ -366,8 +375,8 @@ def google_wallet_branding(
     return {
         "background_color": background_color,
         "title": resolve_wallet_title_override(inherited_org) or _organization_label(inherited_org),
-        "logo_url": images.get("logo") or wallet_logo or club_logo or issuer_logo,
-        "hero_image_url": images.get("hero") or resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url),
+        "logo_url": logo_url,
+        "hero_image_url": hero_url,
         "club_logo_url": club_logo,
         "assonam_logo_url": issuer_logo,
     }
@@ -471,7 +480,10 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
         if valid_from is not None:
             payload["validTimeInterval"]["start"] = {"date": wallet_date(valid_from)}
 
-    if _is_public_wallet_image_url(logo_url):
+    if logo_url is None:
+        # Clear an older header logo on an already saved pass.
+        payload["logo"] = None
+    elif _is_public_wallet_image_url(logo_url):
         payload["logo"] = {
             "sourceUri": {"uri": logo_url},
             "contentDescription": _localized_string(logo_description),
@@ -548,7 +560,7 @@ def ensure_google_wallet_generic_object(
             method="POST",
             path="/genericObject",
             access_token=access_token,
-            payload=object_payload,
+            payload={key: value for key, value in object_payload.items() if value is not None},
         )
         if create_response.status_code in {200, 201}:
             logger.info("Google Wallet generic object created object_id=%s member_id=%s", object_id, member.id)

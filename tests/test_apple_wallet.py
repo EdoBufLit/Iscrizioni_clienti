@@ -309,16 +309,14 @@ def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signi
             with Image.open(io.BytesIO(archive.read(f"thumbnail{suffix}.png"))) as thumbnail:
                 assert thumbnail.size == (90 * scale, 90 * scale)
                 assert thumbnail.getpixel((0, 0))[3] == 0
-            for name, width, height, region in (
-                ("logo", 116, 50, (54, 3, 114, 47)),
-                ("primaryLogo", 126, 30, (51, 3, 122, 27)),
-            ):
+            for name, width, height in (("logo", 116, 50), ("primaryLogo", 126, 30)):
                 with Image.open(io.BytesIO(archive.read(f"{name}{suffix}.png"))) as logo:
                     assert logo.size == (width * scale, height * scale)
-                    logo_area = logo.crop(tuple(value * scale for value in region))
-                    bounds = logo_area.getbbox()
-                    assert (bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) == pytest.approx(5, rel=0.1)
-                    colors = set(logo_area.getdata())
+                    left, top, right, bottom = logo.getbbox(alpha_only=True)
+                    assert 0 < left < right < logo.width
+                    assert 0 < top < bottom < logo.height
+                    assert (right - left) / (bottom - top) == pytest.approx(5, rel=0.1)
+                    colors = set(logo.getdata())
                     # Preserve detail at both sides of the very wide club logo.
                     assert (218, 49, 32, 255) in colors
                     assert (224, 162, 17, 255) in colors
@@ -438,7 +436,7 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
     club.paste("#AD2448", (134, 0, 160, 32))
     monkeypatch.setattr(apple_wallet, "_issuer_logo", lambda name: issuer)
     monkeypatch.setattr(apple_wallet, "_club_logo", lambda organization: club)
-    member.card_design_variant = ORO_DIAGONALE_2027
+    member.organization.card_style_json = '{"surface_pattern":"none"}'
 
     with ZipFile(io.BytesIO(_pass(member))) as archive:
         for filename, issuer_region, club_region in (
@@ -452,18 +450,22 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
                 assert {(232, 167, 108, 255), (173, 36, 72, 255)} <= club_pixels
 
 
-def test_oro_centers_the_relief_and_keeps_discreet_issuer_logos(signing_config, member):
+@pytest.mark.parametrize("repeat_issuer_as_club_logo", [False, True])
+def test_oro_centers_the_relief_without_an_issuer_header(
+    signing_config, member, monkeypatch, repeat_issuer_as_club_logo,
+):
     _clear_apple_branding(member.organization)
     member.card_design_variant = ORO_DIAGONALE_2027
+    if repeat_issuer_as_club_logo:
+        issuer = apple_wallet._issuer_logo("logo-transparent.png")
+        monkeypatch.setattr(apple_wallet, "_club_logo", lambda organization: issuer)
     with ZipFile(io.BytesIO(_pass(member))) as archive:
-        for name, width, height in (("primaryLogo", 48, 30), ("logo", 50, 50)):
-            for scale, suffix in enumerate(("", "@2x", "@3x"), start=1):
-                with Image.open(io.BytesIO(archive.read(f"{name}{suffix}.png"))) as logo:
-                    assert logo.size == (width * scale, height * scale)
-                    assert logo.getpixel((3 * scale, 3 * scale))[3] == 0
-                    left, top, right, bottom = logo.getbbox(alpha_only=True)
-                    assert 0 < left < right < logo.width
-                    assert 0 < top < bottom < logo.height
+        assert len(json.loads(archive.read("manifest.json"))) == 10
+        for scale, suffix in enumerate(("", "@2x", "@3x"), start=1):
+            assert f"primaryLogo{suffix}.png" not in archive.namelist()
+            assert f"logo{suffix}.png" not in archive.namelist()
+            with Image.open(io.BytesIO(archive.read(f"icon{suffix}.png"))) as icon:
+                assert icon.size == (38 * scale, 38 * scale)
 
         for name, layout in (("artwork", "poster"), ("thumbnail", "thumbnail")):
             with Image.open(io.BytesIO(archive.read(f"{name}.png"))) as artwork:

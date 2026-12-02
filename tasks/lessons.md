@@ -440,3 +440,6 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 
 
 - 1 dicembre 2026: per i link Google Wallet verificare il token che si consegna e la risposta dell’API per l’oggetto. Quando il pass è già registrato, firmare il solo identificativo per restare nel limite di lunghezza raccomandato e usare un link breve verificato.
+
+
+- 2 dicembre 2026: se il marchio è già nello sfondo di un pass Oro diagonale, verificare sia le immagini del pacchetto sia il pass già salvato. Posizionare la dicitura ASSO.N.A.M. sotto il simbolo. Per rimuovere un logo precedente in Google Wallet, verificare via API che il patch con logo null l’abbia cancellato.

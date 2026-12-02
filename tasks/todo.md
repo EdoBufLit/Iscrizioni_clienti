@@ -6973,3 +6973,5 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 
 - Realizzati il rilievo ASSONAM e i riflessi oro per poster Apple, miniatura Apple e immagine Google. L’anteprima standard in Org Admin usa il file effettivo del poster. Le grafiche personalizzate Apple sono state confrontate con la versione precedente. Gli URL validi della grafica Google precedente restano disponibili mentre il worker aggiorna i pass.
 - Verificati i pacchetti Apple e gli asset nativi in tutte le risoluzioni previste, le immagini Google e la schermata Org Admin in Edge su mobile e desktop. I test Google verificano anche la firma del JWT con solo gli identificativi e una scadenza UTC verificabile.
+
+- Affinamento del 2 dicembre. Marchio e dicitura centrata sotto il simbolo fanno parte dell’immagine principale dei due Wallet. Il marchio standard esce dall’intestazione. Verificata sul pass Google di prova la rimozione via PATCH, con ritorno HTTP 200 e campo logo assente alla lettura successiva.

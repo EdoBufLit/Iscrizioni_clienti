@@ -634,16 +634,20 @@ const OrgAdminSettings = () => {
   const googleDefaultTitle = googleDefaults?.title
     || (!org?.wallet_title_override && org?.wallet_effective_title_override)
     || org?.name || "ASSO.N.A.M.";
-  const googleDefaultLogo = googleDefaults?.logo_url
-    || (!org?.wallet_logo_url && org?.wallet_effective_logo_url)
-    || googleDefaults?.club_logo_url || org?.card_logo_url || googleDefaults?.assonam_logo_url || "/logo-transparent.png";
+  const googleFallbackLogo = googleDefaults?.club_logo_url
+    || org?.card_logo_url || googleDefaults?.assonam_logo_url || "/logo-transparent.png";
+  const googleDefaultLogo = googleDefaults
+    ? googleDefaults.logo_url
+    : (!org?.wallet_logo_url && org?.wallet_effective_logo_url) || googleFallbackLogo;
   const googleDefaultHero = googleDefaults
     ? googleDefaults.hero_image_url
     : (!org?.wallet_hero_image_url ? org?.wallet_effective_hero_image_url : null);
   const googleSavedLogo = org?.wallet_logo_url && (org.wallet_effective_logo_url || org.wallet_logo_url);
   const googleSavedHero = org?.wallet_hero_image_url && (org.wallet_effective_hero_image_url || org.wallet_hero_image_url);
-  const walletPreviewLogo = walletLogoObjectUrl || (!clearWalletLogo && googleSavedLogo) || googleDefaultLogo;
-  const walletPreviewHero = walletHeroObjectUrl || (!clearWalletHero && googleSavedHero) || googleDefaultHero;
+  const googleHeroOverride = walletHeroObjectUrl || (!clearWalletHero && googleSavedHero);
+  const walletPreviewLogo = walletLogoObjectUrl || (!clearWalletLogo && googleSavedLogo) || googleDefaultLogo
+    || (googleHeroOverride && ((!org?.wallet_logo_url && org?.wallet_effective_logo_url) || googleFallbackLogo));
+  const walletPreviewHero = googleHeroOverride || googleDefaultHero;
   const walletPreviewTitle = normalizeText(walletForm.wallet_title_override) || googleDefaultTitle;
   const walletPreviewSubtitle = walletPreviewTitle.toLowerCase() === googleDefaultTitle.toLowerCase()
     ? "Tessera socio" : googleDefaultTitle;
@@ -1603,11 +1607,15 @@ const OrgAdminSettings = () => {
               >
                 <div className="flex items-center gap-3 px-4 pt-4">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm">
-                    <img
-                      src={walletPreviewLogo}
-                      alt="Logo Wallet in anteprima"
-                      className={`object-contain ${walletLogoObjectUrl || !googleDefaults ? "h-[70%] w-[70%]" : "h-full w-full"}`}
-                    />
+                    {walletPreviewLogo ? (
+                      <img
+                        src={walletPreviewLogo}
+                        alt="Logo Wallet in anteprima"
+                        className={`object-contain ${walletLogoObjectUrl || !googleDefaults ? "h-[70%] w-[70%]" : "h-full w-full"}`}
+                      />
+                    ) : (
+                      <span className="font-semibold text-neutral-700" aria-hidden="true">{walletPreviewTitle.charAt(0).toUpperCase()}</span>
+                    )}
                   </span>
                   <p className="min-w-0 break-words text-sm font-semibold">
                     {walletForm.wallet_is_test_prefix ? `[SOLO TEST] ${walletPreviewTitle}` : walletPreviewTitle}
@@ -1728,23 +1736,27 @@ const OrgAdminSettings = () => {
                 }}
               >
                 {isOroPoster && !showOroArtwork && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-[16%] top-[27%] h-[31%] w-[68%] opacity-20"
-                    style={{
-                      backgroundColor: appleForeground,
-                      mask: 'url("/logo-transparent.png") center / contain no-repeat',
-                    }}
-                  />
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[16%] top-[27%] h-[31%] w-[68%] opacity-20"
+                      style={{
+                        backgroundColor: appleForeground,
+                        mask: 'url("/logo-transparent.png") center / contain no-repeat',
+                      }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-[59%] text-center font-serif font-bold tracking-wider"
+                    >ASSO.N.A.M.</span>
+                  </>
                 )}
                 <div className="relative flex flex-1 flex-col gap-4 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <img
-                        className={`shrink-0 object-contain ${appleOro ? "h-7 w-8" : "h-9 w-14"}`}
-                        src={appleAssonamLogo}
-                        alt="Logo ASSO.N.A.M."
-                      />
+                      {!appleOro && (
+                        <img className="h-9 w-14 shrink-0 object-contain" src={appleAssonamLogo} alt="Logo ASSO.N.A.M." />
+                      )}
                       {appleClubLogo && (
                         <img className="h-9 w-16 shrink-0 object-contain" src={appleClubLogo} alt="Logo associazione" />
                       )}

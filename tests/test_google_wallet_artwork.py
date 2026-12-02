@@ -69,6 +69,14 @@ def test_oro_artwork_embosses_the_full_mark_and_keeps_native_field_space():
             assert right - left > size[0] * 0.4
             if layout == "poster":
                 assert 0.2 * size[1] < top < bottom < 0.65 * size[1]
+                wordmark_start = round(0.6 * size[1])
+                wordmark = ImageChops.difference(
+                    image.crop((0, wordmark_start, size[0], size[1])).convert("RGB"),
+                    no_mark.crop((0, wordmark_start, size[0], size[1])).convert("RGB"),
+                )
+                text_left, text_top, text_right, text_bottom = wordmark.getbbox()
+                assert 0 < text_top < text_bottom
+                assert abs(text_left + text_right - size[0]) <= 2
                 with Image.open(assets / "card-art" / "oro-diagonale-wallet-poster.png") as preview:
                     assert ImageChops.difference(image.convert("RGB"), preview).getbbox() is None
             elif layout == "thumbnail":
