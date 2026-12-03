@@ -31,6 +31,7 @@ from app.services.accounting import (
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
 from app.services.card_design import ORO_DIAGONALE_2027, organization_card_style, resolve_card_design_variant
 from app.services.card_verification import (
+    SHORT_CARD_VERIFICATION_PATH,
     CardVerificationPayload,
     card_snapshot_membership_type,
     parse_card_verification_token,
@@ -1335,6 +1336,7 @@ def _render_card_download_html(
 
 
 @router.get("/api/cards/verify/{token}")
+@router.get(SHORT_CARD_VERIFICATION_PATH + "{token}", include_in_schema=False)
 def verify_member_card(request: Request, token: str, db: Session = Depends(get_db)):
     _enforce_public_card_rate_limit(db, request, bucket="verify")
     prefers_json = _prefers_json_response(request)

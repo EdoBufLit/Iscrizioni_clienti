@@ -15,6 +15,11 @@ from app.security import get_password_hash
 from app.services import apple_wallet_delivery
 from app.services.annual_memberships import annual_membership_valid_through
 from app.services.card_design import ORO_DIAGONALE_2027
+from app.services.card_verification import (
+    SHORT_CARD_VERIFICATION_PATH,
+    extract_card_verification_token,
+    parse_card_verification_token,
+)
 from app.utils import get_captured_emails, hash_token
 from tests.test_apple_wallet import signing_chain, signing_config
 from tests.test_ingest_pienissimo import _create_integration_key
@@ -94,7 +99,15 @@ def test_member_can_download_only_selected_card_and_qr_cannot_authorize(
         data = json.loads(archive.read("pass.json"))
         assert archive.read("signature")
     assert data["serialNumber"].startswith(f"assonam-v1-{member.org_id}-{member.id}-")
-    assert data["barcodes"][0]["message"] == profile["card_verification_url"]
+    verification_url = data["barcodes"][0]["message"]
+    assert urlsplit(verification_url).path.startswith(SHORT_CARD_VERIFICATION_PATH)
+    assert len(verification_url) < len(profile["card_verification_url"])
+    compact_token = extract_card_verification_token(verification_url)
+    assert compact_token
+    assert parse_card_verification_token(compact_token) == parse_card_verification_token(
+        apple_wallet_delivery.apple_wallet_member_qr_token(member)
+    )
+    assert client.get(f"/api/cards/{compact_token}/wallet/apple").status_code == 404
 
     monkeypatch.setattr(apple_wallet_delivery, "apple_wallet_available", lambda: False)
     assert client.get("/api/auth/me").json()["apple_wallet_available"] is False
@@ -159,6 +172,7 @@ def test_public_apple_wallet_capability_expires_and_cannot_follow_reissued_card(
     assert client.get(completion.replace("/wallet/apple", "x/wallet/apple")).status_code == 404
     assert client.get(completion.replace("/api/cards/c", "/api/cards/e", 1)).status_code == 404
     assert client.get(completion).status_code == 200
+    assert urlsplit(pass_calls[-1]["verification_url"]).path.startswith(SHORT_CARD_VERIFICATION_PATH)
 
     monkeypatch.setattr(apple_wallet_delivery, "_HANDOFF_MAX_AGE", -1)
     assert client.get(completion).status_code == 410

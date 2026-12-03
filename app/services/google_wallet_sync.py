@@ -204,7 +204,11 @@ def track_wallet_changes(db):
 
 
 def _payload_for_pass(db, record):
-    from app.services.google_wallet import _build_generic_object_payload
+    from app.services.google_wallet import (
+        _build_backend_base_url,
+        _build_generic_object_payload,
+        _build_member_verify_url,
+    )
 
     member = db.get(Member, record.member_id) if record.member_id is not None else None
     if record.revoked or member is None or member.deleted_at is not None or member.organization is None or not member.organization.is_active:
@@ -234,6 +238,19 @@ def _payload_for_pass(db, record):
             expiry = _utc(datetime.fromisoformat(end.replace("Z", "+00:00"))) if end else None
             matches = proof and (proof["card_number"], proof["card_year"], proof.get("card_namespace", DIGITAL_CARD_NAMESPACE)) == (member.card_no, member.card_year, card_namespace(member))
             payload["state"] = "ACTIVE" if status == "active" and matches and expiry and expiry > datetime.utcnow() else "EXPIRED"
+            if (
+                payload["state"] == "ACTIVE"
+                and proof is not None
+                and proof["member_id"] == member.id
+                and proof["org_id"] == member.org_id == record.org_id
+            ):
+                # Shorten only the exact existing issuance, and keep both actions in sync.
+                verify_url = _build_member_verify_url(member, _build_backend_base_url())
+                payload["barcode"]["value"] = verify_url
+                links = (payload.get("linksModuleData") or {}).get("uris")
+                for link in links or ():
+                    if link.get("uri") == barcode:
+                        link["uri"] = verify_url
             return payload, min(expiry, datetime.utcnow() + timedelta(days=1)) if expiry and expiry > datetime.utcnow() else datetime.utcnow() + timedelta(days=1)
     elif member.membership_type == "temporary":
         payload = deepcopy(record.payload_json) if record.payload_json else {"id": record.object_id}

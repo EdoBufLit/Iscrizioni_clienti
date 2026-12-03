@@ -20,7 +20,7 @@ from app.services.card_design import (
     organization_card_style,
     resolve_card_design_variant,
 )
-from app.services.card_verification import build_card_verification_token
+from app.services.card_verification import build_wallet_verification_url
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
 from app.services.card_image import _card_style
 from app.services.google_wallet_artwork import (
@@ -282,14 +282,14 @@ def _is_public_wallet_image_url(url: str) -> bool:
 def _build_member_verify_url(member: Member, backend_base_url: str) -> str:
     if member.card_no is None or member.card_year is None:
         raise GoogleWalletConfigError("Member has no assigned card for Google Wallet")
-    token = build_card_verification_token(
+    return build_wallet_verification_url(
+        backend_base_url,
         member_id=member.id,
         org_id=member.org_id,
         card_number=member.card_no,
         card_year=member.card_year,
         card_namespace=card_namespace(member),
     )
-    return f"{backend_base_url}/api/cards/verify/{token}"
 
 
 def _build_member_login_url() -> str:

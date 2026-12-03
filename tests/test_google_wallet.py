@@ -302,6 +302,32 @@ def test_google_wallet_object_payload_uses_assonam_fallback_without_org_branding
     )
 
 
+@pytest.mark.parametrize("namespace", ["digital", "paper_exception"])
+def test_google_wallet_barcode_and_verify_action_share_a_compact_card_url(db, monkeypatch, namespace):
+    from app.services.card_verification import build_card_verification_token, parse_card_verification_token
+
+    _force_public_wallet_urls(monkeypatch)
+    member = _create_active_member(db)
+    member.card_namespace = namespace
+    fields = {
+        "member_id": member.id,
+        "org_id": member.org_id,
+        "card_number": member.card_no,
+        "card_year": member.card_year,
+        "card_namespace": namespace,
+    }
+    payload = _build_generic_object_payload(member=member, class_id="issuer.members", object_id="issuer.demo")
+    barcode = payload["barcode"]
+    assert barcode["type"] == "QR_CODE"
+    assert barcode["value"].startswith("https://assonam.test/q/")
+    assert payload["linksModuleData"]["uris"][0]["uri"] == barcode["value"]
+    proof = parse_card_verification_token(barcode["value"].rsplit("/", 1)[-1])
+    assert proof is not None
+    assert {"card_namespace": "digital", **proof} == fields
+    legacy_url = f"https://assonam.test/api/cards/verify/{build_card_verification_token(**fields)}"
+    assert len(barcode["value"]) < len(legacy_url)
+
+
 def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, monkeypatch):
     from app.services.card_design import ORO_DIAGONALE_2027
     from app.services.card_verification import parse_card_verification_token

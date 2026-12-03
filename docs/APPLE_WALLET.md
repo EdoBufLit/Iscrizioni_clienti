@@ -57,6 +57,8 @@ Su iOS 27 la grafica adattata appare come sfondo del pass Poster Generic. Il pas
 
 Il marchio Oro diagonale è in rilievo nel poster Apple e nell’immagine principale di Google Wallet, con la scritta ASSO.N.A.M. sotto. Il formato Apple compatto mostra il simbolo nella miniatura sui dispositivi che la visualizzano. Su Google, il layout nativo può mostrare l’iniziale dell’associazione nell’intestazione. I riflessi e la texture sono parte dei file PNG. Il link Google Wallet contiene gli identificativi della classe e del pass già registrato via API, così la lunghezza resta entro il limite raccomandato. [Layout Google Wallet](https://developers.google.com/wallet/reference/rest/v1/genericobject) · [Link di salvataggio Google Wallet](https://developers.google.com/wallet/generic/web).
 
+Il QR nativo dei due Wallet usa un URL breve `/q/<token>` con gli stessi identificativi di verifica e una firma HMAC-SHA-256 completa. Il verificatore pubblico e i lettori presenze accettano anche i QR già emessi. I pass Apple ricevono il nuovo QR al successivo download e gli oggetti Google Wallet già registrati lo ricevono tramite la sincronizzazione.
+
 1. In un ambiente HTTPS con i certificati installati, salvare titolo e colori nell’area org admin. Emettere una tessera di collaudo e aprire la conferma in Safari su iPhone.
 2. Toccare il badge Apple, verificare l’anteprima e aggiungere il pass. Controllare i due marchi con un logo PNG del circolo, titolo, colori, socio, numero, anno e scadenza.
 3. Aprire l’email di consegna su iPhone e ripetere dall’area socio. Eseguire ogni prova anche da una sessione indipendente per collaudare il link pubblico firmato.

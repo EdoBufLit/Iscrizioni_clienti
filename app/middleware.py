@@ -38,6 +38,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
+        is_card_verification = request.url.path.startswith(("/api/cards/verify/", "/q/"))
         allow_same_origin_embed = bool(
             re.match(
                 r"^/api/(super-admin|org-admin)/accounting/documents/\d+/preview$",
@@ -50,7 +51,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "SAMEORIGIN" if allow_same_origin_embed else "DENY"
         )
         response.headers["Referrer-Policy"] = (
-            "no-referrer" if response.headers.get("Referrer-Policy") == "no-referrer"
+            "no-referrer"
+            if is_card_verification or response.headers.get("Referrer-Policy") == "no-referrer"
             else "strict-origin-when-cross-origin"
         )
         # The authenticated attendance scanner needs first-party camera access.
@@ -104,8 +106,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=31536000; includeSubDomains"
             )
 
-        # Prevent caching of API responses
-        if request.url.path.startswith("/api/") and not is_public_wallet_artwork:
+        # Prevent caching of API responses and the shorter public card verifier.
+        if (is_card_verification or request.url.path.startswith("/api/")) and not is_public_wallet_artwork:
             response.headers["Cache-Control"] = "no-store"
         return response
 

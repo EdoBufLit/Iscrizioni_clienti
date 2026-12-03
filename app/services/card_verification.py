@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import re
+import struct
 from datetime import datetime, time, timezone
 from types import SimpleNamespace
 from typing import Optional, TypedDict, NotRequired
@@ -32,6 +33,15 @@ from app.services.card_identity import DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESP
 # HMAC domain separator/version string; not a secret.
 _TOKEN_PREFIX = "card-verify-v1"  # nosec hardcoded_secret_name
 _VERIFY_PATH_RE = re.compile(r"/api/cards/verify/([^/?#]+)")
+SHORT_CARD_VERIFICATION_PATH = "/q/"
+_SHORT_VERIFY_PATH_RE = re.compile(rf"{re.escape(SHORT_CARD_VERIFICATION_PATH)}([^/?#]+)/?$")
+_COMPACT_SIGNING_CONTEXT = b"card-verify-compact-v1\x00"
+_COMPACT_RECORD = struct.Struct(">IIIH")
+_COMPACT_PAPER_FLAG = 1 << 15
+_MAX_INT32 = (1 << 31) - 1
+_COMPACT_TOKEN_BYTES = _COMPACT_RECORD.size + hashlib.sha256().digest_size
+_COMPACT_TOKEN_CHARS = (_COMPACT_TOKEN_BYTES * 8 + 5) // 6
+_COMPACT_TOKEN_RE = re.compile(rf"[A-Za-z0-9_-]{{{_COMPACT_TOKEN_CHARS}}}")
 
 
 class CardVerificationPayload(TypedDict):
@@ -85,7 +95,60 @@ def build_card_verification_token(
     return f"{encoded_payload}.{signature}"
 
 
+def _sign_compact(record: bytes) -> bytes:
+    return hmac.digest(settings.SECRET_KEY.encode("utf-8"), _COMPACT_SIGNING_CONTEXT + record, "sha256")
+
+
+def build_wallet_verification_url(
+    backend_base_url: str,
+    *,
+    member_id: int,
+    org_id: int,
+    card_number: int,
+    card_year: int,
+    card_namespace: str = DIGITAL_CARD_NAMESPACE,
+) -> str:
+    """Keep the original verification identity and fit a Wallet QR into fewer modules."""
+    if card_namespace not in {DIGITAL_CARD_NAMESPACE, PAPER_CARD_NAMESPACE}:
+        raise ValueError("Unsupported card namespace")
+    base = backend_base_url.rstrip("/")
+    if (
+        all(1 <= value <= _MAX_INT32 for value in (member_id, org_id, card_number))
+        and 1 <= card_year < _COMPACT_PAPER_FLAG
+    ):
+        # The top bit of the year separates imported paper and digital numbers.
+        year_and_namespace = card_year | (_COMPACT_PAPER_FLAG if card_namespace == PAPER_CARD_NAMESPACE else 0)
+        record = _COMPACT_RECORD.pack(member_id, org_id, card_number, year_and_namespace)
+        return base + SHORT_CARD_VERIFICATION_PATH + _b64url_encode(record + _sign_compact(record))
+    token = build_card_verification_token(member_id, org_id, card_number, card_year, card_namespace)
+    return f"{base}/api/cards/verify/{token}"
+
+
+def _parse_compact_card_verification_token(token: str) -> Optional[CardVerificationPayload]:
+    data = _b64url_decode(token)
+    if len(data) != _COMPACT_TOKEN_BYTES or _b64url_encode(data) != token:
+        return None
+    record, signature = data[:_COMPACT_RECORD.size], data[_COMPACT_RECORD.size:]
+    if not hmac.compare_digest(signature, _sign_compact(record)):
+        return None
+    member_id, org_id, card_number, year_and_namespace = _COMPACT_RECORD.unpack(record)
+    card_year = year_and_namespace & (_COMPACT_PAPER_FLAG - 1)
+    if not card_year or not all(1 <= value <= _MAX_INT32 for value in (member_id, org_id, card_number)):
+        return None
+    payload: CardVerificationPayload = {
+        "member_id": member_id,
+        "org_id": org_id,
+        "card_number": card_number,
+        "card_year": card_year,
+    }
+    if year_and_namespace & _COMPACT_PAPER_FLAG:
+        payload["card_namespace"] = PAPER_CARD_NAMESPACE
+    return payload
+
+
 def parse_card_verification_token(token: str) -> Optional[CardVerificationPayload]:
+    if _COMPACT_TOKEN_RE.fullmatch(token):
+        return _parse_compact_card_verification_token(token)
     try:
         encoded_payload, signature = token.split(".", 1)
     except ValueError:
@@ -142,7 +205,8 @@ def extract_card_verification_token(raw_value: str | None) -> str | None:
     parsed = urlparse(value)
     query_token = parse_qs(parsed.query).get("card_token", [None])[0]
     candidates = [query_token]
-    path_match = _VERIFY_PATH_RE.search(parsed.path or value)
+    path = parsed.path or value
+    path_match = _VERIFY_PATH_RE.search(path) or _SHORT_VERIFY_PATH_RE.search(path)
     if path_match:
         candidates.append(path_match.group(1))
 

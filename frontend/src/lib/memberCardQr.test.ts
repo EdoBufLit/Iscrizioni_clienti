@@ -44,7 +44,15 @@ describe("extractMemberCardVerificationToken", () => {
     expect(extractMemberCardVerificationToken(token)).toBe(token);
   });
 
+  it("extracts compact Wallet tokens from short verification links and scanner input", () => {
+    const token = `A_${"b".repeat(60)}`;
+    expect(extractMemberCardVerificationToken(`https://assonam.it/q/${token}?format=json`)).toBe(token);
+    expect(extractMemberCardVerificationToken(`/q/${token}`)).toBe(token);
+    expect(extractMemberCardVerificationToken(token)).toBe(token);
+  });
+
   it("rejects unrelated URLs", () => {
     expect(extractMemberCardVerificationToken("https://example.test/card/42")).toBeNull();
+    expect(extractMemberCardVerificationToken("https://example.test/q/search")).toBeNull();
   });
 });

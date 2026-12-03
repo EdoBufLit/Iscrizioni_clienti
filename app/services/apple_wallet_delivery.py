@@ -22,6 +22,7 @@ from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
 from app.services.card_verification import (
     CardVerificationPayload,
     build_card_verification_token,
+    build_wallet_verification_url,
     card_snapshot_membership_type,
     card_snapshot_valid_until,
     parse_card_verification_token,
@@ -151,7 +152,7 @@ def apple_wallet_pass_response(
         pass_data = build_apple_wallet_pass(
             member=member,
             payload=payload,
-            verification_url=f"{backend_base_url.rstrip('/')}/api/cards/verify/{qr_token}",
+            verification_url=build_wallet_verification_url(backend_base_url, **payload),
             issued_at=(getattr(snapshot, "issued_at", None) or member.valid_from or member.decision_at or member.joined_at),
             valid_until=card_snapshot_valid_until(snapshot, member),
             membership_type=card_snapshot_membership_type(snapshot, member),

@@ -20,7 +20,7 @@ from app.models import (
     Organization,
 )
 from app.routes.attendance_stations import ATTENDANCE_STATION_COOKIE
-from app.services.card_verification import build_card_verification_token
+from app.services.card_verification import build_card_verification_token, build_wallet_verification_url
 from app.utils import hash_token
 
 
@@ -98,13 +98,16 @@ def _temporary_member(
     return member
 
 
-def _card_url(member: Member) -> str:
-    token = build_card_verification_token(
+def _card_url(member: Member, *, compact: bool = False) -> str:
+    identity = dict(
         member_id=member.id,
         org_id=member.org_id,
         card_number=member.card_no,
         card_year=member.card_year,
     )
+    if compact:
+        return build_wallet_verification_url("https://assonam.it", **identity)
+    token = build_card_verification_token(**identity)
     return f"https://assonam.it/api/cards/verify/{token}"
 
 
@@ -201,7 +204,7 @@ def test_station_pairing_check_in_is_scoped_idempotent_and_auditable(client, db)
 
     first = client.post(
         "/api/attendance-stations/check-in",
-        json={"qr_value": _card_url(member)},
+        json={"qr_value": _card_url(member, compact=True)},
     )
     assert first.status_code == 200, first.text
     assert first.json()["created"] is True

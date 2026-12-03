@@ -16,7 +16,7 @@ from app.models import (
     OrgAdminToken,
     Organization,
 )
-from app.services.card_verification import build_card_verification_token
+from app.services.card_verification import build_card_verification_token, build_wallet_verification_url
 from app.utils import hash_token
 
 
@@ -84,13 +84,16 @@ def _temporary_member(
     return member
 
 
-def _card_url(member: Member) -> str:
-    token = build_card_verification_token(
+def _card_url(member: Member, *, compact: bool = False) -> str:
+    identity = dict(
         member_id=member.id,
         org_id=member.org_id,
         card_number=member.card_no,
         card_year=member.card_year,
     )
+    if compact:
+        return build_wallet_verification_url("https://app.example.test", **identity) + "?format=json"
+    token = build_card_verification_token(**identity)
     return f"https://app.example.test/api/cards/verify/{token}?format=json"
 
 
@@ -124,7 +127,7 @@ def test_org_admin_qr_check_in_is_daily_idempotent_and_tenant_scoped(client, db)
 
     first = client.post(
         "/api/org-admin/attendances/check-in",
-        json={"qr_value": _card_url(member)},
+        json={"qr_value": _card_url(member, compact=True)},
     )
     assert first.status_code == 200, first.text
     assert first.json()["created"] is True
@@ -163,7 +166,7 @@ def test_org_admin_qr_check_in_is_daily_idempotent_and_tenant_scoped(client, db)
     )
     foreign = client.post(
         "/api/org-admin/attendances/check-in",
-        json={"qr_value": _card_url(other_member)},
+        json={"qr_value": _card_url(other_member, compact=True)},
     )
     assert foreign.status_code == 404
     assert (

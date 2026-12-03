@@ -37,7 +37,11 @@ from app.services.card_identity import (
     format_card_number_label,
 )
 from app.services.card_image import _card_style
-from app.services.card_verification import CardVerificationPayload, build_card_verification_token
+from app.services.card_verification import (
+    CardVerificationPayload,
+    build_card_verification_token,
+    build_wallet_verification_url,
+)
 from app.services.member_activity import member_inactive_reason_label
 from app.services.member_membership import MEMBERSHIP_TYPE_TEMPORARY, membership_type_label
 from app.services.org_branding import (
@@ -523,25 +527,22 @@ def _json_bytes(value: dict) -> bytes:
 
 
 def _validate_verification_url(verification_url: str, payload: CardVerificationPayload) -> None:
-    token = build_card_verification_token(
-        member_id=payload["member_id"],
-        org_id=payload["org_id"],
-        card_number=payload["card_number"],
-        card_year=payload["card_year"],
-        card_namespace=payload.get("card_namespace", DIGITAL_CARD_NAMESPACE),
-    )
     try:
         url = urlsplit(verification_url)
     except ValueError:
         raise AppleWalletCardDataError("Link di verifica della tessera non valido.") from None
     if (
         url.scheme not in {"https", "http"}
-        or not url.netloc
+        or not url.hostname
         or url.username is not None
-        or url.query
-        or url.fragment
-        or not url.path.endswith(f"/api/cards/verify/{token}")
+        or "?" in verification_url
+        or "#" in verification_url
     ):
+        raise AppleWalletCardDataError("Link di verifica della tessera non valido.")
+
+    legacy_path = f"/api/cards/verify/{build_card_verification_token(**payload)}"
+    wallet_path = urlsplit(build_wallet_verification_url(f"{url.scheme}://{url.netloc}", **payload)).path
+    if not url.path.endswith((legacy_path, wallet_path)):
         raise AppleWalletCardDataError("Link di verifica della tessera non valido.")
 
 

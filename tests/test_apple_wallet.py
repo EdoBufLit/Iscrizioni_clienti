@@ -19,7 +19,11 @@ from app.config import settings
 from app.models import AnnualMembershipTerm, Member, Organization
 from app.services import apple_wallet
 from app.services.card_design import ORO_DIAGONALE_2027
-from app.services.card_verification import build_card_verification_token, parse_card_verification_token
+from app.services.card_verification import (
+    build_card_verification_token,
+    build_wallet_verification_url,
+    parse_card_verification_token,
+)
 from app.services.wallet_oro_artwork import render_oro_wallet_artwork
 
 _PASS_TYPE = "pass.it.assonam.tessere"
@@ -504,6 +508,35 @@ def test_pass_rejects_mismatched_member_org_and_verification_url(signing_config,
         _pass(member, payload={**_CARD, "member_id": 999})
     with pytest.raises(apple_wallet.AppleWalletCardDataError):
         _pass(member, verification_url="https://example.test/other")
+
+
+def test_pass_accepts_compact_qr_for_same_card_with_base_path(signing_config, member):
+    verification_url = build_wallet_verification_url("https://cards.example.test/app", **_CARD)
+    assert verification_url.startswith("https://cards.example.test/app/q/")
+    with ZipFile(io.BytesIO(_pass(member, verification_url=verification_url))) as archive:
+        data = json.loads(archive.read("pass.json"))
+    assert data["serialNumber"] == apple_wallet.apple_wallet_serial(_CARD)
+    assert data["barcodes"][0]["message"] == verification_url
+    fields = {field["key"]: field["value"] for field in data["generic"]["backFields"]}
+    assert fields["verification"] == verification_url
+
+
+def test_pass_rejects_compact_qr_for_another_card_and_impure_urls(signing_config, member):
+    verification_url = build_wallet_verification_url("https://cards.example.test", **_CARD)
+    other_card = {**_CARD, "card_number": _CARD["card_number"] + 1}
+    for rejected in (
+        build_wallet_verification_url("https://cards.example.test", **other_card),
+        build_wallet_verification_url(
+            "https://cards.example.test", **_CARD, card_namespace="paper_exception",
+        ),
+        verification_url.replace("https://", "https://user@"),
+        verification_url.replace("https://", "ftp://"),
+        verification_url + "/extra",
+        verification_url + "?foo=bar",
+        verification_url + "#",
+    ):
+        with pytest.raises(apple_wallet.AppleWalletCardDataError):
+            _pass(member, verification_url=rejected)
 
 
 def test_disallowed_or_missing_logo_falls_back_to_issuer(signing_config, member):

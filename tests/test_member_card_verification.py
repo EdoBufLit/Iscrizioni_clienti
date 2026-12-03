@@ -8,7 +8,7 @@ from app.db import SessionLocal
 from app.models import Member, MemberStatus, Organization
 from app.security import get_password_hash
 from app.services.annual_memberships import sync_annual_membership_term
-from app.services.card_verification import build_card_verification_token
+from app.services.card_verification import build_card_verification_token, build_wallet_verification_url
 
 
 @pytest.fixture
@@ -130,6 +130,31 @@ def test_member_card_verify_html_response_for_browser(client, db):
 def test_member_card_verify_invalid_token(client):
     res = client.get("/api/cards/verify/not-a-valid-token")
     assert res.status_code == 404
+
+
+def test_short_wallet_url_checks_the_same_membership_and_disables_caching(client, db):
+    org, member = _ensure_active_member(db)
+    identity = dict(member_id=member.id, org_id=org.id, card_number=member.card_no, card_year=member.card_year)
+    compact = build_wallet_verification_url("", **identity)
+    legacy = f"/api/cards/verify/{build_card_verification_token(**identity)}"
+
+    for should_be_active in (True, False):
+        if not should_be_active:
+            member.status = MemberStatus.REJECTED
+            db.commit()
+        short_response = client.get(compact + "?format=json")
+        old_response = client.get(legacy + "?format=json")
+        assert short_response.status_code == old_response.status_code == 200
+        assert short_response.headers["cache-control"] == "no-store"
+        assert short_response.headers["referrer-policy"] == "no-referrer"
+        short_payload, old_payload = short_response.json(), old_response.json()
+        assert short_payload.pop("checked_at") and old_payload.pop("checked_at")
+        assert short_payload["valid"] is should_be_active
+        assert short_payload == old_payload
+
+    token = compact.rsplit("/", 1)[-1]
+    changed = ("A" if token[0] != "A" else "B") + token[1:]
+    assert client.get("/q/" + changed + "?format=json").status_code == 404
 
 
 def test_member_card_qr_png_is_generated_locally(client, db):

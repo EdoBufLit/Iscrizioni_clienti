@@ -6992,3 +6992,20 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 
 - ZXing ha decodificato le due simulazioni 2027, da 201 e 224 caratteri, a 248 px anche con inclinazione e lieve sfocatura. A dimensioni inferiori la lettura è stata variabile.
 - Aggiornati i due pass di prova con lo stesso QR di 217 caratteri. Verificati firma CMS, asset Apple identici, risposta del provider Google e scadenza dei due pass. Il QR dimostrativo aggiornato è stato decodificato a 188 e 248 px anche con lieve sfocatura. La verifica pubblica ha restituito tessera non attiva con numero e anno corretti e nessun socio associato. Il collaudo sul lettore fisico richiede un telefono con il pass aperto.
+
+
+## Piano (QR di verifica compatto per Apple e Google Wallet - 2 dicembre 2026)
+
+- [x] Individuare i percorsi di generazione e verifica e confermare la compatibilità con lettore ed esportazioni correnti.
+- [x] Introdurre URL brevi firmati per i Wallet e farli riconoscere agli stessi controlli tessera e ai lettori del gestionale.
+- [x] Verificare identità, firma, status live e compatibilità con i QR precedenti. Misurare la densità e ripetere la decodifica simulata.
+- [ ] Distribuire su Main e aggiornare le tessere dimostrative con il QR compatto.
+
+### Verifica del piano
+
+- Usare un record binario firmato con lo stesso HMAC SHA-256 completo, con dominio separato e senza lookup aggiuntivi. La nuova rotta usa il verificatore esistente. I QR già emessi restano validi. I nuovi pass nativi usano il collegamento breve e la sincronizzazione Google riusa gli identificativi correnti.
+
+### Review
+
+- Il link dimostrativo passa da 217 a 83 caratteri e da 61 a 37 moduli per lato con correzione M. Nelle immagini sintetiche con inclinazione di 8° e lieve sfocatura, ZXing legge i nuovi QR a 124 px. Gli stessi fotogrammi non hanno consentito di leggere i QR precedenti.
+- I test mirati verificano pass nativi, firme, tessere revocate, link precedenti e lettori di Org Admin e delle postazioni. Il service worker riserva il percorso breve alla risposta del server.

@@ -92,6 +92,7 @@ export default defineConfig(({ mode }) => ({
         }],
         navigateFallbackDenylist: [
           /^\/api(?:\/|$)/,
+          /^\/q(?:\/|$)/,
           /^\/member(?:\/|$)/,
           /^\/forms(?:\/|$)/,
           /^\/b(?:\/|$)/,

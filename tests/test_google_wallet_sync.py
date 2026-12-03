@@ -74,6 +74,39 @@ def test_rollback_does_not_enqueue_or_revoke_remote_pass(wallet_member):
         assert db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one().status == "completed"
 
 
+def test_periodic_refresh_shortens_the_existing_annual_pass_url(wallet_member, monkeypatch):
+    from app.services import google_wallet
+    from app.services.card_verification import build_card_verification_token, parse_card_verification_token
+
+    member_id, pass_id, object_id = wallet_member
+    deliveries = []
+    monkeypatch.setattr(google_wallet, "_build_backend_base_url", lambda: "https://assonam.test")
+    with SessionLocal() as db:
+        member = db.get(Member, member_id)
+        legacy_token = build_card_verification_token(member.id, member.org_id, member.card_no, member.card_year)
+        legacy_url = f"https://assonam.test/api/cards/verify/{legacy_token}"
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(google_wallet, "_build_member_verify_url", lambda *_: legacy_url)
+        sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
+    with SessionLocal() as db:
+        db.get(GoogleWalletPass, pass_id).next_check_at = datetime.utcnow()
+        db.commit()
+    sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
+
+    assert len(deliveries) == 2 and deliveries[0]["object_id"] == deliveries[1]["object_id"] == object_id
+    previous, current = [delivery["payload"] for delivery in deliveries]
+    assert previous["barcode"]["value"] == legacy_url
+    compact_url = current["barcode"]["value"]
+    assert current["state"] == previous["state"] == "ACTIVE"
+    assert current["barcode"]["alternateText"] == previous["barcode"]["alternateText"]
+    assert current["linksModuleData"]["uris"][0]["uri"] == compact_url
+    assert compact_url.startswith("https://assonam.test/q/")
+    assert parse_card_verification_token(compact_url.rsplit("/", 1)[-1]) == (
+        parse_card_verification_token(legacy_token)
+    )
+
+
 def test_card_design_change_updates_an_existing_google_wallet_pass(wallet_member, monkeypatch):
     from app.services import google_wallet
     from app.services.card_design import ORO_DIAGONALE_2027
@@ -260,6 +293,44 @@ def test_unlinked_legacy_temporary_pass_never_inherits_a_new_card(wallet_member)
     assert legacy["payload"]["barcode"] == original_payload["barcode"]
     with SessionLocal() as db:
         assert db.get(GoogleWalletPass, pass_id).temporary_purchase_id is None
+
+
+@pytest.mark.parametrize("matches_member", [True, False])
+def test_active_unlinked_temporary_pass_requires_its_exact_proof_to_shorten(wallet_member, monkeypatch, matches_member):
+    from app.services import google_wallet
+    from app.services.card_verification import build_card_verification_token, parse_card_verification_token
+
+    member_id, _, _ = wallet_member
+    monkeypatch.setattr(google_wallet, "_build_backend_base_url", lambda: "https://assonam.test")
+    with SessionLocal() as db:
+        member = db.get(Member, member_id)
+        member.membership_type = "temporary"
+        member.card_no += 10
+        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        other_member_id = member_id if matches_member else member_id + 1
+        legacy_token = build_card_verification_token(
+            other_member_id, member.org_id, member.card_no, member.card_year,
+        )
+        legacy_url = f"https://assonam.test/api/cards/verify/{legacy_token}"
+        class_id, object_id = sync_service.wallet_identity(member)
+        with monkeypatch.context() as legacy:
+            legacy.setattr(google_wallet, "_build_member_verify_url", lambda *_: legacy_url)
+            original = google_wallet._build_generic_object_payload(member=member, class_id=class_id, object_id=object_id)
+        record = sync_service.register_wallet_pass(db, member, class_id=class_id, object_id=object_id, payload=original)
+        db.commit()
+        assert record.temporary_purchase_id is None
+
+    deliveries = []
+    sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
+    payload = next(item["payload"] for item in deliveries if item["object_id"] == object_id)
+    url = payload["barcode"]["value"]
+    assert payload["linksModuleData"]["uris"][0]["uri"] == url
+    if matches_member:
+        assert payload["state"] == "ACTIVE"
+        assert url.startswith("https://assonam.test/q/")
+        assert parse_card_verification_token(url.rsplit("/", 1)[-1]) == parse_card_verification_token(legacy_token)
+    else:
+        assert url == legacy_url
 
 
 def test_inactive_organization_disables_matching_legacy_temporary_pass(wallet_member):
