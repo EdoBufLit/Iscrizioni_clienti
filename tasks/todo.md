@@ -6999,7 +6999,7 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - [x] Individuare i percorsi di generazione e verifica e confermare la compatibilità con lettore ed esportazioni correnti.
 - [x] Introdurre URL brevi firmati per i Wallet e farli riconoscere agli stessi controlli tessera e ai lettori del gestionale.
 - [x] Verificare identità, firma, status live e compatibilità con i QR precedenti. Misurare la densità e ripetere la decodifica simulata.
-- [ ] Distribuire su Main e aggiornare le tessere dimostrative con il QR compatto.
+- [x] Distribuire su Main e aggiornare le tessere dimostrative con il QR compatto.
 
 ### Verifica del piano
 
@@ -7009,3 +7009,5 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 
 - Il link dimostrativo passa da 217 a 83 caratteri e da 61 a 37 moduli per lato con correzione M. Nelle immagini sintetiche con inclinazione di 8° e lieve sfocatura, ZXing legge i nuovi QR a 124 px. Gli stessi fotogrammi non hanno consentito di leggere i QR precedenti.
 - I test mirati verificano pass nativi, firme, tessere revocate, link precedenti e lettori di Org Admin e delle postazioni. Il service worker riserva il percorso breve alla risposta del server.
+- Il rilascio b8b3c99 è riuscito. In produzione i link breve e precedente hanno restituito lo stesso esito e il link alterato è stato rifiutato. Le due tessere Oro diagonale di prova contengono lo stesso QR compatto. Verificati la firma CMS di Apple, il download pubblico e l'oggetto Google. I link dimostrativi scadono alle 22:55 del 3 dicembre, ora di Roma. Il collaudo con il lettore fisico resta da eseguire sul dispositivo. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47181215153)
+- Verifica completa con 1.445 test backend superati, 16 saltati, 622 test frontend superati e build riuscita. Il test di conversione Google controlla l'identità firmata nel QR breve. Il controllo della lista soci in scadenza usa una tessera temporanea per esercitare la data esplicita per tutto l'anno.

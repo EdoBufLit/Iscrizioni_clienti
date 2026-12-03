@@ -42,7 +42,8 @@ def add_member(db, org, **overrides):
 def test_expiring_list_and_global_metric_exclude_expired_deleted_and_other_tenants(client, tenant):
     db, org = tenant
     due = add_member(db, org, valid_until=datetime.utcnow()+timedelta(days=10))
-    add_member(db, org)
+    # Keep the long-running control outside the annual expiry window in December.
+    add_member(db, org, membership_type="temporary")
     add_member(db, org, status=MemberStatus.EXPIRED, valid_until=datetime.utcnow()-timedelta(days=2))
     add_member(db, org, deleted_at=datetime.utcnow(), valid_until=datetime.utcnow()+timedelta(days=1))
     other = Organization(name="Other", slug=f"other-{uuid.uuid4().hex}", is_active=True)

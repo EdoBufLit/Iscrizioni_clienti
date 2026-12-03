@@ -237,7 +237,7 @@ def test_wallet_correction_preserves_current_object_id_and_older_temporary_passe
     from sqlalchemy import update
     from app.models_wallet import GoogleWalletPass
     from app.services import google_wallet_sync as wallet
-    from app.services.card_verification import build_card_verification_token
+    from app.services.card_verification import extract_card_verification_token, parse_card_verification_token
     monkeypatch.setenv('GOOGLE_WALLET_ISSUER_ID','123456')
     db,org,admin,member,_,_,_,history = data
     member.card_namespace = 'digital'
@@ -265,8 +265,15 @@ def test_wallet_correction_preserves_current_object_id_and_older_temporary_passe
     assert payload['state'] == 'ACTIVE'
     assert old_pass.kind == 'temporary' and old_pass.temporary_purchase_id == old_purchase.id
     assert db.get(TemporaryMembershipPurchase,history.id).status == 'expired'
-    proof = build_card_verification_token(member_id=member.id,org_id=org.id,card_number=member.card_no,card_year=member.card_year)
-    assert proof in payload['barcode']['value']
+    barcode_url = payload['barcode']['value']
+    assert '/q/' in barcode_url
+    token = extract_card_verification_token(barcode_url)
+    assert token is not None
+    proof = parse_card_verification_token(token)
+    assert proof is not None
+    assert (proof['member_id'], proof['org_id'], proof['card_number'], proof['card_year']) == (
+        member.id, org.id, member.card_no, member.card_year,
+    )
 
 
 @pytest.mark.parametrize('card_namespace', ['digital','paper_exception'])
