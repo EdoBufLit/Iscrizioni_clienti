@@ -12,7 +12,9 @@ sys.path.append(os.getcwd())
 
 from app.db import Base, SQLALCHEMY_DATABASE_URL
 from app import models  # Ensure models are registered
+from app import models_affiliation_telegram
 from app import models_file_deletion  # Ensure file-deletion outbox is registered
+from app import models_super_admin_notifications  # Ensure affiliation notice receipts are registered
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

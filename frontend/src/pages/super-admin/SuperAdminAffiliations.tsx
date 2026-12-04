@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   AuthError,
+  activateSuperAdminAffiliation,
   approveSuperAdminAffiliation,
   deleteSuperAdminAffiliationDraft,
   fetchSuperAdminAffiliationDetail,
@@ -104,11 +105,11 @@ const SuperAdminAffiliations = () => {
     onConfirm: (value: string) => Promise<void>;
   } | null>(null);
   const initialOpenId = Number(searchParams.get("applicationId") || "");
+  const linkedId = Number.isSafeInteger(initialOpenId) && initialOpenId > 0 ? initialOpenId : null;
 
-  const selectedItem = useMemo(
-    () => items.find((item) => item.id === selectedId) ?? null,
-    [items, selectedId],
-  );
+  useEffect(() => {
+    if (linkedId) setSelectedId(linkedId);
+  }, [linkedId]);
 
   const loadList = useCallback(async () => {
     try {
@@ -132,19 +133,11 @@ const SuperAdminAffiliations = () => {
       );
       setError("");
 
-      if (
-        Number.isInteger(initialOpenId) &&
-        initialOpenId > 0 &&
-        response.items.some((item) => item.id === initialOpenId)
-      ) {
-        setSelectedId(initialOpenId);
-      } else if (response.items.length > 0 && !response.items.some((item) => item.id === selectedId)) {
-        setSelectedId(response.items[0].id);
-      }
-      if (response.items.length === 0) {
-        setSelectedId(null);
-        setDetail(null);
-      }
+      setSelectedId((current) => {
+        if (linkedId && (current === null || current === linkedId)) return linkedId;
+        if (response.items.some((item) => item.id === current)) return current;
+        return response.items[0]?.id ?? null;
+      });
     } catch (err) {
       if (err instanceof AuthError) {
         navigate("/super-admin/login", { replace: true });
@@ -154,7 +147,7 @@ const SuperAdminAffiliations = () => {
     } finally {
       setLoading(false);
     }
-  }, [initialOpenId, navigate, page, query, selectedId, statusFilter]);
+  }, [linkedId, navigate, page, query, statusFilter]);
 
   const loadDetail = useCallback(
     async (id: number) => {
@@ -320,12 +313,29 @@ const SuperAdminAffiliations = () => {
     if (!detail) return;
     setConfirmModal({
       title: "Approva affiliazione",
-      description: "Conferma l'approvazione della pratica. Lo stato verrà aggiornato senza refresh completo della pagina.",
+      description: paymentConfirmed
+        ? "L’associazione e l’account Org Admin saranno attivati. Il referente riceverà l’invito via email."
+        : "L’associazione e l’account Org Admin resteranno disattivati. Dopo aver verificato il pagamento, potrai abilitare l’accesso da questa pratica.",
       confirmLabel: "Approva pratica",
       tone: "brand",
       onConfirm: async () =>
         runModalAction("Affiliazione approvata.", async () => {
           await approveSuperAdminAffiliation(detail.id, "Approvazione super admin");
+          await refreshAll();
+        }),
+    });
+  };
+
+  const onActivate = () => {
+    if (!detail) return;
+    setConfirmModal({
+      title: "Abilita accesso",
+      description: "L’associazione e l’account Org Admin saranno attivati. Il referente riceverà l’invito via email.",
+      confirmLabel: "Abilita accesso",
+      tone: "brand",
+      onConfirm: async () =>
+        runModalAction("Accesso abilitato.", async () => {
+          await activateSuperAdminAffiliation(detail.id);
           await refreshAll();
         }),
     });
@@ -368,6 +378,7 @@ const SuperAdminAffiliations = () => {
   const detailDocsStatus = resolveStatusMeta(affiliationDocsStatusMeta, detail?.docs_status);
   const detailPaymentStatus = resolveStatusMeta(affiliationPaymentStatusMeta, detail?.payment_status);
   const detailReferralStatus = resolveStatusMeta(referralStatusMeta, detail?.referral?.status);
+  const paymentConfirmed = detail?.payment_status === "paid" || detail?.payment_status === "verified";
 
   return (
     <div className="sa-page animate-in fade-in duration-500">
@@ -590,8 +601,8 @@ const SuperAdminAffiliations = () => {
           </div>
         </div>
 
-        <div className={`surface transition-all duration-500 ${!selectedId || !selectedItem ? 'bg-neutral-50/50' : 'bg-white shadow-premium-lg'}`}>
-          {!selectedId || !selectedItem ? (
+        <div className={`surface transition-all duration-500 ${!selectedId ? 'bg-neutral-50/50' : 'bg-white shadow-premium-lg'}`}>
+          {!selectedId ? (
             <div className="p-12 text-center flex flex-col items-center space-y-4">
               <div className="h-16 w-16 rounded-full bg-neutral-100 text-neutral-300 flex items-center justify-center">
                 <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -600,7 +611,7 @@ const SuperAdminAffiliations = () => {
               </div>
               <p className="text-sm font-bold text-neutral-400 uppercase tracking-widest">Seleziona una pratica</p>
             </div>
-          ) : detailLoading || !detail ? (
+          ) : detailLoading || !detail || detail.id !== selectedId ? (
             <div className="p-12 space-y-6">
               <Skeleton className="h-8 w-2/3" />
               <div className="space-y-3">
@@ -670,6 +681,13 @@ const SuperAdminAffiliations = () => {
                     </div>
                   </div>
                 </div>
+
+                {detail.notes?.trim() && (
+                  <section className="rounded-2xl border border-neutral-200 bg-neutral-50 p-5">
+                    <h4 className="text-sm font-bold text-neutral-800">Note del richiedente</h4>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-neutral-700">{detail.notes}</p>
+                  </section>
+                )}
 
                 {/* Referral Info */}
                 {detail.referral && (
@@ -765,7 +783,18 @@ const SuperAdminAffiliations = () => {
 
                 {/* Main Actions */}
                 <div className="pt-6 border-t border-neutral-100">
-                  <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400 mb-4 text-center">Workflow Governance</h4>
+                  <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400 mb-4 text-center">Azioni sulla pratica</h4>
+                  {detail.activation_pending && (
+                    <div className="mb-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <p className="font-bold">Accesso Org Admin disattivato</p>
+                      <p>{paymentConfirmed ? "Pagamento confermato. Puoi abilitare l’accesso." : "Verifica il pagamento prima di abilitare l’accesso."}</p>
+                      {paymentConfirmed && (
+                        <button type="button" className="btn-primary px-4 py-2" disabled={actionLoading} onClick={onActivate}>
+                          Abilita accesso
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-3">
                     {detail.status === "draft" && (
                       <button
@@ -776,12 +805,13 @@ const SuperAdminAffiliations = () => {
                         Elimina Bozza
                       </button>
                     )}
-                    {detail.status !== "draft" && detail.payment_method !== "stripe" && detail.payment_status !== "paid" && (
+                    {detail.status !== "draft" && detail.status !== "rejected" && !paymentConfirmed &&
+                      (detail.payment_method === "bank_transfer" || detail.payment_method === "cash") && (
                       <AsyncActionButton
                         className="w-full rounded-xl border border-amber-100 bg-amber-50 py-3 text-[10px] font-bold uppercase tracking-widest text-amber-700 hover:bg-amber-500 hover:text-white"
                         disabled={actionLoading}
                         state={actionStates["verify-payment"] ?? "idle"}
-                        idleLabel="Valida Pagamento Manuale"
+                        idleLabel="Conferma pagamento"
                         loadingLabel="Verifica..."
                         successLabel="Pagamento verificato"
                         errorLabel="Errore"

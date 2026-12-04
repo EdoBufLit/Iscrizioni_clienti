@@ -5,6 +5,7 @@ import logging
 import time
 
 from app.config import settings
+from app.services.affiliation_telegram import process_affiliation_telegram_once
 from app.services.booking_whatsapp_reminders import process_booking_communications_once
 from app.services.communications_email_usage import (
     process_monthly_communications_overage_report_once,
@@ -50,6 +51,7 @@ def main() -> int:
                 limit=settings.WHATSAPP_OUTBOUND_BATCH_SIZE
             ),
             "email": process_outbox_once(limit=args.limit),
+            "affiliation_telegram": process_affiliation_telegram_once(),
         }
         logger.info("email_worker_cycle %s", stats)
         return 0
@@ -63,10 +65,15 @@ def main() -> int:
                 limit=settings.WHATSAPP_OUTBOUND_BATCH_SIZE
             ),
             "email": process_outbox_once(limit=args.limit),
+            "affiliation_telegram": process_affiliation_telegram_once(),
         }
         logger.info("email_worker_cycle %s", stats)
         sleep_seconds = max(1, int(settings.EMAIL_OUTBOX_POLL_SECONDS))
-        if stats["email"]["claimed"] > 0 or stats["whatsapp_outbound"]["sent"] > 0:
+        if (
+            stats["email"]["claimed"] > 0
+            or stats["whatsapp_outbound"]["sent"] > 0
+            or stats["affiliation_telegram"]["sent"] > 0
+        ):
             sleep_seconds = 1
         time.sleep(sleep_seconds)
 

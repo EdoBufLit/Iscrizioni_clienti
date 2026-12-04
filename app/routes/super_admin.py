@@ -149,6 +149,7 @@ from app.services.card_replenishments import (
     update_replenishment_accounting,
 )
 from app.models_affiliation import AffiliationApplication
+from app.services.affiliation_access import require_no_pending_affiliation_access
 from app.services.super_admin_auth import (
     SUPER_ADMIN_SESSION_COOKIE,
     active_totp_factor,
@@ -2271,6 +2272,7 @@ def create_org_admin(
     org = db.query(Organization).filter(Organization.id == body.org_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
+    require_no_pending_affiliation_access(db, org.id)
 
     email_norm = body.email.strip().lower()
     existing = (
@@ -2283,6 +2285,7 @@ def create_org_admin(
 
     if existing:
         if existing.deleted_at is not None:
+            require_no_pending_affiliation_access(db, existing.org_id)
             # Restore
             existing.deleted_at = None
             existing.is_active = True
@@ -2472,6 +2475,7 @@ def delete_org_admin(
 
     if not target:
         raise HTTPException(status_code=404, detail="Org admin not found")
+    require_no_pending_affiliation_access(db, target.org_id)
 
     if target.deleted_at is not None:
         return {"ok": True, "already_deleted": True}
@@ -2530,6 +2534,7 @@ def restore_org_admin(
 
     if not target:
         raise HTTPException(status_code=404, detail="Org admin not found")
+    require_no_pending_affiliation_access(db, target.org_id)
 
     if target.deleted_at is None:
         return {"ok": True, "already_active": True}
@@ -2571,6 +2576,8 @@ def patch_org_admin(
     )
     if not target:
         raise HTTPException(status_code=404, detail="Org admin not found")
+    if body.is_active:
+        require_no_pending_affiliation_access(db, target.org_id)
 
     target.is_active = body.is_active
     db.commit()
@@ -2679,6 +2686,7 @@ def _delete_association_handler(
     db: Session,
 ):
     admin = _require_super_admin(request, db)
+    require_no_pending_affiliation_access(db, association_id)
     return delete_association_and_release_range(
         db,
         request=request,
@@ -2815,6 +2823,8 @@ def update_organization(
         raise HTTPException(status_code=404, detail="Organization not found")
 
     update_data = body.model_dump(exclude_unset=True)
+    if update_data.get("is_active"):
+        require_no_pending_affiliation_access(db, org_id)
 
     if "description_short" in update_data:
         short = update_data.pop("description_short")

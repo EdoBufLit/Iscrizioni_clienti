@@ -5677,6 +5677,7 @@ export type AffiliationDraft = {
   approved_at: string | null;
   rejected_at: string | null;
   approved_org_id: number | null;
+  activation_pending?: boolean;
   created_at: string | null;
   updated_at: string | null;
   required_document_types: string[];
@@ -6226,7 +6227,7 @@ export async function requestChangesSuperAdminAffiliation(
 export async function approveSuperAdminAffiliation(
   applicationId: number,
   notes?: string,
-): Promise<{ ok: boolean; status: string; approved_org_id: number; org_admin_id: number | null; organization_slug: string | null }> {
+): Promise<{ ok: boolean; status: string; approved_org_id: number; activation_pending: boolean; org_admin_id?: number; organization_slug?: string }> {
   const res = await fetch(`/api/super-admin/affiliations/${applicationId}/approve`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -6234,6 +6235,13 @@ export async function approveSuperAdminAffiliation(
   });
   if (res.status === 401) throw new AuthError("Not authenticated");
   if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore approvazione affiliazione."));
+  return res.json();
+}
+
+export async function activateSuperAdminAffiliation(applicationId: number): Promise<{ ok: boolean; activation_pending: boolean }> {
+  const res = await fetch(`/api/super-admin/affiliations/${applicationId}/activate`, { method: "POST" });
+  if (res.status === 401) throw new AuthError("Not authenticated");
+  if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore attivazione accesso."));
   return res.json();
 }
 

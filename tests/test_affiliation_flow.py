@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import json
+import time
 import uuid
 from pathlib import Path
 
@@ -5,7 +9,7 @@ import pytest
 
 from app.config import settings
 from app.db import SessionLocal
-from app.models import AdminRole, AdminUser, Organization
+from app.models import AdminRole, AdminUser, EmailOutbox, Organization
 from app.models_affiliation import AffiliationApplication, AffiliationVideoMode, VideoJob, VideoJobStatus
 from app.utils import clear_captured_emails, get_captured_emails
 
@@ -129,7 +133,7 @@ def _upload_required_docs(client, token: str):
         assert response.status_code == 200, response.text
 
 
-def test_affiliation_submit_requires_documents(client):
+def test_affiliation_submit_requires_documents(client, db):
     email = f"draft-missing-docs-{uuid.uuid4().hex[:10]}@example.com"
     draft = _create_draft(client, email=email)
     token = draft["public_token"]
@@ -147,6 +151,7 @@ def test_affiliation_submit_requires_documents(client):
     detail = response.json().get("detail") or {}
     issues = detail.get("issues") if isinstance(detail, dict) else []
     assert any(str(item.get("field", "")).startswith("documents.") for item in issues)
+    assert db.query(EmailOutbox).count() == 0
 
 
 def test_affiliation_stripe_checkout_disabled_returns_503(client):
@@ -281,6 +286,12 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
     _replace_required_people(client, token)
     _upload_required_docs(client, token)
 
+    private_notes = "Messaggio riservato alla segreteria.\nSeconda riga."
+    patch_response = client.patch(
+        f"/api/affiliazione/draft/{token}", json={"notes": private_notes}
+    )
+    assert patch_response.status_code == 200, patch_response.text
+
     submit_response = client.post(f"/api/affiliazione/draft/{token}/submit")
     assert submit_response.status_code == 200, submit_response.text
     submit_payload = submit_response.json()
@@ -298,6 +309,7 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
     detail_response = client.get(f"/api/super-admin/affiliations/{application_id}")
     assert detail_response.status_code == 200, detail_response.text
     detail_payload = detail_response.json()
+    assert detail_payload["notes"] == private_notes
 
     for document in detail_payload.get("documents", []):
         review_response = client.post(
@@ -330,6 +342,9 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
         .first()
     )
     assert organization is not None
+    public_detail = client.get(f"/api/organizations/{organization.slug}")
+    assert public_detail.status_code == 200, public_detail.text
+    assert public_detail.json()["description"] is None
 
     org_admin = (
         db.query(AdminUser)
@@ -455,7 +470,34 @@ def test_affiliation_create_reuses_recent_application_only_with_capability(clien
     assert second_payload["public_token"] == first_payload["public_token"]
 
 
-def test_affiliation_submit_is_idempotent_on_retry(client, db):
+@pytest.mark.parametrize(
+    ("method", "initial_payment_status", "submitted_payment_status", "payment_label"),
+    [
+        ("cash", "unpaid", "payment_under_review", "Non confermato"),
+        ("bank_transfer", "unpaid", "payment_under_review", "Non confermato"),
+        ("stripe", "checkout_pending", "checkout_pending", "Non confermato"),
+        ("stripe", "paid", "paid", "Confermato"),
+    ],
+)
+def test_affiliation_submit_notifies_super_admin_once_on_retry(
+    client,
+    db,
+    drain_email_outbox,
+    monkeypatch,
+    method,
+    initial_payment_status,
+    submitted_payment_status,
+    payment_label,
+):
+    recipient = "segreteria@example.com"
+    monkeypatch.setattr(settings, "SUPER_ADMIN_EMAIL", recipient)
+    monkeypatch.setattr(settings, "EMAIL_MODE", "test")
+    if method == "stripe":
+        monkeypatch.setattr(settings, "STRIPE_SECRET_KEY", "sk_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_WEBHOOK_SECRET", "whsec_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_PRICE_ID", "price_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_PUBLISHABLE_KEY", "pk_test_affiliation")
+
     email = f"draft-submit-idempotent-{uuid.uuid4().hex[:10]}@example.com"
     draft = _create_draft(client, email=email)
     token = draft["public_token"]
@@ -465,13 +507,19 @@ def test_affiliation_submit_is_idempotent_on_retry(client, db):
         client,
         token,
         email=email,
-        payment_method="cash",
+        payment_method=method,
     )
     _replace_required_people(client, token)
     _upload_required_docs(client, token)
 
+    application = db.get(AffiliationApplication, application_id)
+    application.payment_status = initial_payment_status
+    db.commit()
+    assert db.query(EmailOutbox).count() == 0
+
     first_submit = client.post(f"/api/affiliazione/draft/{token}/submit")
     assert first_submit.status_code == 200, first_submit.text
+    assert first_submit.json()["payment_status"] == submitted_payment_status
 
     second_submit = client.post(f"/api/affiliazione/draft/{token}/submit")
     assert second_submit.status_code == 200, second_submit.text
@@ -480,6 +528,17 @@ def test_affiliation_submit_is_idempotent_on_retry(client, db):
     assert second_payload["application"]["id"] == application_id
     assert second_payload["status"] == "under_review"
 
+    notification = db.query(EmailOutbox).one()
+    assert notification.email_type == "affiliation_application_submitted"
+    assert notification.payload_json["meta"] == {"application_id": application_id}
+    drain_email_outbox()
+    (message,) = get_captured_emails()
+    assert message["to"] == recipient
+    assert f"AFF-{application_id:06d}" in message["subject"]
+    assert f"Pagamento: {payment_label}" in message["text_body"]
+    assert f"/super-admin/affiliazioni?applicationId={application_id}" in message["html_body"]
+    assert token not in message["text_body"]
+
     video_jobs = (
         db.query(VideoJob)
         .filter(VideoJob.application_id == application_id)
@@ -487,3 +546,151 @@ def test_affiliation_submit_is_idempotent_on_retry(client, db):
         .all()
     )
     assert len(video_jobs) == 1
+
+
+def test_affiliation_resubmission_after_requested_changes_notifies_again(client, db):
+    email = f"draft-resubmitted-{uuid.uuid4().hex[:10]}@example.com"
+    draft = _create_draft(client, email=email)
+    token = draft["public_token"]
+    application_id = draft["id"]
+    _patch_required_fields(client, token, email=email, payment_method="cash")
+    _replace_required_people(client, token)
+    _upload_required_docs(client, token)
+
+    submit_url = f"/api/affiliazione/draft/{token}/submit"
+    response = client.post(submit_url)
+    assert response.status_code == 200, response.text
+
+    _login_super_admin(client)
+    changes = client.post(
+        f"/api/super-admin/affiliations/{application_id}/request-changes",
+        json={"notes": "Aggiungere un chiarimento alla pratica."},
+    )
+    assert changes.status_code == 200, changes.text
+    response = client.post(submit_url)
+    assert response.status_code == 200, response.text
+
+    notifications = db.query(EmailOutbox).all()
+    assert len(notifications) == 2
+    assert {item.email_type for item in notifications} == {"affiliation_application_submitted"}
+    assert len({item.dedupe_key for item in notifications}) == 2
+
+
+@pytest.mark.parametrize("method", ["bank_transfer", "stripe"])
+def test_approved_unpaid_affiliation_requires_explicit_activation(
+    client, db, monkeypatch, drain_email_outbox, method
+):
+    iban = "IT66J0760103200001045227442"
+    monkeypatch.setattr(settings, "AFFILIATION_BANK_IBAN", iban)
+    monkeypatch.setattr(settings, "EMAIL_MODE", "test")
+    if method == "stripe":
+        monkeypatch.setattr(settings, "STRIPE_SECRET_KEY", "sk_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_WEBHOOK_SECRET", "whsec_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_PRICE_ID", "price_test_affiliation")
+        monkeypatch.setattr(settings, "STRIPE_PUBLISHABLE_KEY", "pk_test_affiliation")
+        monkeypatch.setattr(
+            "app.routes.affiliation._create_stripe_checkout_session",
+            lambda **kwargs: {"id": "cs_staged", "url": "https://checkout.stripe.com/test"},
+        )
+    email = f"deferred-affiliation-{uuid.uuid4().hex[:8]}@example.com"
+    draft = _create_draft(client, email=email)
+    token = draft["public_token"]
+    application_id = draft["id"]
+    assert draft["payment_config"]["bank_iban"] == iban
+    _patch_required_fields(client, token, email=email, payment_method=method)
+    _replace_required_people(client, token)
+    _upload_required_docs(client, token)
+    submit = client.post(f"/api/affiliazione/draft/{token}/submit")
+    assert submit.status_code == 200, submit.text
+
+    _login_super_admin(client)
+    admin_route = f"/api/super-admin/affiliations/{application_id}"
+    detail = client.get(admin_route).json()
+    for document in detail["documents"]:
+        reviewed = client.post(
+            f"{admin_route}/documents/{document['id']}/review", json={"status": "approved"}
+        )
+        assert reviewed.status_code == 200, reviewed.text
+
+    approval = client.post(f"{admin_route}/approve", json={"notes": "Documenti verificati"})
+    assert approval.status_code == 200, approval.text
+    approved = approval.json()
+    assert approved["status"] == "approved"
+    assert approved["activation_pending"] is True
+    assert client.post(f"{admin_route}/approve", json={}).json()["activation_pending"] is True
+    org_id = approved["approved_org_id"]
+    admin_id = approved["org_admin_id"]
+    org_url = f"/api/organizations/{approved['organization_slug']}"
+    assert client.get(org_url).status_code == 404
+    assert db.get(Organization, org_id).is_active is False
+    assert db.get(AdminUser, admin_id).is_active is False
+
+    assert client.post(f"{admin_route}/activate").status_code == 409
+    assert client.post(f"{admin_route}/reject", json={"notes": "Riprova"}).status_code == 409
+    assert client.patch(f"/api/super-admin/organizations/{org_id}", json={"is_active": True}).status_code == 409
+    assert client.patch(f"/api/super-admin/org-admins/{admin_id}", json={"is_active": True}).status_code == 409
+    assert client.post(
+        "/api/super-admin/org-admins",
+        json={"org_id": org_id, "email": "altro-referente@example.com"},
+    ).status_code == 409
+    drain_email_outbox()
+    [approval_email] = [message for message in get_captured_emails() if message["to"] == email]
+    assert "accesso in sospeso" in approval_email["subject"]
+    if method == "bank_transfer":
+        assert iban in approval_email["text_body"]
+        assert f"AFFILIAZIONE ASSONAM - AFF-{application_id:06d}" in approval_email["text_body"]
+    assert "/auth/verify" not in approval_email["text_body"]
+    assert client.post("/api/org-admin/auth/magic-link", data={"email": email}).status_code == 200
+    assert db.query(EmailOutbox).filter_by(email_type="org_admin_magic_link", to_email=email).count() == 0
+
+    if method == "bank_transfer":
+        verified = client.post(f"{admin_route}/payment/verify", json={"verified": True})
+        assert verified.status_code == 200, verified.text
+        expected_status = "verified"
+    else:
+        checkout = client.post(f"/api/affiliazione/draft/{token}/stripe/checkout")
+        assert checkout.status_code == 200, checkout.text
+        expected_amount = draft["payment_amount_cents"]
+        for payment_status, amount in (("unpaid", expected_amount), ("paid", 1), ("paid", expected_amount)):
+            timestamp = str(int(time.time()))
+            body = json.dumps({
+                "id": f"stripe-event-{payment_status}-{amount}",
+                "type": "checkout.session.completed",
+                "data": {"object": {
+                    "id": "cs_staged",
+                    "payment_status": payment_status,
+                    "amount_total": amount,
+                    "currency": "eur",
+                }},
+            }).encode()
+            signature = hmac.new(
+                settings.STRIPE_WEBHOOK_SECRET.encode(), timestamp.encode() + b"." + body, hashlib.sha256
+            ).hexdigest()
+            event = client.post(
+                "/api/affiliazione/stripe/webhook",
+                content=body,
+                headers={"Stripe-Signature": f"t={timestamp},v1={signature}"},
+            )
+            assert event.status_code == 200, event.text
+            if payment_status == "unpaid" or amount != expected_amount:
+                assert client.post(f"{admin_route}/activate").status_code == 409
+        expected_status = "paid"
+    after_payment = client.get(admin_route).json()
+    assert after_payment["activation_pending"] is True
+    assert after_payment["payment_status"] == expected_status
+    assert client.get(org_url).status_code == 404
+
+    for _ in range(2):
+        activated = client.post(f"{admin_route}/activate")
+        assert activated.status_code == 200, activated.text
+        assert activated.json()["activation_pending"] is False
+    assert client.get(org_url).status_code == 200
+    db.expire_all()
+    assert db.get(AdminUser, admin_id).is_active is True
+    assert db.query(EmailOutbox).filter_by(email_type="affiliation_approved_org_admin_invite").count() == 1
+    drain_email_outbox()
+    [activation_email] = [
+        message for message in get_captured_emails()
+        if message["to"] == email and "attivato" in message["subject"]
+    ]
+    assert "/auth/verify" in activation_email["text_body"]

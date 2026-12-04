@@ -245,6 +245,24 @@ const readResumeStep = (rawValue: string | null): number | null => {
   return normalizeWizardStep(parsedValue);
 };
 
+function BankTransferDetails({ iban, reference, prefix }: { iban: string; reference: string | null; prefix: string }) {
+  if (!iban || !reference) {
+    return <p className="text-sm text-[var(--theme-text-muted)]">Contatta la segreteria ASSONAM per le coordinate del bonifico.</p>;
+  }
+  return (
+    <dl className="space-y-4 text-left">
+      <div>
+        <dt className="text-sm font-bold text-[var(--theme-text)]">IBAN ASSONAM</dt>
+        <dd className="mt-1 select-all break-all font-mono font-bold text-[var(--theme-brand)]">{iban}</dd>
+      </div>
+      <div>
+        <dt className="text-sm font-bold text-[var(--theme-text)]">Causale da inserire nel bonifico</dt>
+        <dd className="mt-1 select-all break-words font-mono font-bold text-[var(--theme-text)]">{prefix} - {reference}</dd>
+      </div>
+    </dl>
+  );
+}
+
 const Affiliazione = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tokenFromQuery = searchParams.get("token")?.trim() || "";
@@ -523,6 +541,7 @@ const Affiliazione = () => {
   useEffect(() => {
     if (!token) return;
     if (stripeEnabled) return;
+    if (SUBMITTED_STATUSES.has(draft?.status || "")) return;
 
     if (!form.payment_method) {
       setForm((current) =>
@@ -546,7 +565,7 @@ const Affiliazione = () => {
         .then(() => refreshDraft(token, false))
         .catch(() => {});
     }
-  }, [form, refreshDraft, stripeEnabled, token]);
+  }, [draft?.status, form, refreshDraft, stripeEnabled, token]);
 
   const docsByType = useMemo(() => {
     const map = new Map<string, AffiliationDraft["documents"][number]>();
@@ -664,10 +683,12 @@ const Affiliazione = () => {
     try {
       setError("");
       const currentDraft = await ensureServerDraft({ syncForm: false });
-      if (SUBMITTED_STATUSES.has(String(currentDraft.status || "").trim().toLowerCase())) {
+      const submitted = SUBMITTED_STATUSES.has(currentDraft.status);
+      if (submitted && (currentDraft.payment_method !== "stripe" ||
+        (!currentDraft.activation_pending && currentDraft.status !== "under_review"))) {
         return;
       }
-      if (form.payment_method !== "stripe") {
+      if (!submitted && form.payment_method !== "stripe") {
         onFieldChange("payment_method", "stripe");
         const nextDraft = await patchAffiliationDraft(currentDraft.public_token, {
           payment_method: "stripe",
@@ -770,6 +791,17 @@ const Affiliazione = () => {
         : "Sto generando il video...";
   const normalizedDraftStatus = String(currentApplication?.status || "").trim().toLowerCase();
   const hasRealSubmission = Boolean(submitResult) || SUBMITTED_STATUSES.has(normalizedDraftStatus);
+  const activationPending = draft?.activation_pending === true;
+  const paymentConfirmed = draft?.payment_status === "paid" || draft?.payment_status === "verified";
+  const showOpenPayment = hasRealSubmission && !paymentConfirmed &&
+    (activationPending || normalizedDraftStatus === "under_review");
+  const bankTransferDetails = (
+    <BankTransferDetails
+      iban={draft?.payment_config.bank_iban ?? ""}
+      reference={draft?.payment_config.reference_code ?? null}
+      prefix={draft?.payment_config.bank_causale_prefix || "AFFILIAZIONE ASSONAM"}
+    />
+  );
   const hasUnsavedAffiliationChanges = useMemo(() => {
     if (loading || saving || submitting || hasRealSubmission || showIntroScreen) return false;
     const baselineForm = draft ? toFormState(draft) : buildEmptyForm();
@@ -1347,13 +1379,7 @@ const Affiliazione = () => {
 
               {form.payment_method === "bank_transfer" && (
                 <div className="bg-[var(--theme-surface-2)] border border-[var(--theme-border)] rounded-2xl p-5 sm:p-8 animate-in fade-in space-y-6">
-                  <div className="text-center sm:text-left">
-                    <p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-text-muted)] mb-4">Coordinate Bancarie ASSONAM</p>
-                    <div className="font-mono text-base sm:text-xl font-bold bg-[var(--theme-surface-solid)] border border-[var(--theme-border)] rounded-xl p-4 mb-4 select-all break-all text-[var(--theme-brand)] tracking-wider shadow-sm text-center">
-                      {draft?.payment_config.bank_iban || "-"}
-                    </div>
-                    <p className="text-sm text-[var(--theme-text-muted)] font-medium">Causale obbligatoria: <strong className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1 rounded select-all">{draft?.payment_config.bank_causale_prefix || "AFFILIAZIONE"} - {draft?.payment_config.reference_code || "AFFILIAZIONE"}</strong></p>
-                  </div>
+                  {bankTransferDetails}
 
                   <div className="grid gap-5 sm:grid-cols-2 pt-6 border-t border-[var(--theme-border)]">
                     <div className="space-y-1.5">
@@ -1404,8 +1430,8 @@ const Affiliazione = () => {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="aff-notes" className="text-xs font-bold text-[var(--theme-text)] uppercase tracking-wider">Note Aggiuntive (Opzionale)</label>
-                <textarea id="aff-notes" className="theme-input w-full min-h-[120px] p-4 rounded-xl border text-sm font-medium outline-none transition-all resize-y" placeholder="Comunicazioni per la segreteria..." value={form.notes} onChange={(e) => onFieldChange("notes", e.target.value)} />
+                <label htmlFor="aff-notes" className="text-sm font-bold text-[var(--theme-text)]">Note per la segreteria ASSONAM <span className="font-normal text-[var(--theme-text-muted)]">(facoltative)</span></label>
+                <textarea id="aff-notes" className="theme-input w-full min-h-[120px] p-4 rounded-xl border text-sm font-medium outline-none transition-all resize-y" value={form.notes} onChange={(e) => onFieldChange("notes", e.target.value)} />
               </div>
 
               {validation.issues.length > 0 ? (
@@ -1441,9 +1467,15 @@ const Affiliazione = () => {
               <div className="mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mb-6 border-4 border-emerald-200 shadow-sm">
                 <svg className="w-12 h-12 sm:w-14 sm:h-14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[var(--theme-text)] tracking-tight">Richiesta Inviata!</h2>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[var(--theme-text)] tracking-tight">
+                {activationPending ? "Affiliazione approvata" : "Richiesta inviata"}
+              </h2>
               <p className="text-base sm:text-lg text-[var(--theme-text-muted)] max-w-lg mx-auto font-medium">
-                Abbiamo preso in carico la tua domanda di affiliazione. Riceverai presto aggiornamenti dalla segreteria.
+                {activationPending
+                  ? paymentConfirmed
+                    ? "Il pagamento è confermato. La segreteria ti invierà il link appena abiliterà l’accesso."
+                    : "L’accesso all’Area amministratore verrà abilitato dalla segreteria dopo la verifica del pagamento."
+                  : "Abbiamo preso in carico la tua domanda di affiliazione. Riceverai presto aggiornamenti dalla segreteria."}
               </p>
 
               <div className="bg-[var(--theme-surface-2)] rounded-2xl p-6 border border-[var(--theme-border)] inline-block text-center sm:text-left w-full max-w-sm mx-auto mt-6">
@@ -1454,13 +1486,24 @@ const Affiliazione = () => {
                     <span className="relative inline-flex rounded-full h-4 w-4 bg-amber-500"></span>
                   </span>
                   <strong className="text-[var(--theme-text)] font-extrabold uppercase tracking-wider text-lg">
-                    {resolveStatusMeta(affiliationStatusMeta, submitResult?.status || draft?.status, "In revisione").label}
+                    {activationPending ? "Accesso in sospeso" : resolveStatusMeta(affiliationStatusMeta, draft?.status || submitResult?.status, "In revisione").label}
                   </strong>
                 </div>
               </div>
 
+              {showOpenPayment && draft?.payment_method === "bank_transfer" && (
+                <div className="mx-auto max-w-md rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] p-5">
+                  {bankTransferDetails}
+                </div>
+              )}
+              {showOpenPayment && draft?.payment_method === "stripe" && stripeEnabled && (
+                <button type="button" className="btn-primary px-6 py-3" onClick={() => void onOpenStripeCheckout()}>
+                  Completa il pagamento con carta
+                </button>
+              )}
+
               <div className="pt-8 flex flex-col sm:flex-row justify-center gap-4">
-                {videoEnabled ? (
+                {videoEnabled && !activationPending ? (
                   <button type="button" className="btn-primary inline-flex items-center justify-center h-14 px-8 rounded-xl font-bold tracking-wide text-lg" onClick={onOpenInstantWelcomeVideo}>
                     <svg className="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" /></svg>
                     Guarda Video

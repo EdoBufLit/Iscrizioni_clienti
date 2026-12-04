@@ -12,11 +12,14 @@ import {
 import { applySeo } from "../../lib/seo";
 import MobileDashboardNav, { type MobileDashboardNavItem } from "../../components/ui/MobileDashboardNav";
 import ThemeToggle from "../../components/theme/ThemeToggle";
+import { useStatePlatformCapabilities } from "../../hooks/useStatePlatformCapabilities";
+import AffiliationNotificationBell from "./components/AffiliationNotificationBell";
 import { SuperAdminIcon, type SuperAdminIconName } from "./components/SuperAdminPrimitives";
 
 const SuperAdminLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { capabilities } = useStatePlatformCapabilities();
 
   const [profile, setProfile] = useState<SuperAdminProfile | null>(null);
   const [ver, setVer] = useState<VersionInfo | null>(null);
@@ -118,6 +121,7 @@ const SuperAdminLayout = () => {
             </div>
           </div>
           <div className="sa-header__actions">
+            {profile && capabilities?.affiliazioneEnabled && <AffiliationNotificationBell />}
             <ThemeToggle />
             <Link className="sa-header__public hidden sm:inline-flex" to="/">
               Sito pubblico

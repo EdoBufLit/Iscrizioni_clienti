@@ -1441,7 +1441,7 @@ def _derive_referral_invite_status(referral: Referral) -> str:
     app_status = (application.status or "").strip().lower() if application else ""
 
     if app_status == AffiliationApplicationStatus.APPROVED.value:
-        return "approved"
+        return "under_review" if application.pending_org_admin_id is not None else "approved"
     if app_status == AffiliationApplicationStatus.REJECTED.value:
         return "rejected"
     if app_status in {

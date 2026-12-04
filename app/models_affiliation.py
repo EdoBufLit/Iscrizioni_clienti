@@ -162,6 +162,9 @@ else:
         approved_at = Column(DateTime, nullable=True)
         rejected_at = Column(DateTime, nullable=True)
         approved_org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True)
+        pending_org_admin_id = Column(
+            Integer, ForeignKey("admin_users.id", name="fk_affiliations_pending_org_admin"), nullable=True
+        )
 
         created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
         updated_at = Column(

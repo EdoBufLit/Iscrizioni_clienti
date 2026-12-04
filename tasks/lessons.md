@@ -3,6 +3,8 @@
 - Quando il cliente chiede fedelta esatta a mockup admin, non basta un re-skin: prima della consegna servono screenshot viewport-to-viewport delle superfici critiche, inclusi drawer/modali fixed. Inoltre le integrazioni esistenti nel dettaglio (es. SumUp) vanno preservate esplicitamente nella nuova IA e verificate nello screenshot.
 # Lessons
 
+- 4 dicembre 2026: quando l'utente specifica più canali per gli avvisi di affiliazione, collegarli allo stesso invio completato. Verificare singolarmente email, campanella Super Admin e bot Telegram già configurato, anche con incasso in sospeso. Un retry tecnico non equivale a un nuovo invio.
+
 - 13 novembre 2026: nelle stime di approvazione template WhatsApp distinguere la revisione automatica Meta (possibile in pochi minuti) da quella umana (fino a 48 ore secondo la guida Twilio Approval period). Non presentare 5 minuti come promessa o 24 ore come limite assoluto; prima di indicare una soglia di escalation controllare la guida specifica sugli stati, oltre al quickstart.
 
 - 13 novembre 2026: una ricerca soci va verificata cambiando lo stato mentre il nome e gia compilato e ripetendo le azioni in ordine inverso, in Super Admin e Org Admin. Non basta provare la query finale o un link diretto: includere cache calda, ritardo debounce, risposte fuori ordine e Tutti con tessere temporanee scadute.

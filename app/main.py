@@ -48,6 +48,7 @@ from app.routes import (
     stripe_connect_demo,
     stripe_webhooks,
     super_admin,
+    super_admin_affiliation_notifications,
     whatsapp,
     whatsapp_evolution,
 )
@@ -300,6 +301,7 @@ def _include_affiliation_routers() -> None:
     )
     app.include_router(affiliation.super_admin_router)
     app.include_router(affiliation.associations_router)
+    app.include_router(super_admin_affiliation_notifications.router)
 
 # ── Routers ───────────────────────────────────────────────────────
 

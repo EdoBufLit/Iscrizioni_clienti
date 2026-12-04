@@ -1,3 +1,26 @@
+## Piano (Avvisi, note e attivazione delle affiliazioni - 4 dicembre 2026)
+
+- [x] Verificare su `Main` l'invio con e senza pagamento confermato, la gestione delle note e le comunicazioni al referente.
+- [x] Accodare un avviso all'indirizzo Super Admin quando una pratica valida passa in revisione, nella stessa transazione e senza duplicati in caso di retry. Includere il riferimento e lo stato del pagamento.
+- [x] Mostrare la notifica nel Super Admin e inviare anche il messaggio al bot Telegram già configurato.
+- [x] Rendere esplicita la destinazione delle note facoltative nel wizard, mostrarle nel dettaglio riservato e preservarne la riservatezza durante l'approvazione.
+- [x] Consentire l'approvazione con documenti verificati e pagamento in sospeso. Predisporre associazione e Org Admin disattivati e registrare il blocco nella pratica.
+- [x] Mostrare lo stato di attivazione e farla eseguire al Super Admin dopo l'incasso. Inviare l'invito di accesso all'attivazione, mantenendo l'invio immediato per le pratiche già pagate al momento dell'approvazione.
+- [x] Configurare l'IBAN ASSONAM fornito e indicare la causale con il riferimento della pratica.
+- [ ] Verificare avviso, note, blocco e attivazione, approvazione con incasso già confermato, migrazione e regressioni. Pubblicare su `Main` e verificare il rilascio.
+
+### Verifica del piano
+
+- Usare l'outbox e l'indirizzo Super Admin già configurato. La notifica parte dal cambio di stato in revisione. Il webhook di pagamento continua a registrare l'incasso.
+- Il campo note esiste già nel riepilogo. La segreteria deve poterlo leggere nella pratica Super Admin, e la descrizione pubblica dell'associazione deve essere indipendente.
+- I documenti restano obbligatori. Per un'approvazione con incasso in sospeso, conferma manuale e webhook possono aggiornare lo stato del pagamento. L'abilitazione richiede un'azione esplicita del Super Admin.
+
+### Review
+
+- 48 test backend pertinenti e 623 test frontend superati, oltre alla build. Verificati l'invio di avvisi con incasso in sospeso, la deduplicazione dei retry, le note riservate, la verifica manuale e Stripe e l'invito inviato alla sola attivazione nelle pratiche in sospeso. Le migrazioni hanno un unico head.
+- La campanella mostra gli invii nuovi. Le prove di consegna usano trasporti simulati. Nell'email di approvazione in sospeso per bonifico sono riportati anche IBAN e causale della pratica.
+- Collaudo Edge su build di produzione in locale con dati sintetici. Verificati IBAN, causale e note a 390 px, poi campanella, approvazione con accesso disattivato, conferma pagamento e attivazione a 1440 px.
+
 ## Piano (Scansioni di fila con lettore QR esterno - 27 novembre 2026)
 
 - [x] Individuare dove l'inserimento URL perde il focus e si chiude dopo ogni registrazione.

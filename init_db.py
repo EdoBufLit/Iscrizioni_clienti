@@ -21,6 +21,8 @@ from sqlalchemy import inspect, text
 
 from app.db import Base, SessionLocal, engine
 import app.models
+import app.models_affiliation_telegram
+import app.models_super_admin_notifications
 from app.models_file_deletion import FileDeletionTask
 from app.models import (
     Organization,
@@ -900,6 +902,9 @@ def _run_legacy_column_migrations() -> None:
             )
             _add_column_if_missing(
                 conn, "affiliation_applications", "idempotency_key", "TEXT"
+            )
+            _add_column_if_missing(
+                conn, "affiliation_applications", "pending_org_admin_id", "INTEGER REFERENCES admin_users(id)"
             )
         conn.execute(
             text(

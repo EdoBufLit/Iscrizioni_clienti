@@ -29,6 +29,7 @@ from app.models import (
     AdminRole,
     AdminUser,
     Organization,
+    OrgAdminSession,
     OrgAdminToken,
 )
 from app.models_affiliation import (
@@ -45,6 +46,8 @@ from app.models_affiliation import (
     Referral,
     ReferralStatus,
 )
+from app.services.affiliation_access import require_no_pending_affiliation_access
+from app.services.affiliation_telegram import enqueue_affiliation_telegram_notification
 from app.services.affiliation_video import (
     enqueue_affiliation_video_job,
     public_welcome_video_url,
@@ -65,10 +68,11 @@ from app.services.affiliation_identity import (
     normalize_affiliation_email,
     sync_affiliation_identity_fields,
 )
-from app.services.email_outbox import enqueue_email
+from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.file_deletion import enqueue_file_deletion
 from app.services.org_admin_welcome_guide import build_org_admin_welcome_email_payload
 from app.services.super_admin_auth import require_recent_step_up, resolve_super_admin_session
+from app.services.system_email_layout import build_system_email_html
 from app.utils import generate_token, hash_token, save_upload_file
 
 logger = logging.getLogger(__name__)
@@ -342,6 +346,8 @@ def _find_latest_video_job(application: AffiliationApplication) -> Any | None:
 
 
 def _resolve_video_mode_for_application(application: AffiliationApplication) -> str:
+    if application.pending_org_admin_id is not None:
+        return AffiliationVideoMode.PAYMENT_PENDING.value
     if (application.status or "").strip().lower() == AffiliationApplicationStatus.APPROVED.value:
         return AffiliationVideoMode.APPROVED.value
 
@@ -368,7 +374,11 @@ def _build_affiliation_submit_response(
 
     if message is None:
         if application.status == AffiliationApplicationStatus.APPROVED.value:
-            message = "Affiliazione approvata"
+            message = (
+                "Affiliazione approvata, accesso in sospeso"
+                if application.pending_org_admin_id is not None
+                else "Affiliazione approvata"
+            )
         elif application.status == AffiliationApplicationStatus.REJECTED.value:
             message = "Richiesta respinta"
         elif application.payment_method in MANUAL_PAYMENT_METHODS:
@@ -531,8 +541,10 @@ def _payment_is_ok(application: AffiliationApplication) -> bool:
 
 
 def _can_approve(application: AffiliationApplication) -> bool:
-    docs_ok = (application.docs_status or "").strip().lower() == AffiliationDocsStatus.OK.value
-    return docs_ok and _payment_is_ok(application)
+    return (
+        application.status == AffiliationApplicationStatus.UNDER_REVIEW.value
+        and application.docs_status == AffiliationDocsStatus.OK.value
+    )
 
 
 def _ensure_super_admin(request: Request, db: Session) -> AdminUser:
@@ -546,21 +558,22 @@ def _ensure_recent_super_admin(
     return require_recent_step_up(request, db).admin
 
 
-def _find_application_by_token(db: Session, public_token: str) -> AffiliationApplication:
+def _find_application_by_token(
+    db: Session, public_token: str, *, for_update: bool = False
+) -> AffiliationApplication:
     token_hash = affiliation_public_token_hash(public_token)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(
-            or_(
-                AffiliationApplication.public_token_hash == token_hash,
-                (
-                    AffiliationApplication.public_token_hash.is_(None)
-                    & (AffiliationApplication.public_token == public_token)
-                ),
-            )
+    query = db.query(AffiliationApplication).filter(
+        or_(
+            AffiliationApplication.public_token_hash == token_hash,
+            (
+                AffiliationApplication.public_token_hash.is_(None)
+                & (AffiliationApplication.public_token == public_token)
+            ),
         )
-        .first()
     )
+    if for_update:
+        query = query.with_for_update()
+    application = query.first()
     if application is None:
         raise HTTPException(status_code=404, detail="Bozza affiliazione non trovata")
     try:
@@ -732,6 +745,89 @@ def _payment_reference_code(application: AffiliationApplication) -> str:
     return f"AFF-{application.id:06d}"
 
 
+def _queue_affiliation_submission_notification(
+    db: Session, application: AffiliationApplication, *, event_id: int
+) -> None:
+    reference = _payment_reference_code(application)
+    title = "Richiesta di affiliazione da esaminare"
+    payment_label = "Confermato" if _payment_is_ok(application) else "Non confermato"
+    frontend_base = (settings.FRONTEND_URL or settings.BASE_URL or "").strip().rstrip("/")
+    review_url = f"{frontend_base}/super-admin/affiliazioni?applicationId={application.id}"
+    enqueue_affiliation_telegram_notification(
+        db,
+        event_id=event_id,
+        application_id=application.id,
+        organization_name=application.organization_name,
+        payment_label=payment_label,
+        review_url=review_url,
+    )
+
+    recipient = (settings.SUPER_ADMIN_EMAIL or "").strip()
+    if not recipient:
+        logger.warning(
+            "affiliation_notification_skipped application_id=%s reason=missing_super_admin_email",
+            application.id,
+        )
+        return
+
+    enqueue_email(
+        db,
+        email_type="affiliation_application_submitted",
+        to_email=recipient,
+        subject=f"{title} · {reference}",
+        payload=build_email_payload(
+            text_body=(
+                f"{title} · {reference}\n\n"
+                f"Associazione: {application.organization_name}\n"
+                f"Pagamento: {payment_label}\n\n"
+                f"Apri Affiliazioni: {review_url}"
+            ),
+            html_body=build_system_email_html(
+                title=title,
+                eyebrow=reference,
+                organization_name=application.organization_name,
+                body="La richiesta è pronta per la revisione della segreteria.",
+                details=[("Pagamento", payment_label)],
+                cta_url=review_url,
+                cta_label="Apri Affiliazioni",
+            ),
+            meta={"application_id": application.id},
+        ),
+        priority=3,
+        dedupe_key=f"affiliation_application_submitted:{event_id}",
+    )
+
+
+def _queue_affiliation_approved_pending_email(db: Session, application: AffiliationApplication) -> None:
+    title = "Affiliazione approvata · accesso in sospeso"
+    body = (
+        "La tua richiesta di affiliazione è stata approvata. "
+        "Riceverai l’invito per l’Area amministratore quando la segreteria avrà verificato "
+        "il pagamento e abilitato l’accesso."
+    )
+    details = []
+    if application.payment_method == AffiliationPaymentMethod.BANK_TRANSFER.value and settings.AFFILIATION_BANK_IBAN.strip():
+        reference = _payment_reference_code(application)
+        details = [
+            ("IBAN ASSONAM", settings.AFFILIATION_BANK_IBAN),
+            ("Causale", f"{settings.AFFILIATION_BANK_CAUSALE_PREFIX} - {reference}"),
+        ]
+    enqueue_email(
+        db,
+        email_type="affiliation_approved_pending_activation",
+        to_email=application.applicant_email,
+        subject=title,
+        payload=build_email_payload(
+            text_body="\n\n".join([body, *(f"{label}: {value}" for label, value in details)]),
+            html_body=build_system_email_html(
+                title=title, body=body, organization_name=application.organization_name, details=details
+            ),
+            meta={"application_id": application.id},
+        ),
+        priority=1,
+    )
+
+
 def _serialize_affiliation(
     application: AffiliationApplication,
     *,
@@ -781,6 +877,7 @@ def _serialize_affiliation(
         "approved_at": _safe_iso(application.approved_at),
         "rejected_at": _safe_iso(application.rejected_at),
         "approved_org_id": application.approved_org_id,
+        "activation_pending": application.pending_org_admin_id is not None,
         "created_at": _safe_iso(application.created_at),
         "updated_at": _safe_iso(application.updated_at),
         "required_document_types": REQUIRED_DOCUMENT_TYPES,
@@ -884,6 +981,7 @@ def _invite_org_admin(
     *,
     admin: AdminUser,
     organization_name: str,
+    activation_deferred: bool = False,
 ) -> None:
     token_str = generate_token()
     token = OrgAdminToken(
@@ -901,7 +999,11 @@ def _invite_org_admin(
         db,
         email_type="affiliation_approved_org_admin_invite",
         to_email=admin.email,
-        subject="Affiliazione approvata - accesso amministratore",
+        subject=(
+            "Accesso amministratore ASSONAM attivato"
+            if activation_deferred
+            else "Affiliazione approvata - accesso amministratore"
+        ),
         payload=build_org_admin_welcome_email_payload(
             organization_name=organization_name,
             invite_url=invite_url,
@@ -915,7 +1017,12 @@ def _provision_organization_and_admin(
     db: Session,
     *,
     application: AffiliationApplication,
-) -> tuple[Organization, AdminUser | None]:
+    is_active: bool,
+) -> tuple[Organization, AdminUser]:
+    applicant_email = (_normalize_text(application.applicant_email) or "").lower()
+    if not applicant_email:
+        raise HTTPException(status_code=409, detail="Manca l’email del referente.")
+
     organization_name = (
         _normalize_text(application.organization_name)
         or _normalize_text(application.organization_legal_name)
@@ -937,20 +1044,16 @@ def _provision_organization_and_admin(
         country=_normalize_text(application.country) or "Italy",
         email=_normalize_text(application.applicant_email),
         phone=_normalize_text(application.applicant_phone),
-        description=_normalize_text(application.notes),
-        is_active=True,
+        is_active=is_active,
         auto_approve_signup=False,
     )
     db.add(organization)
     db.flush()
 
-    applicant_email = (_normalize_text(application.applicant_email) or "").lower()
-    if not applicant_email:
-        return organization, None
-
     existing_admin = (
         db.query(AdminUser)
         .filter(func.lower(AdminUser.email) == applicant_email)
+        .with_for_update()
         .first()
     )
 
@@ -960,7 +1063,7 @@ def _provision_organization_and_admin(
             password_hash="",
             role=AdminRole.ORG_ADMIN,
             org_id=organization.id,
-            is_active=True,
+            is_active=is_active,
         )
         db.add(admin_user)
         db.flush()
@@ -972,6 +1075,7 @@ def _provision_organization_and_admin(
             detail="Email richiedente già associata a un super admin.",
         )
 
+    require_no_pending_affiliation_access(db, existing_admin.org_id)
     if existing_admin.deleted_at is not None:
         existing_admin.deleted_at = None
 
@@ -981,13 +1085,68 @@ def _provision_organization_and_admin(
             detail="Email richiedente già associata a un'altra organizzazione.",
         )
 
+    now = datetime.utcnow()
+    db.query(OrgAdminToken).filter(
+        OrgAdminToken.admin_id == existing_admin.id, OrgAdminToken.used_at.is_(None)
+    ).update({OrgAdminToken.used_at: now}, synchronize_session=False)
+    db.query(OrgAdminSession).filter(
+        OrgAdminSession.admin_id == existing_admin.id, OrgAdminSession.revoked_at.is_(None)
+    ).update({OrgAdminSession.revoked_at: now}, synchronize_session=False)
     existing_admin.org_id = organization.id
-    existing_admin.is_active = True
+    existing_admin.is_active = is_active
     existing_admin.role = AdminRole.ORG_ADMIN
     if not existing_admin.password_hash:
         existing_admin.password_hash = ""
     db.flush()
     return organization, existing_admin
+
+
+def _get_affiliation_for_update(db: Session, application_id: int) -> AffiliationApplication:
+    application = db.query(AffiliationApplication).filter(
+        AffiliationApplication.id == application_id
+    ).with_for_update().first()
+    if application is None:
+        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    return application
+
+
+def _enable_affiliation_access(
+    db: Session,
+    application: AffiliationApplication,
+    organization: Organization,
+    org_admin: AdminUser,
+    actor_admin_id: int,
+) -> None:
+    activation_deferred = application.pending_org_admin_id is not None
+    organization.is_active = True
+    org_admin.is_active = True
+    application.pending_org_admin_id = None
+    _invite_org_admin(
+        db, admin=org_admin, organization_name=organization.name, activation_deferred=activation_deferred
+    )
+
+    referral = application.referral
+    if referral is not None and referral.status == ReferralStatus.PENDING.value:
+        referral.status = ReferralStatus.APPROVED.value
+        referral.approved_at = datetime.utcnow()
+        _record_affiliation_event(
+            db,
+            application_id=application.id,
+            event_type="referral_approved",
+            actor_type="super_admin",
+            actor_admin_id=actor_admin_id,
+            payload={
+                "referral_id": referral.id,
+                "referrer_org_id": referral.referrer_org_id,
+            },
+        )
+
+    enqueue_affiliation_video_job(
+        db,
+        application_id=application.id,
+        mode=AffiliationVideoMode.APPROVED.value,
+        payload={"trigger": "activate" if activation_deferred else "approve", "organization_id": organization.id},
+    )
 
 
 def _verify_stripe_webhook_signature(raw_payload: bytes, signature_header: str) -> None:
@@ -1306,7 +1465,7 @@ def patch_affiliation_draft(
     body: PatchAffiliationDraftBody,
     db: Session = Depends(get_db),
 ):
-    application = _find_application_by_token(db, public_token)
+    application = _find_application_by_token(db, public_token, for_update=True)
 
     if application.status not in {
         AffiliationApplicationStatus.DRAFT.value,
@@ -1369,7 +1528,7 @@ def replace_affiliation_people(
     body: ReplaceAffiliationPeopleBody,
     db: Session = Depends(get_db),
 ):
-    application = _find_application_by_token(db, public_token)
+    application = _find_application_by_token(db, public_token, for_update=True)
 
     if application.status not in {
         AffiliationApplicationStatus.DRAFT.value,
@@ -1457,7 +1616,7 @@ async def upload_affiliation_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    application = _find_application_by_token(db, public_token)
+    application = _find_application_by_token(db, public_token, for_update=True)
 
     if application.status not in {
         AffiliationApplicationStatus.DRAFT.value,
@@ -1564,14 +1723,21 @@ def create_affiliation_checkout(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
 ):
-    application = _find_application_by_token(db, public_token)
+    application = _find_application_by_token(db, public_token, for_update=True)
     _require_stripe_enabled_for_public()
 
-    if application.status not in {
+    editable = application.status in {
         AffiliationApplicationStatus.DRAFT.value,
         AffiliationApplicationStatus.CHANGES_REQUESTED.value,
-        AffiliationApplicationStatus.UNDER_REVIEW.value,
-    }:
+    }
+    submitted_card_payment = (
+        application.payment_method == AffiliationPaymentMethod.STRIPE.value
+        and (
+            application.status == AffiliationApplicationStatus.UNDER_REVIEW.value
+            or application.pending_org_admin_id is not None
+        )
+    )
+    if _payment_is_ok(application) or not (editable or submitted_card_payment):
         raise HTTPException(
             status_code=409,
             detail="Checkout Stripe non disponibile nello stato corrente.",
@@ -1613,7 +1779,7 @@ def submit_affiliation_draft(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
 ):
-    application = _find_application_by_token(db, public_token)
+    application = _find_application_by_token(db, public_token, for_update=True)
 
     if application.status not in {
         AffiliationApplicationStatus.DRAFT.value,
@@ -1667,18 +1833,20 @@ def submit_affiliation_draft(
     elif application.payment_status != AffiliationPaymentStatus.PAID.value:
         application.payment_status = AffiliationPaymentStatus.CHECKOUT_PENDING.value
 
-    _record_affiliation_event(
+    submission_event = _record_affiliation_event(
         db,
         application_id=application.id,
         event_type="application_submitted",
         actor_type="public",
         payload={
+            "notify_super_admin": True,
             "payment_method": application.payment_method,
             "payment_status": application.payment_status,
             "ip": get_client_ip(request),
             "user_agent": request.headers.get("user-agent"),
         },
     )
+    _queue_affiliation_submission_notification(db, application, event_id=submission_event.id)
 
     enqueue_affiliation_video_job(
         db,
@@ -1801,38 +1969,42 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     event_data = payload.get("data") if isinstance(payload, dict) else None
     event_object = event_data.get("object") if isinstance(event_data, dict) else None
 
-    if event_type == "checkout.session.completed" and isinstance(event_object, dict):
+    if (
+        event_type == "checkout.session.completed"
+        and isinstance(event_object, dict)
+        and event_object.get("payment_status") == "paid"
+    ):
         session_id = str(event_object.get("id") or "").strip()
-        metadata = event_object.get("metadata") if isinstance(event_object, dict) else {}
-        application_id_raw = metadata.get("application_id") if isinstance(metadata, dict) else None
-        application = None
-
-        if application_id_raw is not None:
-            try:
-                application_id = int(str(application_id_raw).strip())
-            except ValueError:
-                application_id = None
-            if application_id is not None:
-                application = (
-                    db.query(AffiliationApplication)
-                    .filter(AffiliationApplication.id == application_id)
-                    .first()
+        if not session_id:
+            return {"received": True}
+        known_sessions = db.query(AffiliationEvent.application_id).filter(
+            AffiliationEvent.event_type == "stripe_checkout_created",
+            AffiliationEvent.payload_json["stripe_session_id"].as_string() == session_id,
+        )
+        application = (
+            db.query(AffiliationApplication)
+            .filter(
+                or_(
+                    AffiliationApplication.stripe_checkout_session_id == session_id,
+                    AffiliationApplication.id.in_(known_sessions),
                 )
-
-        if application is None and session_id:
-            application = (
-                db.query(AffiliationApplication)
-                .filter(AffiliationApplication.stripe_checkout_session_id == session_id)
-                .first()
             )
+            .with_for_update()
+            .first()
+        )
+        if application is not None and not _payment_is_ok(application):
+            expected_amount = application.payment_amount_cents or 0
+            expected_currency = (settings.AFFILIATION_FEE_CURRENCY or "EUR").lower()
+            if expected_amount > 0 and (
+                event_object.get("amount_total") != expected_amount
+                or event_object.get("currency") != expected_currency
+            ):
+                logger.warning("affiliation_stripe_amount_mismatch application_id=%s", application.id)
+                return {"received": True}
 
-        if application is not None and application.stripe_last_event_id != event_id:
             application.payment_method = AffiliationPaymentMethod.STRIPE.value
             application.payment_status = AffiliationPaymentStatus.PAID.value
-            application.stripe_checkout_session_id = session_id or application.stripe_checkout_session_id
-            payment_intent = event_object.get("payment_intent")
-            if payment_intent:
-                application.stripe_payment_intent_id = str(payment_intent)
+            application.stripe_payment_intent_id = event_object.get("payment_intent")
             application.stripe_last_event_id = event_id or application.stripe_last_event_id
 
             _record_affiliation_event(
@@ -2007,13 +2179,7 @@ def review_affiliation_document(
     db: Session = Depends(get_db),
 ):
     admin = _ensure_super_admin(request, db)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(AffiliationApplication.id == application_id)
-        .first()
-    )
-    if application is None:
-        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    application = _get_affiliation_for_update(db, application_id)
 
     if application.status in {
         AffiliationApplicationStatus.APPROVED.value,
@@ -2097,13 +2263,15 @@ def verify_affiliation_payment(
     db: Session = Depends(get_db),
 ):
     admin = _ensure_super_admin(request, db)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(AffiliationApplication.id == application_id)
-        .first()
-    )
-    if application is None:
-        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    application = _get_affiliation_for_update(db, application_id)
+    if application.status in {
+        AffiliationApplicationStatus.DRAFT.value, AffiliationApplicationStatus.REJECTED.value
+    } or (
+        not body.verified
+        and application.status == AffiliationApplicationStatus.APPROVED.value
+        and application.pending_org_admin_id is None
+    ):
+        raise HTTPException(status_code=409, detail="Il pagamento non è modificabile in questo stato.")
 
     payment_method = (application.payment_method or "").strip().lower()
     if payment_method not in MANUAL_PAYMENT_METHODS:
@@ -2122,8 +2290,10 @@ def verify_affiliation_payment(
         application.payment_verified_by_admin_id = admin.id
     else:
         application.payment_status = AffiliationPaymentStatus.PAYMENT_UNDER_REVIEW.value
+        application.payment_verified_at = None
+        application.payment_verified_by_admin_id = None
 
-    if notes:
+    if notes and application.status != AffiliationApplicationStatus.APPROVED.value:
         application.review_notes = notes
 
     _record_affiliation_event(
@@ -2155,13 +2325,11 @@ def request_affiliation_changes(
     db: Session = Depends(get_db),
 ):
     admin = _ensure_super_admin(request, db)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(AffiliationApplication.id == application_id)
-        .first()
-    )
-    if application is None:
-        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    application = _get_affiliation_for_update(db, application_id)
+    if application.status in {
+        AffiliationApplicationStatus.APPROVED.value, AffiliationApplicationStatus.REJECTED.value
+    }:
+        raise HTTPException(status_code=409, detail="Affiliazione chiusa.")
 
     notes = _normalize_text(body.notes)
     if not notes:
@@ -2201,36 +2369,28 @@ def approve_affiliation_application(
     db: Session = Depends(get_db),
 ):
     admin = _ensure_super_admin(request, db)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(AffiliationApplication.id == application_id)
-        .first()
-    )
-    if application is None:
-        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    application = _get_affiliation_for_update(db, application_id)
 
     if application.status == AffiliationApplicationStatus.APPROVED.value:
         return {
             "ok": True,
             "status": application.status,
             "approved_org_id": application.approved_org_id,
+            "activation_pending": application.pending_org_admin_id is not None,
         }
 
     if not _can_approve(application):
         raise HTTPException(
             status_code=409,
-            detail=(
-                "Impossibile approvare: servono documenti OK e pagamento verificato "
-                "(Stripe PAID o manuale VERIFIED)."
-            ),
+            detail="Per approvare serve una pratica in revisione con tutti i documenti verificati.",
         )
 
+    payment_confirmed = _payment_is_ok(application)
     organization, admin_user = _provision_organization_and_admin(
         db,
         application=application,
+        is_active=payment_confirmed,
     )
-    if admin_user is not None:
-        _invite_org_admin(db, admin=admin_user, organization_name=organization.name)
 
     notes = _normalize_text(body.notes)
     application.status = AffiliationApplicationStatus.APPROVED.value
@@ -2239,6 +2399,8 @@ def approve_affiliation_application(
     application.reviewed_by_admin_id = admin.id
     application.review_notes = notes
     application.approved_org_id = organization.id
+    if not payment_confirmed:
+        application.pending_org_admin_id = admin_user.id
 
     _record_affiliation_event(
         db,
@@ -2249,32 +2411,15 @@ def approve_affiliation_application(
         payload={
             "notes": notes,
             "organization_id": organization.id,
-            "org_admin_id": admin_user.id if admin_user else None,
+            "org_admin_id": admin_user.id,
+            "activation_pending": not payment_confirmed,
         },
     )
 
-    referral = application.referral
-    if referral is not None and referral.status == ReferralStatus.PENDING.value:
-        referral.status = ReferralStatus.APPROVED.value
-        referral.approved_at = datetime.utcnow()
-        _record_affiliation_event(
-            db,
-            application_id=application.id,
-            event_type="referral_approved",
-            actor_type="super_admin",
-            actor_admin_id=admin.id,
-            payload={
-                "referral_id": referral.id,
-                "referrer_org_id": referral.referrer_org_id,
-            },
-        )
-
-    enqueue_affiliation_video_job(
-        db,
-        application_id=application.id,
-        mode=AffiliationVideoMode.APPROVED.value,
-        payload={"trigger": "approve", "organization_id": organization.id},
-    )
+    if payment_confirmed:
+        _enable_affiliation_access(db, application, organization, admin_user, admin.id)
+    else:
+        _queue_affiliation_approved_pending_email(db, application)
 
     audit.log_operation(
         db,
@@ -2285,7 +2430,8 @@ def approve_affiliation_application(
         actor_role=AdminRole.SUPER_ADMIN.value,
         metadata={
             "organization_id": organization.id,
-            "org_admin_id": admin_user.id if admin_user else None,
+            "org_admin_id": admin_user.id,
+            "activation_pending": not payment_confirmed,
         },
         ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent"),
@@ -2297,9 +2443,61 @@ def approve_affiliation_application(
         "ok": True,
         "status": application.status,
         "approved_org_id": organization.id,
-        "org_admin_id": admin_user.id if admin_user else None,
+        "org_admin_id": admin_user.id,
         "organization_slug": organization.slug,
+        "activation_pending": not payment_confirmed,
     }
+
+
+@super_admin_router.post("/affiliations/{application_id}/activate", dependencies=[Depends(_ensure_recent_super_admin)])
+def activate_affiliation_access(
+    request: Request,
+    application_id: int,
+    db: Session = Depends(get_db),
+):
+    admin = _ensure_super_admin(request, db)
+    application = _get_affiliation_for_update(db, application_id)
+    if application.status != AffiliationApplicationStatus.APPROVED.value:
+        raise HTTPException(status_code=409, detail="La pratica deve essere approvata.")
+    if application.pending_org_admin_id is None:
+        return {"ok": True, "activation_pending": False}
+    if not _payment_is_ok(application):
+        raise HTTPException(status_code=409, detail="Verifica il pagamento prima di abilitare l’accesso.")
+
+    organization = application.approved_organization
+    org_admin = db.get(AdminUser, application.pending_org_admin_id, with_for_update=True)
+    if (
+        organization is None
+        or organization.deleted_at is not None
+        or org_admin is None
+        or org_admin.deleted_at is not None
+        or org_admin.role != AdminRole.ORG_ADMIN
+        or org_admin.org_id != organization.id
+    ):
+        raise HTTPException(status_code=409, detail="L’associazione o l’account da abilitare non è disponibile.")
+
+    _enable_affiliation_access(db, application, organization, org_admin, admin.id)
+    _record_affiliation_event(
+        db,
+        application_id=application.id,
+        event_type="access_activated",
+        actor_type="super_admin",
+        actor_admin_id=admin.id,
+        payload={"organization_id": organization.id, "org_admin_id": org_admin.id},
+    )
+    audit.log_operation(
+        db,
+        action="affiliation.access_activated",
+        entity_type="affiliation_application",
+        entity_id=application.id,
+        actor_admin_id=admin.id,
+        actor_role=AdminRole.SUPER_ADMIN.value,
+        metadata={"organization_id": organization.id, "org_admin_id": org_admin.id},
+        ip=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    db.commit()
+    return {"ok": True, "activation_pending": False}
 
 
 @super_admin_router.post("/affiliations/{application_id}/reject", dependencies=[Depends(_ensure_recent_super_admin)])
@@ -2310,13 +2508,9 @@ def reject_affiliation_application(
     db: Session = Depends(get_db),
 ):
     admin = _ensure_super_admin(request, db)
-    application = (
-        db.query(AffiliationApplication)
-        .filter(AffiliationApplication.id == application_id)
-        .first()
-    )
-    if application is None:
-        raise HTTPException(status_code=404, detail="Affiliazione non trovata")
+    application = _get_affiliation_for_update(db, application_id)
+    if application.status == AffiliationApplicationStatus.APPROVED.value:
+        raise HTTPException(status_code=409, detail="La pratica è già approvata.")
 
     notes = _normalize_text(body.notes)
     if not notes:
