@@ -109,6 +109,15 @@ def test_private_bundle_rejects_multiline_values(tmp_path: Path) -> None:
     assert not output.exists()
 
 
+def test_affiliation_bank_iban_reaches_base_compose_environment() -> None:
+    iban = "IT66J0760103200001045227442"
+    workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+    compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert f"vars.AFFILIATION_BANK_IBAN || '{iban}'" in workflow
+    assert f"AFFILIATION_BANK_IBAN={iban}\n" in build_app_env({"AFFILIATION_BANK_IBAN": iban})
+    assert "AFFILIATION_BANK_IBAN: ${AFFILIATION_BANK_IBAN:-}" in compose
+
+
 def test_renderers_read_credentials_from_private_files_not_argv(
     tmp_path: Path,
 ) -> None:
