@@ -5,6 +5,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { UnsavedChangesProvider } from "./components/ui/UnsavedChangesProvider";
 import { useStatePlatformCapabilities } from "./hooks/useStatePlatformCapabilities";
+import { AFFILIATION_TERMS_PATH } from "./lib/affiliationTerms";
 
 const Layout = lazy(() => import("./components/Layout"));
 const Home = lazy(() => import("./pages/Home"));
@@ -12,6 +13,7 @@ const Associazioni = lazy(() => import("./pages/Associazioni"));
 const Servizi = lazy(() => import("./pages/Servizi"));
 const Affiliazione = lazy(() => import("./pages/Affiliazione"));
 const AffiliazioneInfo = lazy(() => import("./pages/AffiliazioneInfo"));
+const CondizioniAffiliazione = lazy(() => import("./pages/CondizioniAffiliazione"));
 const AffiliazioneDettaglio = lazy(() => import("./pages/AffiliazioneDettaglio"));
 const Iscrizione = lazy(() => import("./pages/Iscrizione"));
 const IscrizionePagamentoEsito = lazy(() => import("./pages/IscrizionePagamentoEsito"));
@@ -134,6 +136,7 @@ const App = () => {
                 }
               />
               <Route path="affiliazione-info" element={<AffiliazioneInfo />} />
+              <Route path={AFFILIATION_TERMS_PATH} element={<CondizioniAffiliazione />} />
               <Route path="associazioni" element={<Associazioni />} />
               <Route path="associazioni/:slug" element={<AffiliazioneDettaglio />} />
               <Route path="associazioni/:slug/iscrizione" element={<Iscrizione />} />

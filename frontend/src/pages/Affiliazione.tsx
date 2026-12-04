@@ -1,4 +1,5 @@
 import { startVisiblePolling } from "../lib/visiblePolling";
+import { AFFILIATION_TERMS_PATH, AFFILIATION_TERMS_VERSION } from "../lib/affiliationTerms";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -728,7 +729,15 @@ const Affiliazione = () => {
         setCurrentStep(SUBMITTED_WIZARD_STEP);
         return;
       }
+      if (syncedDraft.payment_config.fee_amount_cents !== feeAmountCents) {
+        applyDraftState(syncedDraft, false);
+        setCurrentStep(4);
+        setError("La quota annuale è cambiata. Controlla l’importo prima di inviare la richiesta.");
+        return;
+      }
       const response = await submitAffiliationDraft(syncedDraft.public_token, {
+        termsVersion: AFFILIATION_TERMS_VERSION,
+        quotedFeeCents: feeAmountCents,
         idempotencyKey:
           buildTokenActionIdempotencyKey("submit", syncedDraft.public_token) || undefined,
       });
@@ -744,7 +753,7 @@ const Affiliazione = () => {
     } finally {
       setSubmitting(false);
     }
-  }, [applyDraftState, syncDraftData, validation.firstInvalidStep, validation.issues.length, videoEnabled]);
+  }, [applyDraftState, feeAmountCents, syncDraftData, validation.firstInvalidStep, validation.issues.length, videoEnabled]);
 
   const onOpenInstantWelcomeVideo = () => {
     setShowVideoOverlay(true);
@@ -1316,7 +1325,6 @@ const Affiliazione = () => {
             <div id="affiliation-step-panel-4" role="region" aria-labelledby="affiliation-step-tab-4" className="p-5 sm:p-10 space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="border-b border-[var(--theme-border)] pb-5">
                 <h2 className="text-2xl font-extrabold text-[var(--theme-text)]">Pagamento</h2>
-                <p className="mt-1 text-sm text-[var(--theme-text-muted)]">Scegli come saldare la quota associativa.</p>
               </div>
 
               <div className="rounded-2xl border border-[var(--theme-border-strong)] bg-[var(--theme-chrome)] p-6 sm:p-8 text-[var(--theme-on-chrome)] flex items-center justify-between shadow-lg relative overflow-hidden">
@@ -1325,6 +1333,12 @@ const Affiliazione = () => {
                   <p className="text-3xl sm:text-5xl font-extrabold tracking-tight">
                     {feeLabel}
                   </p>
+                  <p className="mt-3 max-w-md text-sm font-medium text-[var(--theme-on-chrome)]">
+                    La quota comprende esclusivamente l’uso della piattaforma per il tesseramento digitale.
+                  </p>
+                  <Link className="mt-2 inline-block text-sm font-semibold underline" to={AFFILIATION_TERMS_PATH} target="_blank" rel="noopener noreferrer">
+                    Condizioni di utilizzo
+                  </Link>
                   {!paymentEnabled ? (
                     <p className="mt-3 max-w-md text-sm font-medium text-[var(--theme-on-chrome)]/80">
                       La segreteria confermerà importo e modalità prima del saldo.
@@ -1348,7 +1362,7 @@ const Affiliazione = () => {
                         {form.payment_method === "stripe" && <div className="w-3 h-3 bg-[var(--theme-brand)] rounded-full"></div>}
                       </div>
                     </div>
-                    <p className="text-sm text-[var(--theme-text-muted)] font-medium flex-grow leading-relaxed">Pagamento sicuro e immediato tramite Stripe. Attivazione automatica.</p>
+                    <p className="text-sm text-[var(--theme-text-muted)] font-medium flex-grow leading-relaxed">Pagamento tramite Stripe.</p>
                     <input id="aff-pay-stripe" type="radio" name="affiliation-payment-method" className="sr-only" checked={form.payment_method === "stripe"} disabled={!stripeEnabled} onChange={() => onFieldChange("payment_method", "stripe")} />
                   </label>
 
@@ -1413,6 +1427,10 @@ const Affiliazione = () => {
                     <dt className="text-[var(--theme-text-muted)] font-semibold">Referente</dt>
                     <dd className="font-bold text-[var(--theme-text)] sm:text-right">{form.applicant_full_name || "-"}</dd>
                   </div>
+                  <div className="flex flex-col sm:flex-row sm:justify-between p-5 gap-2">
+                    <dt className="text-[var(--theme-text-muted)] font-semibold">Quota annuale di affiliazione</dt>
+                    <dd className="font-bold text-[var(--theme-text)] sm:text-right">{feeLabel}</dd>
+                  </div>
                   <div className="flex flex-col sm:flex-row sm:justify-between p-5 gap-2 items-start sm:items-center">
                     <dt className="text-[var(--theme-text-muted)] font-semibold">Metodo Pagamento</dt>
                     <dd className="font-bold text-[var(--theme-text)] sm:text-right uppercase text-xs tracking-wider bg-[var(--theme-surface-solid)] border border-[var(--theme-border)] px-3 py-1.5 rounded-lg">
@@ -1433,6 +1451,13 @@ const Affiliazione = () => {
                 <label htmlFor="aff-notes" className="text-sm font-bold text-[var(--theme-text)]">Note per la segreteria ASSONAM <span className="font-normal text-[var(--theme-text-muted)]">(facoltative)</span></label>
                 <textarea id="aff-notes" className="theme-input w-full min-h-[120px] p-4 rounded-xl border text-sm font-medium outline-none transition-all resize-y" value={form.notes} onChange={(e) => onFieldChange("notes", e.target.value)} />
               </div>
+
+              <p className="text-sm text-[var(--theme-text-muted)]">
+                Inviando la richiesta, confermi di aver letto e accettato le{" "}
+                <Link className="font-semibold text-[var(--theme-brand)] underline" to={AFFILIATION_TERMS_PATH} target="_blank" rel="noopener noreferrer">
+                  Condizioni di utilizzo
+                </Link>.
+              </p>
 
               {validation.issues.length > 0 ? (
                 <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-6 shadow-sm">
@@ -1492,7 +1517,8 @@ const Affiliazione = () => {
               </div>
 
               {showOpenPayment && draft?.payment_method === "bank_transfer" && (
-                <div className="mx-auto max-w-md rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] p-5">
+                <div className="mx-auto max-w-md space-y-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] p-5 text-left">
+                  <p className="font-bold text-[var(--theme-text)]">Quota annuale {feeLabel}</p>
                   {bankTransferDetails}
                 </div>
               )}

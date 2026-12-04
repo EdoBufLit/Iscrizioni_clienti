@@ -5840,11 +5840,12 @@ export async function createAffiliationStripeCheckout(
 
 export async function submitAffiliationDraft(
   token: string,
-  options?: AffiliationRequestOptions,
+  options: AffiliationRequestOptions & { termsVersion: string; quotedFeeCents: number | null },
 ): Promise<AffiliationSubmitResponse> {
   const res = await fetch(`/api/affiliazione/draft/${encodeURIComponent(token)}/submit`, {
     method: "POST",
-    headers: buildAffiliationHeaders(options),
+    headers: buildAffiliationHeaders(options, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ terms_version: options.termsVersion, quoted_fee_cents: options.quotedFeeCents }),
   });
   if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore invio richiesta affiliazione."));
   return res.json();

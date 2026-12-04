@@ -10,6 +10,7 @@ import InstallAppPrompt from "./public/InstallAppPrompt";
 import { useTheme } from "./theme/ThemeProvider";
 import ThemeToggle from "./theme/ThemeToggle";
 import { fetchWhoAmI, type WhoAmIResponse } from "../lib/api";
+import { AFFILIATION_TERMS_PATH } from "../lib/affiliationTerms";
 
 const NAV_ITEMS = [
   { label: "Home", to: "/" },
@@ -405,6 +406,7 @@ const Layout = () => {
               </div>
               <div className="public-footer-links">
                 <Link to="/associazioni">Affiliazioni</Link>
+                <Link to={AFFILIATION_TERMS_PATH}>Condizioni di affiliazione</Link>
                 <Link to="/servizi">Servizi</Link>
                 <Link to="/contatti">Contatti</Link>
                 <Link to="/privacy">Privacy</Link>

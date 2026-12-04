@@ -222,6 +222,8 @@ def test_affiliation_stripe_urls_and_metadata_receive_raw_token(client, monkeypa
             return {
                 "id": "cs_capability",
                 "url": "https://checkout.example/session",
+                "amount_total": draft["payment_amount_cents"],
+                "currency": "eur",
             }
 
     def fake_post(url, *, headers, data, timeout):

@@ -370,7 +370,7 @@ class Settings:
         "ENABLE_STRIPE_CONNECT_DEMO", default=False
     )
     STRIPE_AFFILIATION_PRICE_CENTS: int = int(
-        os.getenv("STRIPE_AFFILIATION_PRICE_CENTS", "9000")
+        os.getenv("STRIPE_AFFILIATION_PRICE_CENTS", "30000")
     )
     AFFILIATION_FEE_CURRENCY: str = os.getenv("AFFILIATION_FEE_CURRENCY", "EUR")
     AFFILIATION_BANK_IBAN: str = os.getenv("AFFILIATION_BANK_IBAN", "")

@@ -119,6 +119,7 @@ ACTIVE_IDEMPOTENT_AFFILIATION_STATUSES = {
 AFFILIATION_RESUME_LOOKBACK_DAYS = AFFILIATION_PUBLIC_TOKEN_TTL_DAYS
 
 AFFILIATION_RESUME_TOKEN_HEADER = "X-Affiliation-Draft-Token"
+AFFILIATION_TERMS_VERSION = "2026-12-04"
 AFFILIATION_RESUME_CONFLICT_DETAIL = (
     "Impossibile creare o riprendere la bozza con questi dati. "
     "Usa il link di ripresa già ricevuto."
@@ -163,6 +164,13 @@ class PatchAffiliationDraftBody(BaseModel):
     manual_preferred_date: str | None = None
     manual_preferred_time: str | None = None
     manual_contact: str | None = None
+
+
+class SubmitAffiliationDraftBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    terms_version: str
+    quoted_fee_cents: int | None = Field(ge=1)
 
 
 class AffiliationPersonInput(BaseModel):
@@ -540,6 +548,17 @@ def _payment_is_ok(application: AffiliationApplication) -> bool:
     return (application.payment_status or "").strip().lower() in PAYMENT_OK_STATUSES
 
 
+def _affiliation_fee_cents(application: AffiliationApplication) -> int:
+    if (
+        application.status == AffiliationApplicationStatus.DRAFT.value
+        and application.submitted_at is None
+        and not application.stripe_checkout_session_id
+        and not _payment_is_ok(application)
+    ):
+        return int(settings.STRIPE_AFFILIATION_PRICE_CENTS)
+    return int(application.payment_amount_cents or 0)
+
+
 def _can_approve(application: AffiliationApplication) -> bool:
     return (
         application.status == AffiliationApplicationStatus.UNDER_REVIEW.value
@@ -803,15 +822,23 @@ def _queue_affiliation_approved_pending_email(db: Session, application: Affiliat
     body = (
         "La tua richiesta di affiliazione è stata approvata. "
         "Riceverai l’invito per l’Area amministratore quando la segreteria avrà verificato "
-        "il pagamento e abilitato l’accesso."
+        "il pagamento e abilitato l’accesso. "
+        "La quota annuale comprende esclusivamente l’uso della piattaforma per il tesseramento digitale."
     )
     details = []
-    if application.payment_method == AffiliationPaymentMethod.BANK_TRANSFER.value and settings.AFFILIATION_BANK_IBAN.strip():
+    if application.payment_amount_cents > 0:
+        amount = f"{application.payment_amount_cents / 100:.2f}".replace(".", ",")
+        currency = settings.AFFILIATION_FEE_CURRENCY or "EUR"
+        details.append(("Quota annuale", f"{amount} {currency}"))
+    if (
+        application.payment_method == AffiliationPaymentMethod.BANK_TRANSFER.value
+        and settings.AFFILIATION_BANK_IBAN.strip()
+    ):
         reference = _payment_reference_code(application)
-        details = [
+        details.extend([
             ("IBAN ASSONAM", settings.AFFILIATION_BANK_IBAN),
             ("Causale", f"{settings.AFFILIATION_BANK_CAUSALE_PREFIX} - {reference}"),
-        ]
+        ])
     enqueue_email(
         db,
         email_type="affiliation_approved_pending_activation",
@@ -837,6 +864,7 @@ def _serialize_affiliation(
     admin_view: bool,
 ) -> dict[str, Any]:
     public_token = None if admin_view else affiliation_public_token(application)
+    fee_cents = _affiliation_fee_cents(application)
     latest_docs_map = _latest_documents_by_type(list(application.documents or []))
     latest_docs = list(latest_docs_map.values())
     latest_video_job = _find_latest_video_job(application)
@@ -852,7 +880,7 @@ def _serialize_affiliation(
         "docs_status": application.docs_status,
         "payment_method": application.payment_method,
         "payment_status": application.payment_status,
-        "payment_amount_cents": application.payment_amount_cents,
+        "payment_amount_cents": fee_cents,
         "organization_name": application.organization_name,
         "organization_legal_name": application.organization_legal_name,
         "organization_slug_candidate": application.organization_slug_candidate,
@@ -888,18 +916,10 @@ def _serialize_affiliation(
         ),
         "payment_config": {
             "stripe_enabled": bool(settings.STRIPE_ENABLED),
-            "fee_amount": (
-                (application.payment_amount_cents or 0) / 100
-                if (application.payment_amount_cents or 0) > 0
-                else None
-            ),
-            "fee_amount_cents": (
-                int(application.payment_amount_cents)
-                if (application.payment_amount_cents or 0) > 0
-                else None
-            ),
+            "fee_amount": fee_cents / 100 if fee_cents > 0 else None,
+            "fee_amount_cents": fee_cents if fee_cents > 0 else None,
             "fee_currency": settings.AFFILIATION_FEE_CURRENCY or "EUR",
-            "payment_enabled": (application.payment_amount_cents or 0) > 0,
+            "payment_enabled": fee_cents > 0,
             "bank_iban": settings.AFFILIATION_BANK_IBAN,
             "bank_causale_prefix": settings.AFFILIATION_BANK_CAUSALE_PREFIX,
             "cash_location": settings.AFFILIATION_CASH_LOCATION,
@@ -1251,6 +1271,19 @@ def _create_stripe_checkout_session(
         raise HTTPException(
             status_code=502,
             detail="Risposta Stripe non valida durante la creazione checkout.",
+        )
+
+    expected_amount = application.payment_amount_cents
+    expected_currency = (settings.AFFILIATION_FEE_CURRENCY or "EUR").lower()
+    if (
+        not expected_amount
+        or payload.get("amount_total") != expected_amount
+        or payload.get("currency") != expected_currency
+    ):
+        logger.warning("affiliation_stripe_checkout_amount_mismatch application_id=%s", application.id)
+        raise HTTPException(
+            status_code=503,
+            detail="L’importo del pagamento con carta non corrisponde alla quota. Usa bonifico o contanti.",
         )
 
     return payload
@@ -1743,6 +1776,7 @@ def create_affiliation_checkout(
             detail="Checkout Stripe non disponibile nello stato corrente.",
         )
 
+    application.payment_amount_cents = _affiliation_fee_cents(application)
     application.payment_method = AffiliationPaymentMethod.STRIPE.value
     session_payload = _create_stripe_checkout_session(
         application=application,
@@ -1776,6 +1810,7 @@ def create_affiliation_checkout(
 def submit_affiliation_draft(
     request: Request,
     public_token: str,
+    body: SubmitAffiliationDraftBody | None = None,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
 ):
@@ -1791,6 +1826,19 @@ def submit_affiliation_draft(
             status_code=409,
             detail="La richiesta non può essere inviata nello stato corrente.",
         )
+
+    fee_cents = _affiliation_fee_cents(application)
+    if body is not None:
+        if body.terms_version != AFFILIATION_TERMS_VERSION:
+            raise HTTPException(
+                status_code=409,
+                detail="Le Condizioni di utilizzo sono cambiate. Ricarica la pagina per consultarle.",
+            )
+        if body.quoted_fee_cents != (fee_cents if fee_cents > 0 else None):
+            raise HTTPException(
+                status_code=409,
+                detail="La quota annuale è cambiata. Ricarica la pagina per controllare l’importo.",
+            )
 
     validation_issues = _submit_validation_issues(application)
     if validation_issues:
@@ -1818,6 +1866,7 @@ def submit_affiliation_draft(
             },
         )
 
+    application.payment_amount_cents = fee_cents
     application.payment_method = normalized_payment_method
     application.docs_status = AffiliationDocsStatus.PENDING.value
     application.status = AffiliationApplicationStatus.UNDER_REVIEW.value
@@ -1844,6 +1893,7 @@ def submit_affiliation_draft(
             "payment_status": application.payment_status,
             "ip": get_client_ip(request),
             "user_agent": request.headers.get("user-agent"),
+            **(body.model_dump() if body is not None else {}),
         },
     )
     _queue_affiliation_submission_notification(db, application, event_id=submission_event.id)

@@ -4,13 +4,14 @@ import json
 import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.config import settings
 from app.db import SessionLocal
 from app.models import AdminRole, AdminUser, EmailOutbox, Organization
-from app.models_affiliation import AffiliationApplication, AffiliationVideoMode, VideoJob, VideoJobStatus
+from app.models_affiliation import AffiliationApplication, AffiliationEvent, AffiliationVideoMode, VideoJob, VideoJobStatus
 from app.utils import clear_captured_emails, get_captured_emails
 
 
@@ -63,6 +64,33 @@ def test_affiliation_draft_handles_missing_fee_without_ready_payment(client, mon
     assert draft["payment_config"]["fee_amount_cents"] is None
     assert draft["payment_config"]["fee_amount"] is None
     assert draft["payment_config"]["payment_enabled"] is False
+
+
+@pytest.mark.parametrize(
+    ("status", "stripe_session", "expected_cents"),
+    [
+        ("draft", None, 30000),
+        ("draft", "cs_existing_quote", 9000),
+        ("under_review", None, 9000),
+    ],
+)
+def test_affiliation_fee_update_preserves_submitted_and_checkout_quotes(
+    client, db, monkeypatch, status, stripe_session, expected_cents
+):
+    monkeypatch.setattr(settings, "STRIPE_AFFILIATION_PRICE_CENTS", 9000)
+    draft = _create_draft(client, email=f"existing-quote-{uuid.uuid4().hex[:8]}@example.com")
+    assert draft["payment_amount_cents"] == 9000
+    application = db.get(AffiliationApplication, draft["id"])
+    application.status = status
+    application.stripe_checkout_session_id = stripe_session
+    db.commit()
+    monkeypatch.setattr(settings, "STRIPE_AFFILIATION_PRICE_CENTS", 30000)
+
+    url = f"/api/affiliazione/draft/{draft['public_token']}"
+    retrieved = client.get(url)
+    assert retrieved.status_code == 200, retrieved.text
+    assert retrieved.json()["payment_config"]["fee_amount_cents"] == expected_cents
+    assert retrieved.json()["payment_amount_cents"] == expected_cents
 
 
 def _patch_required_fields(client, token: str, *, email: str, payment_method: str):
@@ -152,6 +180,58 @@ def test_affiliation_submit_requires_documents(client, db):
     issues = detail.get("issues") if isinstance(detail, dict) else []
     assert any(str(item.get("field", "")).startswith("documents.") for item in issues)
     assert db.query(EmailOutbox).count() == 0
+
+
+def test_affiliation_submit_records_current_terms_and_quote(client, db, monkeypatch):
+    monkeypatch.setattr(settings, "STRIPE_AFFILIATION_PRICE_CENTS", 30000)
+    email = f"terms-quote-{uuid.uuid4().hex[:8]}@example.com"
+    draft = _create_draft(client, email=email)
+    token = draft["public_token"]
+    _patch_required_fields(client, token, email=email, payment_method="cash")
+    _replace_required_people(client, token)
+    _upload_required_docs(client, token)
+    url = f"/api/affiliazione/draft/{token}/submit"
+
+    assert client.post(url, json={"terms_version": "2026-01-01", "quoted_fee_cents": 30000}).status_code == 409
+    assert client.post(url, json={"terms_version": "2026-12-04", "quoted_fee_cents": 9000}).status_code == 409
+    assert db.query(EmailOutbox).count() == 0
+
+    submitted = client.post(url, json={"terms_version": "2026-12-04", "quoted_fee_cents": 30000})
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["application"]["payment_config"]["fee_amount"] == 300
+    event = db.query(AffiliationEvent).filter_by(
+        application_id=draft["id"], event_type="application_submitted"
+    ).one()
+    assert event.payload_json["terms_version"] == "2026-12-04"
+    assert event.payload_json["quoted_fee_cents"] == 30000
+    assert db.get(AffiliationApplication, draft["id"]).payment_amount_cents == 30000
+
+
+@pytest.mark.parametrize(("charged_cents", "status"), [(9000, 503), (30000, 200)])
+def test_affiliation_stripe_checkout_matches_quoted_annual_fee(client, db, monkeypatch, charged_cents, status):
+    monkeypatch.setattr(settings, "STRIPE_AFFILIATION_PRICE_CENTS", 30000)
+    monkeypatch.setattr(settings, "STRIPE_SECRET_KEY", "sk_test_affiliation")
+    monkeypatch.setattr(settings, "STRIPE_WEBHOOK_SECRET", "whsec_test_affiliation")
+    monkeypatch.setattr(settings, "STRIPE_PRICE_ID", "price_test_affiliation")
+    monkeypatch.setattr(settings, "STRIPE_PUBLISHABLE_KEY", "pk_test_affiliation")
+    monkeypatch.setattr(
+        "app.routes.affiliation.requests.post",
+        lambda *args, **kwargs: SimpleNamespace(
+            ok=True,
+            content=b"stripe",
+            json=lambda: {
+                "id": "cs_price_check",
+                "url": "https://checkout.stripe.com/test",
+                "amount_total": charged_cents,
+                "currency": "eur",
+            },
+        ),
+    )
+    draft = _create_draft(client, email=f"stripe-quote-{uuid.uuid4().hex[:8]}@example.com")
+    checkout = client.post(f"/api/affiliazione/draft/{draft['public_token']}/stripe/checkout")
+    assert checkout.status_code == status, checkout.text
+    application = db.get(AffiliationApplication, draft["id"])
+    assert application.stripe_checkout_session_id == ("cs_price_check" if status == 200 else None)
 
 
 def test_affiliation_stripe_checkout_disabled_returns_503(client):

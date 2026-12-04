@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { AFFILIATION_TERMS_PATH } from "../lib/affiliationTerms";
 import { applySeo } from "../lib/seo";
 
 const REQUIRED_DOCS = [
@@ -59,25 +60,17 @@ const AffiliazioneInfo = () => {
       <section data-reveal="fade-up">
         <div className="container-shell">
           <div className="surface-strong landing-panel">
-            <p className="section-title">Pricing</p>
-            <h2 className="section-heading">Quota e conferma finale nel wizard</h2>
+            <h2 className="section-heading">Quota annuale di affiliazione</h2>
             <p className="section-subtitle">
-              L'importo viene mostrato in modo trasparente nel percorso di affiliazione in base al
-              profilo dell'associazione.
+              La quota comprende esclusivamente l’uso della piattaforma per il tesseramento digitale.
+              L’importo è indicato nel wizard di affiliazione.
             </p>
-            <div className="surface mt-8 p-6">
-              <p className="text-sm font-semibold text-neutral-500">
-                Include
-              </p>
-              <ul className="mt-4 space-y-2 text-sm text-neutral-700">
-                <li>Attivazione account associazione</li>
-                <li>Gestione iscrizioni soci e tessere digitali</li>
-                <li>Verifica amministrativa iniziale</li>
-              </ul>
-            </div>
             <div className="landing-inline-cta">
               <Link className="btn-primary" to="/affiliazione">
                 Vai al Wizard di Affiliazione
+              </Link>
+              <Link className="btn-ghost" to={AFFILIATION_TERMS_PATH}>
+                Condizioni di affiliazione
               </Link>
             </div>
           </div>

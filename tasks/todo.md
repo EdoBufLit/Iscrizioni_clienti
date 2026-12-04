@@ -7,6 +7,8 @@
 - [x] Consentire l'approvazione con documenti verificati e pagamento in sospeso. Predisporre associazione e Org Admin disattivati e registrare il blocco nella pratica.
 - [x] Mostrare lo stato di attivazione e farla eseguire al Super Admin dopo l'incasso. Inviare l'invito di accesso all'attivazione, mantenendo l'invio immediato per le pratiche già pagate al momento dell'approvazione.
 - [x] Configurare l'IBAN ASSONAM fornito e indicare la causale con il riferimento della pratica.
+- [x] Portare la quota annuale a €300 per i nuovi invii e spiegare su informazioni e wizard che copre esclusivamente il tesseramento digitale. Verificare che gli importi delle pratiche già inviate e dei checkout avviati restino stabili.
+- [x] Predisporre le Condizioni di utilizzo, distinguere il Modulo Comunicazioni opzionale e rendere disponibile il testo prima dell'invio. Registrare la versione accettata e l'importo mostrato nelle nuove richieste dal wizard.
 - [ ] Verificare avviso, note, blocco e attivazione, approvazione con incasso già confermato, migrazione e regressioni. Pubblicare su `Main` e verificare il rilascio.
 
 ### Verifica del piano
@@ -20,6 +22,7 @@
 - 48 test backend pertinenti e 623 test frontend superati, oltre alla build. Verificati l'invio di avvisi con incasso in sospeso, la deduplicazione dei retry, le note riservate, la verifica manuale e Stripe e l'invito inviato alla sola attivazione nelle pratiche in sospeso. Le migrazioni hanno un unico head.
 - La campanella mostra gli invii nuovi. Le prove di consegna usano trasporti simulati. Nell'email di approvazione in sospeso per bonifico sono riportati anche IBAN e causale della pratica.
 - Collaudo Edge su build di produzione in locale con dati sintetici. Verificati IBAN, causale e note a 390 px, poi campanella, approvazione con accesso disattivato, conferma pagamento e attivazione a 1440 px.
+- La quota corrente di €300 è mostrata nel passaggio pagamento e nel riepilogo. Le pratiche inviate e le sessioni già aperte conservano l'importo precedente. Il wizard registra la versione delle Condizioni e l'importo accettato nell'evento di invio. La pagina pubblica descrive il Modulo Comunicazioni come servizio aggiuntivo, con accordo separato. I 46 test backend pertinenti alla revisione sono passati.
 
 ## Piano (Scansioni di fila con lettore QR esterno - 27 novembre 2026)
 
