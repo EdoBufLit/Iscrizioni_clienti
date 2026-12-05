@@ -248,7 +248,7 @@ def test_authentication_tenant_isolation_and_individual_read_state(client, db):
     assert client.get("/api/org-admin/communications/inbox").json()["unread_count"] == 1
     org.is_active = False
     db.commit()
-    assert client.get("/api/org-admin/communications/inbox").status_code == 403
+    assert client.get("/api/org-admin/communications/inbox").status_code == 401
 
 
 def test_bell_read_all_and_delete_preserve_inbox_history(client, db):

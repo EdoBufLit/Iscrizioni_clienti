@@ -14,6 +14,7 @@ from app.models import (
     RechargeRequest,
     RechargeRequestAccountingEvent,
 )
+from app.services.card_allocation import lock_card_allocation
 from app.services.card_lot_registry import ensure_recharge_request_batch
 from app.services.annual_memberships import as_rome_datetime
 from app.services.email_outbox import build_email_payload, enqueue_email
@@ -74,13 +75,17 @@ def normalize_requested_year(
 def replenishment_capability(db: Session, org: Organization) -> dict[str, object]:
     central_scope = get_assonam_central_scope(db)
     mode = get_numbering_mode(org)
+    active = org.is_active and org.deleted_at is None
     can_auto_allocate = bool(
-        central_scope is not None
+        active
+        and central_scope is not None
         and org.numbering_scope_id == central_scope.id
         and mode == NUMBERING_MODE_SHARED_ASSONAM
     )
     if can_auto_allocate:
         message = None
+    elif not active:
+        message = "L'associazione è inattiva e non può richiedere nuove tessere."
     elif central_scope is None:
         message = (
             "Il pool centrale ASSONAM non e configurato. Contatta il Super Admin "
@@ -250,6 +255,7 @@ def create_portal_replenishment_request(
         raise ValueError("La quantita deve essere compresa tra 1 e 5000 tessere")
     normalized_year = normalize_requested_year(requested_year)
 
+    org = lock_card_allocation(db, org.id, normalized_year, require_active=True)
     capability = replenishment_capability(db, org)
     if not capability["can_auto_allocate"]:
         raise RuntimeError(str(capability["blocked_reason"]))

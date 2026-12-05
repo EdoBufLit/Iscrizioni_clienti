@@ -183,6 +183,10 @@ def test_referral_lifecycle_to_rewarded(client, db):
         json={"notes": "Approvazione referral test"},
     )
     assert approve_response.status_code == 200, approve_response.text
+    assert approve_response.json()["activation_pending"] is True
+    assert db.query(Referral).filter(Referral.application_id == application_id).one().status == ReferralStatus.PENDING.value
+    activate_response = client.post(f"/api/super-admin/affiliations/{application_id}/activate")
+    assert activate_response.status_code == 200, activate_response.text
 
     referral_db = (
         db.query(Referral)

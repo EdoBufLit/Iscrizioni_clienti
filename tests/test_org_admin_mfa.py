@@ -13,6 +13,7 @@ from app.models import (
     AdminRole,
     AdminUser,
     EmailOutbox,
+    Organization,
     OrgAdminSession,
     OrgAdminToken,
     OperationLog,
@@ -50,6 +51,15 @@ def _create_org_admin(*, org_id: int = 1) -> AdminUser:
         return admin
     finally:
         db.close()
+
+
+def _create_active_org_id() -> int:
+    slug = f"org-mfa-{uuid.uuid4().hex}"
+    with SessionLocal() as db:
+        organization = Organization(name=slug, slug=slug, is_active=True)
+        db.add(organization)
+        db.commit()
+        return organization.id
 
 
 def _issue_magic_token(admin_id: int) -> str:
@@ -169,6 +179,62 @@ def _begin_mfa_login(client, admin_id: int) -> str:
     return payload["challenge"]
 
 
+@pytest.mark.parametrize("archived", [False, True])
+def test_inactive_organization_rejects_existing_org_admin_session_and_email_login(
+    client, monkeypatch, archived
+):
+    org_id = _create_active_org_id()
+    admin = _create_org_admin(org_id=org_id)
+    _login_without_mfa(client, admin.id)
+    assert client.get("/api/org-admin/auth/me").status_code == 200
+
+    code = "124578"
+    monkeypatch.setattr("app.routes.org_admin._generate_org_admin_login_code", lambda: code)
+    magic_url = "/api/org-admin/auth/magic-link"
+    assert client.post(magic_url, data={"email": admin.email}).status_code == 200
+    legacy_token = _issue_magic_token(admin.id)
+    with SessionLocal() as db:
+        assert db.query(EmailOutbox).filter_by(to_email=admin.email).count() == 1
+        organization = db.get(Organization, org_id)
+        if archived:
+            organization.deleted_at = datetime.utcnow()
+        else:
+            organization.is_active = False
+        db.commit()
+
+    assert client.get("/api/org-admin/auth/me").status_code == 401
+    assert client.get("/api/org-admin/members").status_code == 401
+    denied_link = client.get(
+        "/api/org-admin/auth/verify", params={"token": legacy_token}, follow_redirects=False
+    )
+    assert denied_link.status_code == 400
+    denied_code = client.post(
+        "/api/org-admin/auth/verify-code", data={"email": admin.email, "code": code}
+    )
+    assert denied_code.status_code == 400
+    assert client.post(magic_url, data={"email": admin.email}).json() == {"ok": True}
+    with SessionLocal() as db:
+        assert db.query(EmailOutbox).filter_by(to_email=admin.email).count() == 1
+
+
+def test_suspending_organization_invalidates_pending_org_admin_mfa_challenge(client):
+    org_id = _create_active_org_id()
+    admin = _create_org_admin(org_id=org_id)
+    _secret, recovery_codes = _enable_mfa(client, admin.id)
+    challenge = _begin_mfa_login(client, admin.id)
+
+    with SessionLocal() as db:
+        db.get(Organization, org_id).is_active = False
+        db.commit()
+
+    denied = client.post(
+        "/api/org-admin/auth/mfa/verify",
+        json={"challenge": challenge, "code": recovery_codes[0], "use_recovery_code": True},
+    )
+    assert denied.status_code == 401
+    assert client.cookies.get("org_admin_session") is None
+
+
 def test_enabling_mfa_revokes_other_first_factor_sessions(client):
     target = _create_org_admin()
     old_cookie = _login_without_mfa(client, target.id)
@@ -273,8 +339,8 @@ def test_valid_email_code_allows_secret_and_mfa_activation(client):
 
 
 def test_email_setup_code_is_tenant_and_session_bound(client):
-    first_admin = _create_org_admin(org_id=1)
-    second_admin = _create_org_admin(org_id=2)
+    first_admin = _create_org_admin(org_id=_create_active_org_id())
+    second_admin = _create_org_admin(org_id=_create_active_org_id())
     _login_without_mfa(client, first_admin.id)
     requested = client.post("/api/org-admin/auth/mfa/setup/email/request")
     assert requested.status_code == 200, requested.text

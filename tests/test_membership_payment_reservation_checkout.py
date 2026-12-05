@@ -8,6 +8,7 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import CardBatch, EmailOutbox, Member, MemberStatus, MembershipPayment
+from app.services.card_reservations import reconcile_membership_payments_once
 from app.services.membership_payments import apply_membership_payment_completion, maybe_fulfill_member_card
 from app.services.renewals import create_renewal_checkout, ensure_renewal_term
 from tests.signup_payloads import build_join_submit_data
@@ -107,6 +108,43 @@ def test_paid_webhook_consumes_exact_reservation_once(client, db, monkeypatch):
     assert payment.member.status == MemberStatus.ACTIVE
     assert len(calls) == 1
     assert db.query(EmailOutbox).filter_by(to_email=payment.member.email, email_type="member_card_active").count() == 1
+
+
+def test_paid_reservation_cannot_issue_card_until_association_is_active(client, db, monkeypatch):
+    org = _org(db)
+    _mock_create(monkeypatch, [])
+    checkout = _signup(client, org)
+    assert checkout.status_code == 200, checkout.text
+    payment = db.get(MembershipPayment, checkout.json()["payment_id"])
+    reserved_no = payment.reserved_card_no
+    _paid(monkeypatch)
+    org.is_active = False
+    db.commit()
+
+    response = client.post("/api/webhooks/sumup", json={"id": payment.sumup_checkout_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["fulfilled"] is False
+    db.expire_all()
+    assert payment.status == "completed"
+    assert payment.reservation_state == "held"
+    assert payment.member.card_no is None
+    assert db.query(EmailOutbox).filter_by(to_email=payment.member.email, email_type="member_card_active").count() == 0
+
+    payment.updated_at = datetime(1970, 1, 1)
+    db.commit()
+    paused = reconcile_membership_payments_once(limit=1)
+    assert paused == {"checked": 1, "held": 1, "consumed": 0, "released": 0, "errors": 0}
+    db.expire_all()
+    assert payment.member.card_no is None
+
+    org.is_active = True
+    payment.updated_at = datetime(1970, 1, 1)
+    db.commit()
+    resumed = reconcile_membership_payments_once(limit=1)
+    assert resumed == {"checked": 1, "held": 0, "consumed": 1, "released": 0, "errors": 0}
+    db.expire_all()
+    assert payment.member.card_no == reserved_no
+    assert payment.reservation_state == "consumed"
 
 
 def test_paid_reservation_waits_for_approval_without_consuming(client, db, monkeypatch):

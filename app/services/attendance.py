@@ -23,6 +23,7 @@ from app.services.card_verification import (
 )
 from app.services.member_membership import resolve_member_membership_type
 from app.services.member_activity import (
+    MEMBER_INACTIVE_REASON_ASSOCIATION,
     MEMBER_INACTIVE_REASON_DELETED,
     MEMBER_INACTIVE_REASON_EXPIRED,
     MEMBER_INACTIVE_REASON_NOT_APPROVED,
@@ -128,6 +129,8 @@ def check_in_member_from_qr(
     if inactive_reason:
         if inactive_reason == MEMBER_INACTIVE_REASON_DELETED:
             message = "Tessera non trovata"
+        elif inactive_reason == MEMBER_INACTIVE_REASON_ASSOCIATION:
+            message = "Associazione inattiva"
         elif annual_term is None and (
             member.card_no != payload["card_number"]
             or member.card_year != payload["card_year"]

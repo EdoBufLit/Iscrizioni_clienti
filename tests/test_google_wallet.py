@@ -179,6 +179,27 @@ def test_member_wallet_google_save_link_without_credentials_returns_500(client, 
     assert member.google_wallet_last_error is not None
 
 
+def test_member_cannot_save_card_from_inactive_association_to_google_wallet(client, db, monkeypatch):
+    member = _create_active_member(db, slug_prefix="wallet-inactive")
+    assert client.post(
+        "/api/auth/login", data={"email": member.email, "password": "TestPass123!"}
+    ).status_code == 200
+    member.organization.is_active = False
+    db.commit()
+    monkeypatch.setattr(
+        "app.routes.member.generate_google_wallet_save_link_for_member",
+        lambda candidate: pytest.fail("Inactive cards must not be sent to Google Wallet"),
+    )
+
+    response = client.post("/api/me/wallet/google/save-link")
+    assert response.status_code == 409
+    assert "inattiva" in response.json()["detail"].lower()
+    cards = client.get("/api/member/cards").json()["items"]
+    inactive_card = next(card for card in cards if card["id"] == member.id)
+    assert inactive_card["card_status"] == "non_attiva"
+    assert inactive_card["can_select"] is False
+
+
 def test_member_wallet_google_save_link_returns_url_with_mock(client, db, monkeypatch):
     member = _create_active_member(db, slug_prefix="wallet-mock")
 

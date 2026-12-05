@@ -822,6 +822,10 @@ def create_google_wallet_save_link(request: Request, db: Session = Depends(get_d
     if not member:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
+    organization = member.organization
+    if organization is None or not organization.is_active or organization.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="Associazione inattiva")
+
     if member.card_no is None or member.card_year is None:
         raise HTTPException(status_code=409, detail="Tessera non disponibile per Google Wallet")
 
@@ -1488,7 +1492,10 @@ def list_my_cards(request: Request, db: Session = Depends(get_db)):
     for item in members:
         profile = _serialize_member_profile(request, item)
         profile.pop("account", None)
-        profile["can_select"] = can_access_member_account(item)
+        profile["can_select"] = bool(
+            item.organization and item.organization.is_active
+            and item.organization.deleted_at is None and can_access_member_account(item)
+        )
         items.append(profile)
     return {"account": {"id": account.id, "email": account.email} if account else None,
             "selected_member_id": member.id if member else None, "items": items}
@@ -1506,6 +1513,8 @@ def select_my_card(member_id: int, request: Request, db: Session = Depends(get_d
     member = db.query(Member).filter(Member.id == member_id, Member.account_id == account.id, Member.deleted_at.is_(None)).populate_existing().with_for_update().first()
     if member is None:
         raise HTTPException(status_code=404, detail="Tessera non disponibile.")
+    if member.organization is None or not member.organization.is_active or member.organization.deleted_at is not None:
+        raise HTTPException(status_code=403, detail="Questa associazione è inattiva.")
     if not can_access_member_account(member):
         raise HTTPException(status_code=403, detail="Questa iscrizione non è ancora disponibile per l'accesso.")
     account.preferred_member_id = member.id
@@ -1529,6 +1538,7 @@ def link_my_card(payload: MemberCardLinkBody, request: Request, db: Session = De
         raise HTTPException(status_code=400, detail="Non è stato possibile verificare la tessera con i dati indicati.")
     target = db.query(Member).join(Organization, Member.org_id == Organization.id).filter(
         Organization.slug == payload.org_slug.strip(), Member.card_no == int(raw_number),
+        Organization.is_active.is_(True), Organization.deleted_at.is_(None),
         Member.card_namespace == DIGITAL_CARD_NAMESPACE, Member.deleted_at.is_(None)).first()
     if target is None:
         raise HTTPException(status_code=400, detail="Non è stato possibile verificare la tessera con i dati indicati.")
@@ -1569,7 +1579,11 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
         )
         verification_url = f"{backend_base}/api/cards/verify/{token}"
 
-    card_status = "attiva" if is_card_active(member, now=datetime.utcnow()) else "non_attiva"
+    card_status = (
+        "attiva"
+        if org and org.is_active and org.deleted_at is None and is_card_active(member, now=datetime.utcnow())
+        else "non_attiva"
+    )
     organization_club_display_name = resolve_club_display_name(org) if org else None
     organization_card_logo_url = resolve_card_logo_url(org, base_url=backend_base) if org else None
     membership_type = resolve_member_membership_type(member)

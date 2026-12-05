@@ -3,6 +3,8 @@
 - Quando il cliente chiede fedelta esatta a mockup admin, non basta un re-skin: prima della consegna servono screenshot viewport-to-viewport delle superfici critiche, inclusi drawer/modali fixed. Inoltre le integrazioni esistenti nel dettaglio (es. SumUp) vanno preservate esplicitamente nella nuova IA e verificate nello screenshot.
 # Lessons
 
+- 4 dicembre 2026: una conferma di pagamento manuale deve essere correggibile anche dopo la registrazione. Mostrare entrambe le transizioni in Super Admin, distinguere incasso e attivazione, e provare i blocchi effettivi di un’associazione inattiva su email, richiesta e uso delle tessere.
+
 - 4 dicembre 2026: verificare quota annuale e perimetro del servizio come due dati distinti. Quando cambia una quota di affiliazione, allineare importo, schermata di pagamento e informative pubbliche. Conservare il prezzo già comunicato nelle pratiche inviate e controllare che il checkout non presenti un importo diverso.
 
 - 4 dicembre 2026: quando l'utente specifica più canali per gli avvisi di affiliazione, collegarli allo stesso invio completato. Verificare singolarmente email, campanella Super Admin e bot Telegram già configurato, anche con incasso in sospeso. Un retry tecnico non equivale a un nuovo invio.

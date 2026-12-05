@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import uuid
 
 import pytest
+from fastapi import HTTPException
 
 from app.config import settings
 from app.db import SessionLocal
@@ -19,8 +20,9 @@ from app.models import (
     RechargeRequestAccountingEvent,
 )
 from app.security import get_password_hash
+from app.services.card_allocation import allocate_next_card
 from app.services.card_lot_registry import ensure_recharge_request_batch
-from app.services.card_replenishments import replenishment_summary
+from app.services.card_replenishments import create_portal_replenishment_request, replenishment_capability, replenishment_summary
 from app.services.numbering_scopes import (
     ensure_assonam_central_scope,
     ensure_dedicated_scope,
@@ -118,6 +120,49 @@ def _create_portal_request(
     )
     assert response.status_code == 201, response.text
     return org, admin, key, response.json()
+
+
+def test_inactive_association_cannot_order_or_allocate_cards(client, db):
+    org = _create_org(db, shared=True)
+    admin = _create_org_admin(db, org)
+    _login_org_admin(client, db, admin)
+    year = datetime.utcnow().year
+    historical_order = RechargeRequest(
+        association_id=org.id,
+        association_name=org.name,
+        requester_whatsapp="previous-order",
+        requested_cards=5,
+        requested_year=year,
+    )
+    db.add(historical_order)
+    org.is_active = False
+    db.commit()
+
+    capability = replenishment_capability(db, org)
+    assert capability["can_auto_allocate"] is False
+    assert "inattiva" in capability["blocked_reason"]
+    response = client.post("/api/org-admin/cards/replenishments", json={"requested_cards": 5})
+    assert response.status_code in {401, 404, 409}
+    for action in (
+        lambda: create_portal_replenishment_request(
+            db, org=org, requested_by=admin, requested_cards=5,
+            requested_year=year, notes=None, idempotency_key="inactive-portal-request",
+        ),
+        lambda: ensure_recharge_request_batch(db, historical_order.id),
+        lambda: allocate_next_card(db, org.id, year),
+    ):
+        with pytest.raises(HTTPException) as error:
+            action()
+        assert error.value.status_code == 409
+        assert "inattiva" in error.value.detail.lower()
+        db.rollback()
+    assert db.query(RechargeRequest).filter_by(association_id=org.id).count() == 1
+    assert db.query(CardBatch).filter_by(org_id=org.id).count() == 0
+
+    org.is_active = True
+    db.commit()
+    assert ensure_recharge_request_batch(db, historical_order.id) is not None
+    db.commit()
 
 
 def test_portal_replenishment_creates_complete_lot_debt_and_notification(client, db):

@@ -4,10 +4,11 @@ from datetime import datetime, timedelta
 from fastapi import Request, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import settings
 from app.log_redaction import hash_identifier
-from app.models import AdminMfaFactor, AdminRole, AdminUser, OrgAdminSession
+from app.models import AdminMfaFactor, AdminRole, AdminUser, Organization, OrgAdminSession
 from app.utils import generate_token, hash_token
 
 ORG_ADMIN_SESSION_COOKIE = "org_admin_session"
@@ -18,6 +19,17 @@ SESSION_TOUCH_INTERVAL = timedelta(minutes=5)
 class AuthenticatedOrgAdmin:
     admin: AdminUser
     session: OrgAdminSession
+
+
+def org_admin_access_conditions() -> tuple[ColumnElement[bool], ...]:
+    return (
+        AdminUser.role == AdminRole.ORG_ADMIN,
+        AdminUser.is_active.is_(True),
+        AdminUser.deleted_at.is_(None),
+        AdminUser.organization.has(
+            Organization.is_active.is_(True) & Organization.deleted_at.is_(None)
+        ),
+    )
 
 
 def _cookie_secure() -> bool:
@@ -132,9 +144,7 @@ def resolve_org_admin_session(
             OrgAdminSession.token_hash == hash_token(raw_token),
             OrgAdminSession.expires_at > now,
             OrgAdminSession.revoked_at.is_(None),
-            AdminUser.role == AdminRole.ORG_ADMIN,
-            AdminUser.is_active.is_(True),
-            AdminUser.deleted_at.is_(None),
+            *org_admin_access_conditions(),
             or_(
                 OrgAdminSession.mfa_verified_at.isnot(None),
                 ~db.query(AdminMfaFactor.id)

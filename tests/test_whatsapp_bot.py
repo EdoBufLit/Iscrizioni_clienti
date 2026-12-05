@@ -37,6 +37,32 @@ def _create_org(db, *, name: str, slug: str) -> Organization:
     return org
 
 
+def test_whatsapp_order_closed_if_association_becomes_inactive(client, db, monkeypatch):
+    org = _create_org(db, name="Club sospeso", slug="club-sospeso")
+    wa_from = "whatsapp:+39333" + str(uuid.uuid4().int % 10_000_000).zfill(7)
+    monkeypatch.setattr(whatsapp_bot_service.whatsapp_bot_rate_limiter, "check", lambda _key: None)
+    notifications = []
+    monkeypatch.setattr(whatsapp_bot_service, "send_telegram_message", notifications.append)
+
+    def reply(message):
+        response = client.post("/api/whatsapp/bot", json={"from": wa_from, "body": message})
+        assert response.status_code == 200
+        return response.json()["reply"].lower()
+
+    assert "quale associazione" in reply("ordino tessere")
+    assert "quante tessere" in reply(org.slug)
+    assert "nota" in reply("100")
+    org.is_active = False
+    db.commit()
+    assert "non è attiva" in reply("no")
+    assert db.query(RechargeRequest).filter_by(association_id=org.id).count() == 0
+    assert db.query(CardBatch).filter_by(org_id=org.id).count() == 0
+    assert notifications == []
+
+    assert "quale associazione" in reply("ordino tessere")
+    assert "non ho trovato" in reply(org.slug)
+
+
 def test_whatsapp_bot_creates_recharge_request_after_candidate_selection(
     client,
     db,

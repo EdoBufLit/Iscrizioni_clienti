@@ -542,7 +542,9 @@ def maybe_fulfill_member_card(
         or getattr(payment, "membership_year", None)
         or as_rome_datetime().year
     )
-    lock_card_allocation(db, org_id=org.id, year=int(allocation_year))
+    org = lock_card_allocation(db, org_id=org.id, year=int(allocation_year))
+    if not org.is_active or org.deleted_at is not None:
+        return FulfillmentResult(issued_card=False, reason="organization_inactive")
     if payment is not None and payment.id is not None:
         db.query(MembershipPayment).filter(MembershipPayment.id == payment.id).with_for_update().first()
     member = _lock_member_for_fulfillment(db, member)

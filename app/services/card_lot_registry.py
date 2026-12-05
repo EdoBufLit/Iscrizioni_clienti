@@ -457,7 +457,7 @@ def ensure_recharge_request_batch(db: Session, recharge_request_id: int) -> Card
 
     # Same domain/order as allocation and settings changes. Refresh the
     # calendar exception after acquiring the lock, including reused sessions.
-    org = lock_card_allocation(db, org.id, int(recharge_request.requested_year))
+    org = lock_card_allocation(db, org.id, int(recharge_request.requested_year), require_active=True)
 
     central_scope = get_assonam_central_scope(db)
     if central_scope is None:

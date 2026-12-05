@@ -10,6 +10,7 @@ import {
   rejectSuperAdminAffiliation,
   requestChangesSuperAdminAffiliation,
   reviewSuperAdminAffiliationDocument,
+  stepUpSuperAdmin,
   type AffiliationDraftDocument,
   type SuperAdminAffiliationDetail,
   type SuperAdminAffiliationListItem,
@@ -18,6 +19,7 @@ import {
 } from "../../lib/api";
 import AsyncActionButton, { type AsyncActionState } from "../../components/ui/AsyncActionButton";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import ModalShell from "../../components/ui/ModalShell";
 import PromptModal from "../../components/ui/PromptModal";
 import Skeleton from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
@@ -88,6 +90,8 @@ const SuperAdminAffiliations = () => {
   const [actionStates, setActionStates] = useState<Record<string, AsyncActionState>>({});
   const [modalActionState, setModalActionState] = useState<AsyncActionState>("idle");
   const [modalError, setModalError] = useState("");
+  const [verification, setVerification] = useState<{ successMessage: string; run: () => Promise<void> } | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
     description: string;
@@ -221,6 +225,8 @@ const SuperAdminAffiliations = () => {
     }
     setConfirmModal(null);
     setPromptModal(null);
+    setVerification(null);
+    setVerificationCode("");
     setModalError("");
     setModalActionState("idle");
   };
@@ -237,11 +243,21 @@ const SuperAdminAffiliations = () => {
       window.setTimeout(() => {
         setConfirmModal(null);
         setPromptModal(null);
+        setVerification(null);
+        setVerificationCode("");
         setModalError("");
         setModalActionState("idle");
       }, 900);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Operazione non riuscita";
+      if (message === "Recent MFA verification required") {
+        setConfirmModal(null);
+        setPromptModal(null);
+        setVerification({ successMessage, run: fn });
+        setVerificationCode("");
+        setModalActionState("idle");
+        return;
+      }
       setError(message);
       setModalError(message);
       setModalActionState("error");
@@ -282,14 +298,23 @@ const SuperAdminAffiliations = () => {
     });
   };
 
-  const onVerifyPayment = async () => {
+  const onChangePayment = (verified: boolean) => {
     if (!detail) return;
-    await runInlineAction("verify-payment", "Pagamento manuale verificato.", async () => {
-      await verifySuperAdminAffiliationPayment(detail.id, {
-        verified: true,
-        notes: "Pagamento manuale verificato da super admin",
-      });
-      await refreshAll();
+    const suspendsAccess = detail.status === "approved" && !detail.activation_pending;
+    setConfirmModal({
+      title: verified ? "Conferma l’incasso" : "Rimetti il pagamento in sospeso",
+      description: verified
+        ? "Conferma dopo aver controllato che il pagamento sia stato ricevuto. L’accesso si abilita dalla pratica approvata."
+        : suspendsAccess
+          ? "Il pagamento tornerà in sospeso e l’associazione sarà disattivata finché non verificherai di nuovo l’incasso e abiliterai l’accesso."
+          : "Il pagamento tornerà in sospeso. Potrai confermarlo dopo aver verificato l’incasso.",
+      confirmLabel: verified ? "Conferma incasso" : "Rimetti in sospeso",
+      tone: verified ? "brand" : "danger",
+      onConfirm: async () =>
+        runModalAction(verified ? "Pagamento verificato." : "Pagamento rimesso in sospeso.", async () => {
+          await verifySuperAdminAffiliationPayment(detail.id, { verified });
+          await refreshAll();
+        }),
     });
   };
 
@@ -314,7 +339,7 @@ const SuperAdminAffiliations = () => {
     setConfirmModal({
       title: "Approva affiliazione",
       description: paymentConfirmed
-        ? "L’associazione e l’account Org Admin saranno attivati. Il referente riceverà l’invito via email."
+        ? "L’associazione e l’account Org Admin saranno predisposti. Potrai abilitarli da questa pratica."
         : "L’associazione e l’account Org Admin resteranno disattivati. Dopo aver verificato il pagamento, potrai abilitare l’accesso da questa pratica.",
       confirmLabel: "Approva pratica",
       tone: "brand",
@@ -557,6 +582,7 @@ const SuperAdminAffiliations = () => {
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-tighter ring-1 ring-inset ${status.tone}`}>
                           {status.label}
                         </span>
+                        {item.activation_pending && <p className="mt-1 text-xs text-neutral-500">Accesso da abilitare</p>}
                       </td>
                       <td className="px-4 py-4">
                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-tighter ring-1 ring-inset ${payment.tone}`}>
@@ -805,18 +831,16 @@ const SuperAdminAffiliations = () => {
                         Elimina Bozza
                       </button>
                     )}
-                    {detail.status !== "draft" && detail.status !== "rejected" && !paymentConfirmed &&
+                    {detail.status !== "draft" && detail.status !== "rejected" && detail.payment_status !== "paid" &&
                       (detail.payment_method === "bank_transfer" || detail.payment_method === "cash") && (
-                      <AsyncActionButton
+                      <button
+                        type="button"
                         className="w-full rounded-xl border border-amber-100 bg-amber-50 py-3 text-[10px] font-bold uppercase tracking-widest text-amber-700 hover:bg-amber-500 hover:text-white"
                         disabled={actionLoading}
-                        state={actionStates["verify-payment"] ?? "idle"}
-                        idleLabel="Conferma pagamento"
-                        loadingLabel="Verifica..."
-                        successLabel="Pagamento verificato"
-                        errorLabel="Errore"
-                        onClick={onVerifyPayment}
-                      />
+                        onClick={() => onChangePayment(!paymentConfirmed)}
+                      >
+                        {paymentConfirmed ? "Rimetti il pagamento in sospeso" : "Conferma pagamento"}
+                      </button>
                     )}
                     <div className={`grid gap-3 w-full mt-2 ${detail.can_approve ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"}`}>
                       {detail.status !== "draft" && detail.status !== "approved" && detail.status !== "rejected" && (
@@ -864,6 +888,7 @@ const SuperAdminAffiliations = () => {
         confirmLabel={confirmModal?.confirmLabel ?? "Conferma"}
         tone={confirmModal?.tone ?? "brand"}
         confirmState={modalActionState}
+        errorMessage={modalError}
         onClose={closeModalState}
         onConfirm={() => {
           if (confirmModal) {
@@ -888,6 +913,34 @@ const SuperAdminAffiliations = () => {
           }
         }}
       />
+      {verification && (
+        <ModalShell
+          open
+          title="Verifica di sicurezza"
+          description="Inserisci un codice MFA o di recupero per completare l’operazione."
+          onClose={closeModalState}
+        >
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const code = verificationCode.trim();
+            if (code && modalActionState === "idle") {
+              void runModalAction(verification.successMessage, async () => {
+                await stepUpSuperAdmin(code);
+                setVerificationCode("");
+                await verification.run();
+              });
+            }
+          }}>
+            <label htmlFor="affiliation-mfa-code" className="text-sm font-semibold">Codice MFA o di recupero</label>
+            <input id="affiliation-mfa-code" className="theme-input mt-2 w-full" autoComplete="one-time-code"
+              value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} />
+            {modalError && <p className="mt-3 text-sm text-red-700" role="alert">{modalError}</p>}
+            <button type="submit" className="btn-primary mt-4" disabled={!verificationCode.trim() || modalActionState !== "idle"}>
+              Verifica codice
+            </button>
+          </form>
+        </ModalShell>
+      )}
     </div>
   );
 };

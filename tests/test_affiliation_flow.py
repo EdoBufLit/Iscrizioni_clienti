@@ -349,7 +349,7 @@ def test_super_admin_affiliations_summary_uses_filtered_dataset_not_page(client,
     }
 
 
-def test_affiliation_approve_requires_docs_and_payment_verification(client, db, drain_email_outbox, monkeypatch):
+def test_affiliation_requires_document_review_and_manual_activation(client, db, drain_email_outbox, monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_MODE", "test", raising=False)
     monkeypatch.setattr(settings, "ASSONAM_WHATSAPP_BOT_NUMBER", "+390299914307", raising=False)
     email = f"draft-approve-{uuid.uuid4().hex[:10]}@example.com"
@@ -405,6 +405,18 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
     assert verify_payment.status_code == 200, verify_payment.text
     assert verify_payment.json()["payment_status"] == "verified"
 
+    payment_route = f"/api/super-admin/affiliations/{application_id}/payment/verify"
+    for _ in range(2):
+        reset = client.post(payment_route, json={"verified": False})
+        assert reset.status_code == 200, reset.text
+        assert reset.json()["payment_status"] == "payment_under_review"
+    assert db.get(AffiliationApplication, application_id).payment_verified_at is None
+    transitions = db.query(AffiliationEvent).filter_by(
+        application_id=application_id, event_type="payment_reviewed"
+    ).order_by(AffiliationEvent.id).all()
+    assert [event.payload_json["verified"] for event in transitions] == [True, False]
+
+    assert client.post(payment_route, json={"verified": True}).status_code == 200
     clear_captured_emails()
     approve_response = client.post(
         f"/api/super-admin/affiliations/{application_id}/approve",
@@ -415,6 +427,7 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
     assert approve_payload["status"] == "approved"
     assert approve_payload["approved_org_id"]
     assert approve_payload["org_admin_id"]
+    assert approve_payload["activation_pending"] is True
 
     organization = (
         db.query(Organization)
@@ -422,6 +435,11 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
         .first()
     )
     assert organization is not None
+    assert organization.is_active is False
+    assert client.get(f"/api/organizations/{organization.slug}").status_code == 404
+    assert db.query(EmailOutbox).filter_by(to_email=email).count() == 0
+    enabled = client.post(f"/api/super-admin/affiliations/{application_id}/activate")
+    assert enabled.status_code == 200, enabled.text
     public_detail = client.get(f"/api/organizations/{organization.slug}")
     assert public_detail.status_code == 200, public_detail.text
     assert public_detail.json()["description"] is None
@@ -435,6 +453,7 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
         .first()
     )
     assert org_admin is not None
+    assert org_admin.is_active is True
     assert (org_admin.email or "").lower() == email.lower()
 
     drain_email_outbox()
@@ -447,6 +466,15 @@ def test_affiliation_approve_requires_docs_and_payment_verification(client, db, 
     assert invite["attachments"][0]["filename"] == "guida-assonam-area-admin.pdf"
     assert invite["attachments"][0]["content_type"] == "application/pdf"
     assert invite["attachments"][0]["size"] > 1000
+
+    reset = client.post(payment_route, json={"verified": False})
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["activation_pending"] is True
+    assert client.get(f"/api/organizations/{organization.slug}").status_code == 404
+    assert client.post(f"/api/super-admin/affiliations/{application_id}/activate").status_code == 409
+    db.expire_all()
+    assert org_admin.is_active is False
+    assert db.get(AffiliationApplication, application_id).payment_verified_at is None
 
 
 def test_affiliation_draft_reports_video_ready_when_latest_job_failed_but_file_exists(
@@ -714,12 +742,7 @@ def test_approved_unpaid_affiliation_requires_explicit_activation(
         json={"org_id": org_id, "email": "altro-referente@example.com"},
     ).status_code == 409
     drain_email_outbox()
-    [approval_email] = [message for message in get_captured_emails() if message["to"] == email]
-    assert "accesso in sospeso" in approval_email["subject"]
-    if method == "bank_transfer":
-        assert iban in approval_email["text_body"]
-        assert f"AFFILIAZIONE ASSONAM - AFF-{application_id:06d}" in approval_email["text_body"]
-    assert "/auth/verify" not in approval_email["text_body"]
+    assert all(message["to"] != email for message in get_captured_emails())
     assert client.post("/api/org-admin/auth/magic-link", data={"email": email}).status_code == 200
     assert db.query(EmailOutbox).filter_by(email_type="org_admin_magic_link", to_email=email).count() == 0
 

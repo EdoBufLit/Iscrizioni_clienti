@@ -17,10 +17,12 @@ from app.models import (
     AnnualMembershipTermStatus,
     Member,
     MembershipType,
+    Organization,
     TemporaryMembershipPurchase,
 )
 from app.services.annual_memberships import ROME_TIMEZONE, annual_membership_valid_through, as_rome_datetime
 from app.services.member_activity import (
+    MEMBER_INACTIVE_REASON_ASSOCIATION,
     MEMBER_INACTIVE_REASON_DELETED,
     MEMBER_INACTIVE_REASON_EXPIRED,
     MEMBER_INACTIVE_REASON_NOT_APPROVED,
@@ -264,6 +266,14 @@ def resolve_card_verification_membership(
         and member.card_year == payload["card_year"]
         and resolve_card_namespace(member) == namespace
     )
+    org_active = db.query(Organization.id).filter(
+        Organization.id == payload["org_id"],
+        Organization.is_active.is_(True),
+        Organization.deleted_at.is_(None),
+    ).first()
+    if org_active is None:
+        snapshot = temporary if temporary is not None and not current_annual_identity else term
+        return member, snapshot, MEMBER_INACTIVE_REASON_ASSOCIATION
     if temporary is not None and not current_annual_identity:
         checked_utc = checked_at.replace(tzinfo=timezone.utc) if checked_at.tzinfo is None else checked_at.astimezone(timezone.utc)
         expires = temporary.valid_until

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.log_redaction import redact_for_log
 from app.db import SessionLocal
-from app.models import EmailOutbox, EmailOutboxStatus, Member
+from app.models import AdminUser, EmailOutbox, EmailOutboxStatus, Member, Organization
 from app.services.email_sender import build_sender_payload
 from app.utils import (
     PermanentEmailDeliveryError,
@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 
 _RETRY_SCHEDULE_SECONDS = [30, 60, 120, 300, 600, 1200, 1800]
 _PERMANENT_FAILURE_DELAY = timedelta(days=3650)
+_CENTRAL_NOTIFICATION_TYPES = {
+    "affiliation_application_submitted",
+    "card_replenishment_requested",
+}
 
 
 @dataclass(frozen=True)
@@ -40,8 +44,8 @@ class ClaimedEmailOutboxJob:
     dedupe_key: str | None
 
 
-class MarketingConsentSuppressedError(Exception):
-    """Internal control flow: a queued campaign lost delivery authorization."""
+class EmailDeliverySuppressedError(Exception):
+    """A queued message is no longer authorized for delivery."""
 
 
 def utcnow_aware() -> datetime:
@@ -175,7 +179,10 @@ def enqueue_email(
             .first()
         )
         if existing is not None:
-            if existing.status != EmailOutboxStatus.SENT.value:
+            if existing.status not in {
+                EmailOutboxStatus.SENT.value,
+                EmailOutboxStatus.SUPPRESSED.value,
+            }:
                 existing.to_email = normalized_email
                 existing.subject = subject.strip()
                 existing.email_type = email_type.strip()
@@ -444,15 +451,86 @@ def _apply_post_failure_effects(
     )
 
 
+def _positive_id(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        normalized = int(value)
+    except ValueError:
+        return None
+    return normalized if normalized > 0 else None
+
+
+def _check_organization_delivery_scope(
+    email_type: str, meta: dict[str, Any], association: dict[str, Any] | None
+) -> None:
+    if email_type == "affiliation_approved_pending_activation":
+        raise EmailDeliverySuppressedError("affiliation_pending_activation")
+    if email_type in _CENTRAL_NOTIFICATION_TYPES:
+        return
+
+    association = association or {}
+    scoped_values = (
+        meta.get("org_id"),
+        meta.get("association_id"),
+        meta.get("inviter_org_id"),
+        association.get("id"),
+    )
+    org_ids = {
+        org_id for value in scoped_values if (org_id := _positive_id(value)) is not None
+    }
+    member_id = _positive_id(meta.get("member_id"))
+    admin_id = _positive_id(meta.get("admin_id"))
+    if not org_ids and member_id is None and admin_id is None:
+        return
+
+    with SessionLocal() as db:
+        if member_id is not None:
+            member_org_id = db.query(Member.org_id).filter(Member.id == member_id).scalar()
+            if member_org_id is not None:
+                org_ids.add(member_org_id)
+        if admin_id is not None:
+            admin_org_id = db.query(AdminUser.org_id).filter(AdminUser.id == admin_id).scalar()
+            if admin_org_id is not None:
+                org_ids.add(admin_org_id)
+        if not org_ids:
+            return
+
+        active_org_ids = {
+            org_id
+            for (org_id,) in db.query(Organization.id).filter(
+                Organization.id.in_(org_ids),
+                Organization.is_active.is_(True),
+                Organization.deleted_at.is_(None),
+            )
+        }
+        if org_ids != active_org_ids:
+            raise EmailDeliverySuppressedError("inactive_association")
+
+
 def _send_claimed_job(job: ClaimedEmailOutboxJob) -> str:
     payload = job.payload_json or {}
+    meta = payload.get("meta")
+    if not isinstance(meta, dict):
+        meta = {}
+    sender = payload.get("sender")
+    sender_mode = "system"
+    association = None
+    reply_to = None
+    if isinstance(sender, dict):
+        sender_mode = str(sender.get("mode") or "system")
+        association = sender.get("association")
+        reply_to = sender.get("reply_to")
+    _check_organization_delivery_scope(
+        job.email_type, meta, association if isinstance(association, dict) else None
+    )
+
     if job.email_type == "association_campaign":
-        meta = payload.get("meta") if isinstance(payload, dict) else None
-        member_id = meta.get("member_id") if isinstance(meta, dict) else None
-        org_id = meta.get("org_id") if isinstance(meta, dict) else None
+        member_id = _positive_id(meta.get("member_id"))
+        org_id = _positive_id(meta.get("org_id"))
         raw_purpose = (
             str(meta.get("communication_purpose") or "").strip().lower()
-            if isinstance(meta, dict) and "communication_purpose" in meta
+            if "communication_purpose" in meta
             else None
         )
         # Queued rows created before purpose-aware campaigns have no purpose
@@ -465,43 +543,28 @@ def _send_claimed_job(job: ClaimedEmailOutboxJob) -> str:
         )
         allowed = False
         if member_id is not None and org_id is not None:
-            try:
-                normalized_member_id = int(member_id)
-                normalized_org_id = int(org_id)
-            except (TypeError, ValueError):
-                normalized_member_id = 0
-                normalized_org_id = 0
-            if normalized_member_id > 0 and normalized_org_id > 0:
-                with SessionLocal() as db:
-                    member_query = db.query(Member).filter(
-                        Member.id == normalized_member_id,
-                        Member.org_id == normalized_org_id,
-                        Member.deleted_at.is_(None),
+            with SessionLocal() as db:
+                member_query = db.query(Member).filter(
+                    Member.id == member_id,
+                    Member.org_id == org_id,
+                    Member.deleted_at.is_(None),
+                )
+                if requires_marketing_consent:
+                    member_query = member_query.filter(
+                        Member.marketing_email_consent.is_(True)
                     )
-                    if requires_marketing_consent:
-                        member_query = member_query.filter(
-                            Member.marketing_email_consent.is_(True)
-                        )
-                    member = member_query.first()
-                    allowed = bool(
-                        member is not None
-                        and (member.email or "").strip().lower()
-                        == (job.to_email or "").strip().lower()
-                    )
+                member = member_query.first()
+                allowed = bool(
+                    member is not None
+                    and (member.email or "").strip().lower()
+                    == (job.to_email or "").strip().lower()
+                )
         if not allowed:
-            raise MarketingConsentSuppressedError("marketing_consent_withdrawn")
+            raise EmailDeliverySuppressedError("marketing_consent_withdrawn")
     text_body = str(payload.get("text_body") or "").strip()
     html_body = payload.get("html_body")
     inline_images = _deserialize_inline_images(payload.get("inline_images"))
     attachments = _deserialize_attachments(payload.get("attachments"))
-    sender = payload.get("sender") if isinstance(payload, dict) else None
-    sender_mode = "system"
-    association = None
-    reply_to = None
-    if isinstance(sender, dict):
-        sender_mode = str(sender.get("mode") or "system")
-        association = sender.get("association")
-        reply_to = sender.get("reply_to")
     if not text_body:
         raise PermanentEmailDeliveryError("Email payload missing text_body")
     return send_email_via_transport_low_level(
@@ -541,16 +604,18 @@ def process_outbox_once(limit: int | None = None) -> dict[str, int]:
                 job.attempts,
                 provider_message_id,
             )
-        except MarketingConsentSuppressedError:
+        except EmailDeliverySuppressedError as exc:
+            reason = str(exc)
             with SessionLocal() as db:
-                mark_suppressed(db, job.id)
+                mark_suppressed(db, job.id, reason=reason)
                 db.commit()
             stats["suppressed"] += 1
             logger.info(
-                "email_worker_result outbox_id=%s type=%s attempts=%s result=suppressed reason=marketing_consent_withdrawn",
+                "email_worker_result outbox_id=%s type=%s attempts=%s result=suppressed reason=%s",
                 job.id,
                 job.email_type,
                 job.attempts,
+                reason,
             )
         except RetryableEmailDeliveryError as exc:
             next_retry_at = compute_backoff(job.attempts)

@@ -434,7 +434,16 @@ def resolve_campaign_recipients(
     )
 
 
+def require_active_organization_for_email(organization: Organization) -> None:
+    if not organization.is_active or organization.deleted_at is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="L'associazione non è attiva. L'invio di email è sospeso.",
+        )
+
+
 def ensure_campaign_is_sendable(organization: Organization) -> None:
+    require_active_organization_for_email(organization)
     if not bool(getattr(organization, "communications_enabled", False)):
         raise HTTPException(
             status_code=409,
@@ -623,6 +632,7 @@ def send_test_email_now(
     to_email: str,
     requested_by_user_id: int | None = None,
 ) -> str:
+    require_active_organization_for_email(organization)
     normalized_email = _normalize_email(to_email)
     if normalized_email is None:
         raise HTTPException(status_code=422, detail="Email destinatario non valida.")

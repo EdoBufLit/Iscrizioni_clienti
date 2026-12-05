@@ -31,9 +31,11 @@ def _utc(value: datetime | None = None) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
-def _lock_payment(db: Session, payment: MembershipPayment) -> MembershipPayment:
+def _lock_payment(
+    db: Session, payment: MembershipPayment, *, require_active: bool = False
+) -> MembershipPayment:
     year = payment.reserved_card_year or payment.membership_year or _utc().year
-    lock_card_allocation(db, payment.org_id, int(year))
+    lock_card_allocation(db, payment.org_id, int(year), require_active=require_active)
     db.flush()
     if payment.id is None:
         raise ValueError("Payment must be persisted before reserving a card")
@@ -59,7 +61,7 @@ def _require_reserved_year_open(allocation: CardAllocationResult, now: datetime 
 
 def reserve_payment_card(db: Session, payment: MembershipPayment, *, now: datetime | None = None) -> CardAllocationResult:
     """Reserve under the allocation lock; caller commits BEFORE contacting SumUp."""
-    payment = _lock_payment(db, payment)
+    payment = _lock_payment(db, payment, require_active=True)
     if payment.reservation_state == "held":
         allocation = _allocation(payment)
         _require_reserved_year_open(allocation, now)
@@ -102,7 +104,7 @@ def find_member_paid_reservation(db: Session, member_id: int, year: int | None =
 
 def reserved_payment_allocation(db: Session, payment: MembershipPayment, *, now: datetime | None = None) -> CardAllocationResult | None:
     """Consume the exact paid hold within the member/term assignment transaction."""
-    payment = _lock_payment(db, payment)
+    payment = _lock_payment(db, payment, require_active=True)
     if payment.reservation_state != "held":
         return None
     if payment.status not in PAID_STATUSES:

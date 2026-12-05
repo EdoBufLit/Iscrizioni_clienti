@@ -38,11 +38,14 @@ def _resolve_frontend_base_url(request: Request | None = None) -> str:
 def _list_active_org_admins(db: Session, org_id: int) -> list[AdminUser]:
     return (
         db.query(AdminUser)
+        .join(Organization, Organization.id == AdminUser.org_id)
         .filter(
             AdminUser.org_id == org_id,
             AdminUser.role == AdminRole.ORG_ADMIN,
             AdminUser.is_active.is_(True),
             AdminUser.deleted_at.is_(None),
+            Organization.is_active.is_(True),
+            Organization.deleted_at.is_(None),
         )
         .order_by(AdminUser.id.asc())
         .all()

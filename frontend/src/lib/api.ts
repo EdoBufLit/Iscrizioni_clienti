@@ -6126,6 +6126,7 @@ export type SuperAdminAffiliationListItem = {
   submitted_at: string | null;
   created_at: string | null;
   can_approve: boolean;
+  activation_pending?: boolean;
 };
 
 export type SuperAdminAffiliationsResponse = {
@@ -6200,7 +6201,7 @@ export async function reviewSuperAdminAffiliationDocument(
 export async function verifySuperAdminAffiliationPayment(
   applicationId: number,
   payload: { verified: boolean; notes?: string | null },
-): Promise<{ ok: boolean; payment_status: string; can_approve: boolean }> {
+): Promise<{ ok: boolean; payment_status: string; can_approve: boolean; activation_pending: boolean }> {
   const res = await fetch(`/api/super-admin/affiliations/${applicationId}/payment/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

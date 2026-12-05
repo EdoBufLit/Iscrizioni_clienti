@@ -4,13 +4,16 @@ import logging
 import re
 import time
 from collections import defaultdict
+from datetime import datetime
 from threading import Lock
 
+from fastapi import HTTPException
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Organization, RechargeRequest, WhatsAppSession
+from app.services.card_allocation import lock_card_allocation
 from app.services.card_lot_registry import ensure_recharge_request_batch
 from app.services.card_replenishments import (
     BILLING_STATUS_UNPAID,
@@ -209,6 +212,7 @@ def _lookup_associations(db: Session, raw_query: str) -> list[Organization]:
     slug_query = _slugify(query)
     base_filters = [
         Organization.deleted_at.is_(None),
+        Organization.is_active.is_(True),
     ]
 
     exact_matches = (
@@ -358,22 +362,33 @@ def _handle_order_notes(
     message: str,
 ) -> str:
     data = dict(session.data or {})
-    association_name = _normalize_text(str(data.get("association_name") or ""))
+    association_id = data.get("association_id")
     requested_cards = data.get("requested_cards")
-    if not association_name or not isinstance(requested_cards, int):
+    if not isinstance(association_id, int) or not isinstance(requested_cards, int):
         _reset_session(session)
         return "Non ho recuperato i dati della richiesta. Scrivi di nuovo: ordino tessere."
 
+    requested_year = datetime.utcnow().year
+    try:
+        association = lock_card_allocation(db, association_id, requested_year, require_active=True)
+    except HTTPException as exc:
+        if exc.status_code not in (404, 409):
+            raise
+        _reset_session(session)
+        return "L'associazione non è attiva. Contatta la segreteria ASSONAM per richiedere nuove tessere."
+
+    association_name = association.name
     notes = _normalize_text(message)
     if _normalized_lower(message) in NO_NOTES_VALUES:
         notes = None
 
     recharge_request = RechargeRequest(
-        association_id=int(data["association_id"]) if data.get("association_id") else None,
+        association_id=association.id,
         association_name=association_name,
         requester_whatsapp=wa_from,
         requester_profile_name=_normalize_text(profile_name) or None,
         requested_cards=requested_cards,
+        requested_year=requested_year,
         notes=notes,
         source=WHATSAPP_SOURCE,
         unit_price_cents=CARD_REPLENISHMENT_UNIT_PRICE_CENTS,

@@ -316,7 +316,7 @@ def test_missing_reason_future_date_and_inactive_org_are_rejected(client, accoun
     }).status_code == 422
     org.deleted_at = datetime.utcnow()
     db.commit()
-    assert client.get(f"{PREFIX}/receipts").status_code == 403
+    assert client.get(f"{PREFIX}/receipts").status_code == 401
 
 
 def test_pending_online_checkout_blocks_another_collection(client, accounting):

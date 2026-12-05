@@ -178,10 +178,10 @@ def test_session_revoked_while_waiting_for_renewal_lock_cannot_issue_card(db, mo
     member, _ = _build_member_and_source(db, org=org, year=2026, card_no=97011)
     batch = _stock(db, org, 2027)
     original_lock = renewals.lock_card_allocation
-    def concurrent_reset(session, org_id, year):
+    def concurrent_reset(session, org_id, year, **kwargs):
         session.execute(update(Member).where(Member.id == member.id)
             .values(auth_version=Member.auth_version + 1).execution_options(synchronize_session=False))
-        original_lock(session, org_id, year)
+        return original_lock(session, org_id, year, **kwargs)
     monkeypatch.setattr(renewals, 'lock_card_allocation', concurrent_reset)
     with pytest.raises(HTTPException) as revoked:
         request_renewal(db, member=member, now=datetime(2027, 1, 2))

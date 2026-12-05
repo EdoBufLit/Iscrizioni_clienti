@@ -168,7 +168,7 @@ def test_foreign_member_run_and_other_actor_are_rejected(client, tenant):
     login(client, db, admin)
     org.is_active = False
     db.commit()
-    assert client.get(f"{PREFIX}/{run['id']}").status_code == 403
+    assert client.get(f"{PREFIX}/{run['id']}").status_code == 401
     assert client.get(PREFIX).status_code == 403
     assert client.post(f"{PREFIX}/{run['id']}/execute", json={"request_key": uuid.uuid4().hex}).status_code == 403
     assert db.query(EmailOutbox).count() == 0

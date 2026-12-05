@@ -404,7 +404,7 @@ def _build_affiliation_submit_response(
         "next_steps": [
             "Richiesta inviata",
             message,
-            "Riceverai email alla conferma",
+            "Riceverai l’invito dopo l’abilitazione dell’accesso",
         ],
         "latest_video_job": serialize_video_job(latest_video_job),
         "application": _serialize_affiliation(
@@ -817,44 +817,6 @@ def _queue_affiliation_submission_notification(
     )
 
 
-def _queue_affiliation_approved_pending_email(db: Session, application: AffiliationApplication) -> None:
-    title = "Affiliazione approvata · accesso in sospeso"
-    body = (
-        "La tua richiesta di affiliazione è stata approvata. "
-        "Riceverai l’invito per l’Area amministratore quando la segreteria avrà verificato "
-        "il pagamento e abilitato l’accesso. "
-        "La quota annuale comprende esclusivamente l’uso della piattaforma per il tesseramento digitale."
-    )
-    details = []
-    if application.payment_amount_cents > 0:
-        amount = f"{application.payment_amount_cents / 100:.2f}".replace(".", ",")
-        currency = settings.AFFILIATION_FEE_CURRENCY or "EUR"
-        details.append(("Quota annuale", f"{amount} {currency}"))
-    if (
-        application.payment_method == AffiliationPaymentMethod.BANK_TRANSFER.value
-        and settings.AFFILIATION_BANK_IBAN.strip()
-    ):
-        reference = _payment_reference_code(application)
-        details.extend([
-            ("IBAN ASSONAM", settings.AFFILIATION_BANK_IBAN),
-            ("Causale", f"{settings.AFFILIATION_BANK_CAUSALE_PREFIX} - {reference}"),
-        ])
-    enqueue_email(
-        db,
-        email_type="affiliation_approved_pending_activation",
-        to_email=application.applicant_email,
-        subject=title,
-        payload=build_email_payload(
-            text_body="\n\n".join([body, *(f"{label}: {value}" for label, value in details)]),
-            html_body=build_system_email_html(
-                title=title, body=body, organization_name=application.organization_name, details=details
-            ),
-            meta={"application_id": application.id},
-        ),
-        priority=1,
-    )
-
-
 def _serialize_affiliation(
     application: AffiliationApplication,
     *,
@@ -1001,7 +963,6 @@ def _invite_org_admin(
     *,
     admin: AdminUser,
     organization_name: str,
-    activation_deferred: bool = False,
 ) -> None:
     token_str = generate_token()
     token = OrgAdminToken(
@@ -1019,11 +980,7 @@ def _invite_org_admin(
         db,
         email_type="affiliation_approved_org_admin_invite",
         to_email=admin.email,
-        subject=(
-            "Accesso amministratore ASSONAM attivato"
-            if activation_deferred
-            else "Affiliazione approvata - accesso amministratore"
-        ),
+        subject="Affiliazione approvata · accesso amministratore attivato",
         payload=build_org_admin_welcome_email_payload(
             organization_name=organization_name,
             invite_url=invite_url,
@@ -1037,7 +994,6 @@ def _provision_organization_and_admin(
     db: Session,
     *,
     application: AffiliationApplication,
-    is_active: bool,
 ) -> tuple[Organization, AdminUser]:
     applicant_email = (_normalize_text(application.applicant_email) or "").lower()
     if not applicant_email:
@@ -1064,7 +1020,7 @@ def _provision_organization_and_admin(
         country=_normalize_text(application.country) or "Italy",
         email=_normalize_text(application.applicant_email),
         phone=_normalize_text(application.applicant_phone),
-        is_active=is_active,
+        is_active=False,
         auto_approve_signup=False,
     )
     db.add(organization)
@@ -1083,7 +1039,7 @@ def _provision_organization_and_admin(
             password_hash="",
             role=AdminRole.ORG_ADMIN,
             org_id=organization.id,
-            is_active=is_active,
+            is_active=False,
         )
         db.add(admin_user)
         db.flush()
@@ -1113,7 +1069,7 @@ def _provision_organization_and_admin(
         OrgAdminSession.admin_id == existing_admin.id, OrgAdminSession.revoked_at.is_(None)
     ).update({OrgAdminSession.revoked_at: now}, synchronize_session=False)
     existing_admin.org_id = organization.id
-    existing_admin.is_active = is_active
+    existing_admin.is_active = False
     existing_admin.role = AdminRole.ORG_ADMIN
     if not existing_admin.password_hash:
         existing_admin.password_hash = ""
@@ -1137,13 +1093,10 @@ def _enable_affiliation_access(
     org_admin: AdminUser,
     actor_admin_id: int,
 ) -> None:
-    activation_deferred = application.pending_org_admin_id is not None
     organization.is_active = True
     org_admin.is_active = True
     application.pending_org_admin_id = None
-    _invite_org_admin(
-        db, admin=org_admin, organization_name=organization.name, activation_deferred=activation_deferred
-    )
+    _invite_org_admin(db, admin=org_admin, organization_name=organization.name)
 
     referral = application.referral
     if referral is not None and referral.status == ReferralStatus.PENDING.value:
@@ -1165,8 +1118,37 @@ def _enable_affiliation_access(
         db,
         application_id=application.id,
         mode=AffiliationVideoMode.APPROVED.value,
-        payload={"trigger": "activate" if activation_deferred else "approve", "organization_id": organization.id},
+        payload={"trigger": "activate", "organization_id": organization.id},
     )
+
+
+def _pause_affiliation_access(db: Session, application: AffiliationApplication) -> None:
+    organization = (
+        db.get(Organization, application.approved_org_id, with_for_update=True)
+        if application.approved_org_id is not None
+        else None
+    )
+    if organization is None or organization.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="L’associazione della pratica non è disponibile.")
+
+    applicant_email = _normalize_optional_email(application.applicant_email)
+    org_admin = (
+        db.query(AdminUser)
+        .filter(
+            AdminUser.org_id == organization.id,
+            AdminUser.role == AdminRole.ORG_ADMIN,
+            AdminUser.deleted_at.is_(None),
+        )
+        .order_by((func.lower(AdminUser.email) == applicant_email).desc(), AdminUser.is_active.desc(), AdminUser.id)
+        .with_for_update()
+        .first()
+    )
+    if org_admin is None:
+        raise HTTPException(status_code=409, detail="Nessun amministratore da associare alla riattivazione.")
+
+    organization.is_active = False
+    org_admin.is_active = False
+    application.pending_org_admin_id = org_admin.id
 
 
 def _verify_stripe_webhook_signature(raw_payload: bytes, signature_header: str) -> None:
@@ -2161,6 +2143,7 @@ def list_affiliations(
                 "submitted_at": _safe_iso(item.submitted_at),
                 "created_at": _safe_iso(item.created_at),
                 "can_approve": _can_approve(item),
+                "activation_pending": item.pending_org_admin_id is not None,
             }
             for item in items
         ],
@@ -2316,35 +2299,47 @@ def verify_affiliation_payment(
     application = _get_affiliation_for_update(db, application_id)
     if application.status in {
         AffiliationApplicationStatus.DRAFT.value, AffiliationApplicationStatus.REJECTED.value
-    } or (
-        not body.verified
-        and application.status == AffiliationApplicationStatus.APPROVED.value
-        and application.pending_org_admin_id is None
-    ):
+    }:
         raise HTTPException(status_code=409, detail="Il pagamento non è modificabile in questo stato.")
 
     payment_method = (application.payment_method or "").strip().lower()
-    if payment_method not in MANUAL_PAYMENT_METHODS:
+    if payment_method not in MANUAL_PAYMENT_METHODS or application.payment_status == AffiliationPaymentStatus.PAID.value:
         raise HTTPException(
             status_code=400,
             detail="Verifica manuale disponibile solo per bonifico o contanti.",
         )
 
+    payment_status = (
+        AffiliationPaymentStatus.VERIFIED.value
+        if body.verified
+        else AffiliationPaymentStatus.PAYMENT_UNDER_REVIEW.value
+    )
+    pause_access = (
+        not body.verified
+        and application.status == AffiliationApplicationStatus.APPROVED.value
+        and application.pending_org_admin_id is None
+    )
+    if pause_access:
+        _pause_affiliation_access(db, application)
+    elif application.payment_status == payment_status:
+        return {
+            "ok": True,
+            "payment_status": payment_status,
+            "can_approve": _can_approve(application),
+            "activation_pending": application.pending_org_admin_id is not None,
+        }
+
     notes = _normalize_text(body.notes)
     application.reviewed_by_admin_id = admin.id
     application.reviewed_at = datetime.utcnow()
+    application.payment_status = payment_status
 
     if body.verified:
-        application.payment_status = AffiliationPaymentStatus.VERIFIED.value
         application.payment_verified_at = datetime.utcnow()
         application.payment_verified_by_admin_id = admin.id
     else:
-        application.payment_status = AffiliationPaymentStatus.PAYMENT_UNDER_REVIEW.value
         application.payment_verified_at = None
         application.payment_verified_by_admin_id = None
-
-    if notes and application.status != AffiliationApplicationStatus.APPROVED.value:
-        application.review_notes = notes
 
     _record_affiliation_event(
         db,
@@ -2356,6 +2351,7 @@ def verify_affiliation_payment(
             "verified": bool(body.verified),
             "payment_status": application.payment_status,
             "notes": notes,
+            "access_suspended": pause_access,
         },
     )
     db.commit()
@@ -2364,6 +2360,7 @@ def verify_affiliation_payment(
         "ok": True,
         "payment_status": application.payment_status,
         "can_approve": _can_approve(application),
+        "activation_pending": application.pending_org_admin_id is not None,
     }
 
 
@@ -2435,11 +2432,9 @@ def approve_affiliation_application(
             detail="Per approvare serve una pratica in revisione con tutti i documenti verificati.",
         )
 
-    payment_confirmed = _payment_is_ok(application)
     organization, admin_user = _provision_organization_and_admin(
         db,
         application=application,
-        is_active=payment_confirmed,
     )
 
     notes = _normalize_text(body.notes)
@@ -2449,8 +2444,7 @@ def approve_affiliation_application(
     application.reviewed_by_admin_id = admin.id
     application.review_notes = notes
     application.approved_org_id = organization.id
-    if not payment_confirmed:
-        application.pending_org_admin_id = admin_user.id
+    application.pending_org_admin_id = admin_user.id
 
     _record_affiliation_event(
         db,
@@ -2462,14 +2456,9 @@ def approve_affiliation_application(
             "notes": notes,
             "organization_id": organization.id,
             "org_admin_id": admin_user.id,
-            "activation_pending": not payment_confirmed,
+            "activation_pending": True,
         },
     )
-
-    if payment_confirmed:
-        _enable_affiliation_access(db, application, organization, admin_user, admin.id)
-    else:
-        _queue_affiliation_approved_pending_email(db, application)
 
     audit.log_operation(
         db,
@@ -2481,7 +2470,7 @@ def approve_affiliation_application(
         metadata={
             "organization_id": organization.id,
             "org_admin_id": admin_user.id,
-            "activation_pending": not payment_confirmed,
+            "activation_pending": True,
         },
         ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent"),
@@ -2495,7 +2484,7 @@ def approve_affiliation_application(
         "approved_org_id": organization.id,
         "org_admin_id": admin_user.id,
         "organization_slug": organization.slug,
-        "activation_pending": not payment_confirmed,
+        "activation_pending": True,
     }
 
 
@@ -2514,7 +2503,11 @@ def activate_affiliation_access(
     if not _payment_is_ok(application):
         raise HTTPException(status_code=409, detail="Verifica il pagamento prima di abilitare l’accesso.")
 
-    organization = application.approved_organization
+    organization = (
+        db.get(Organization, application.approved_org_id, with_for_update=True)
+        if application.approved_org_id is not None
+        else None
+    )
     org_admin = db.get(AdminUser, application.pending_org_admin_id, with_for_update=True)
     if (
         organization is None

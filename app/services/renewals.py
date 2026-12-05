@@ -298,7 +298,9 @@ def promote_renewal_term(
     term: AnnualMembershipTerm,
     now: datetime | None = None,
 ) -> bool:
-    lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year))
+    org = lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year))
+    if not org.is_active or org.deleted_at is not None:
+        return False
     member = db.query(Member).filter(Member.id == term.member_id).with_for_update().populate_existing().first()
     db.query(AnnualMembershipTerm).filter(AnnualMembershipTerm.id == term.id).with_for_update().populate_existing().one()
     if term.card_no is None or term.card_year is None:
@@ -478,7 +480,7 @@ def request_renewal(
 ) -> RenewalAction:
     require_renewals_open(now=now)
     expected_auth_version = member.auth_version
-    lock_card_allocation(db, member.org_id, as_rome_datetime(now).year)
+    lock_card_allocation(db, member.org_id, as_rome_datetime(now).year, require_active=True)
     locked_member = db.query(Member).filter(Member.id == member.id).with_for_update().populate_existing().one_or_none()
     if locked_member is None or member.auth_version != expected_auth_version:
         raise HTTPException(status_code=401, detail="Sessione scaduta. Accedi nuovamente.")
@@ -681,7 +683,7 @@ def create_renewal_checkout(
     if term.member_id != member.id or term.org_id != member.org_id:
         raise HTTPException(status_code=404, detail="Rinnovo non trovato.")
     expected_auth_version = member.auth_version
-    lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year))
+    lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year), require_active=True)
     locked_member = db.query(Member).filter(Member.id == member.id).with_for_update().populate_existing().one_or_none()
     if locked_member is None or member.auth_version != expected_auth_version:
         raise HTTPException(status_code=401, detail="Sessione scaduta. Accedi nuovamente.")

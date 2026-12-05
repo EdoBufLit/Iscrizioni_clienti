@@ -99,7 +99,9 @@ def _acquire_sqlite_allocation_lock_before_read(db: Session) -> None:
         connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
-def lock_card_allocation(db: Session, org_id: int, year: int) -> Organization:
+def lock_card_allocation(
+    db: Session, org_id: int, year: int, *, require_active: bool = False
+) -> Organization:
     """Lock the complete uniqueness domain until the caller commits/rolls back."""
     if year <= 0:
         raise HTTPException(status_code=400, detail="card_year non valido")
@@ -108,9 +110,14 @@ def lock_card_allocation(db: Session, org_id: int, year: int) -> Organization:
     # the organization before its shared scope, including legacy fallback lots.
     _acquire_allocation_lock(db, domain_id=org_id, year=0)
     db.flush()
-    org = db.query(Organization).filter(Organization.id == org_id).populate_existing().first()
+    query = db.query(Organization).filter(Organization.id == org_id).populate_existing()
+    if require_active:
+        query = query.with_for_update(read=True)
+    org = query.first()
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
+    if require_active and (not org.is_active or org.deleted_at is not None):
+        raise HTTPException(status_code=409, detail="Associazione inattiva")
     if org.numbering_scope_id is not None:
         _acquire_allocation_lock(db, domain_id=org.numbering_scope_id, year=0, namespace=SCOPE_LOCK_NAMESPACE)
     return org
@@ -249,7 +256,7 @@ def release_card_number(
 
 def allocate_next_card(db: Session, org_id: int, year: int, *, allow_year_override: bool = True) -> CardAllocationResult:
     """Select a free number; persist its owner in this transaction before commit."""
-    org = lock_card_allocation(db, org_id, year)
+    org = lock_card_allocation(db, org_id, year, require_active=True)
     batches = eligible_card_batches(db, org_ids=[org_id], year=year)
     if not allow_year_override:
         # Explicit annual renewals retain the annual term purchased/requested.

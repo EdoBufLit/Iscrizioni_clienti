@@ -298,6 +298,7 @@ from app.services.org_admin_sessions import (
     clear_org_admin_session_cookie,
     create_org_admin_persistent_session,
     get_current_org_admin_from_request,
+    org_admin_access_conditions,
     resolve_org_admin_session,
     revoke_current_org_admin_persistent_session,
     serialize_org_admin_session,
@@ -434,13 +435,7 @@ def export_org_admin_audit_events(
 
 
 def _get_current_org_admin(request: Request, db: Session):
-    """Return the authenticated org admin from the session, or None.
-
-    Note: We only check for org_admin_id. If someone is also logged in as
-    super admin (admin_id), they can still use org_admin endpoints if they
-    have a valid org_admin session. This prevents confusing authorization
-    failures when both sessions coexist.
-    """
+    """Resolve the Org Admin session independently of any Super Admin login."""
     return get_current_org_admin_from_request(request, db)
 
 
@@ -528,8 +523,8 @@ def _resolve_org_admin_magic_link_candidate(
     if not normalized_email:
         return None, "empty_email", []
 
-    candidates = (
-        db.query(AdminUser)
+    candidate_rows = (
+        db.query(AdminUser, and_(*org_admin_access_conditions()).label("access_allowed"))
         .filter(
             func.lower(func.trim(AdminUser.email)) == normalized_email,
             AdminUser.role == AdminRole.ORG_ADMIN,
@@ -537,17 +532,13 @@ def _resolve_org_admin_magic_link_candidate(
         .order_by(AdminUser.id.desc())
         .all()
     )
-    if not candidates:
+    if not candidate_rows:
         return None, "admin_not_found", []
 
-    for candidate in candidates:
-        if candidate.deleted_at is not None:
-            continue
-        if candidate.org_id is None:
-            continue
-        if not candidate.is_active:
-            continue
-        return candidate, "ok", candidates
+    candidates = [candidate for candidate, _ in candidate_rows]
+    for candidate, access_allowed in candidate_rows:
+        if access_allowed:
+            return candidate, "ok", candidates
 
     if any(candidate.deleted_at is not None for candidate in candidates):
         return None, "admin_deleted", candidates
@@ -555,7 +546,7 @@ def _resolve_org_admin_magic_link_candidate(
         return None, "admin_missing_org", candidates
     if any(not candidate.is_active for candidate in candidates):
         return None, "admin_inactive", candidates
-    return None, "admin_not_eligible", candidates
+    return None, "organization_not_active", candidates
 
 
 ACCESS_EMAIL_THROTTLE_MINUTES = 10
@@ -2174,8 +2165,7 @@ def verify_magic_link(
         db.query(AdminUser)
         .filter(
             AdminUser.id == token_entry.admin_id,
-            AdminUser.is_active.is_(True),
-            AdminUser.deleted_at.is_(None),  # Added deleted_at filter
+            *org_admin_access_conditions(),
         )
         .first()
     )
@@ -2298,8 +2288,7 @@ def verify_magic_code(
         .filter(
             AdminUser.id == token_entry.admin_id,
             AdminUser.email == normalized_email,
-            AdminUser.is_active.is_(True),
-            AdminUser.deleted_at.is_(None),
+            *org_admin_access_conditions(),
         )
         .first()
     )
@@ -2370,9 +2359,7 @@ def verify_org_admin_mfa(
         db.query(AdminUser)
         .filter(
             AdminUser.id == challenge.admin_id,
-            AdminUser.role == AdminRole.ORG_ADMIN,
-            AdminUser.is_active.is_(True),
-            AdminUser.deleted_at.is_(None),
+            *org_admin_access_conditions(),
         )
         .first()
     )

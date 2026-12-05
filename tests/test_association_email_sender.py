@@ -80,6 +80,24 @@ def test_email_outbox_uses_association_sender_and_system_fallback() -> None:
     clear_captured_emails()
     try:
         with SessionLocal() as db:
+            association = Organization(
+                name="Golden Age Club",
+                slug="test-email-sender-golden-age",
+                is_active=True,
+                communications_enabled=True,
+                sender_email_local_part="golden age club",
+                email_from_name_override="Golden Age Club",
+                reply_to_email="segreteria@goldenage.it",
+            )
+            fallback_association = Organization(
+                name="Disabled Communications Club",
+                slug="test-email-sender-disabled-communications",
+                is_active=True,
+                communications_enabled=False,
+                sender_email_local_part="disabled-club",
+            )
+            db.add_all([association, fallback_association])
+            db.flush()
             outbox_id = enqueue_email(
                 db,
                 email_type="association_sender_test",
@@ -89,14 +107,7 @@ def test_email_outbox_uses_association_sender_and_system_fallback() -> None:
                     text_body="hello",
                     sender=build_sender_payload(
                         mode="association",
-                        association={
-                            "id": 7,
-                            "name": "Golden Age Club",
-                            "communications_enabled": True,
-                            "sender_email_local_part": "golden age club",
-                            "email_from_name_override": "Golden Age Club",
-                            "reply_to_email": "segreteria@goldenage.it",
-                        },
+                        association=association,
                     ),
                 ),
                 priority=1,
@@ -111,14 +122,7 @@ def test_email_outbox_uses_association_sender_and_system_fallback() -> None:
                     text_body="hello fallback",
                     sender=build_sender_payload(
                         mode="association",
-                        association={
-                            "id": 8,
-                            "name": "Disabled Club",
-                            "communications_enabled": False,
-                            "sender_email_local_part": "disabled-club",
-                            "email_from_name_override": None,
-                            "reply_to_email": None,
-                        },
+                        association=fallback_association,
                     ),
                 ),
                 priority=1,
