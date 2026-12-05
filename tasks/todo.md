@@ -12,7 +12,7 @@
 - [x] Verificare in sola lettura la pratica segnalata e rendere reversibile la conferma manuale dell’incasso in Super Admin, con una conferma esplicita e uno storico coerente.
 - [x] Attivare associazione e Org Admin solo tramite l’azione dedicata dopo la verifica. Se l’incasso viene rimesso in sospeso dopo l’abilitazione, sospendere di nuovo l’accesso.
 - [x] Bloccare consegne email, richieste e utilizzo delle tessere per le associazioni inattive, verificando i percorsi effettivamente utilizzati.
-- [ ] Verificare avviso, note, blocco e attivazione, approvazione con incasso già confermato, migrazione e regressioni. Pubblicare su `Main` e verificare il rilascio.
+- [x] Verificare avviso, note, blocco e attivazione, approvazione con incasso già confermato, migrazione e regressioni. Pubblicare su `Main` e verificare il rilascio.
 
 ### Verifica del piano
 
@@ -29,6 +29,7 @@
 - In produzione sono verificati l'importo corrente, l'IBAN, la causale, la pagina HTTPS delle Condizioni e la versione del testo. Rilascio delle condizioni completato nel workflow 47418497610.
 - L'approvazione documentale ora predispone l'associazione inattiva anche con pagamento già verificato. L'invito viene accodato all'abilitazione. I pagamenti manuali possono tornare in sospeso, e la correzione su una pratica già attiva sospende l'accesso. Nessun aggiornamento diretto alle pratiche in produzione.
 - Le prove mirate coprono sessioni Org Admin, mancato invio delle email, richieste dal portale e su WhatsApp, QR, Wallet e rilevazione delle presenze. Un incasso SumUp già avviato può essere registrato durante la sospensione. Il worker completa l'emissione dopo la riattivazione.
+- Il 5 dicembre la versione `ac8a169` è stata distribuita. Sono passati 1.471 test backend, 624 frontend, il collaudo MFA e il controllo finale della pipeline. Verificati gli asset HTTPS, la quota da €300, IBAN e causale, schema invariato al nuovo head e servizi sani. Disco al 62%, inode al 16%, cache di build a zero. [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47522275453)
 
 ## Piano (Scansioni di fila con lettore QR esterno - 27 novembre 2026)
 
