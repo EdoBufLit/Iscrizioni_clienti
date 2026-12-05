@@ -16,29 +16,74 @@ vi.mock("../../lib/api", async (original) => ({
 }));
 
 it("can reopen a confirmed transfer and requires an explicit activation after reconfirming", async () => {
-  const application = {
+  const application: api.SuperAdminAffiliationDetail = {
     id: 43,
     organization_name: "Associazione di prova",
+    organization_legal_name: null,
+    organization_slug_candidate: null,
+    tax_code: null,
+    vat_number: null,
+    address_line1: null,
+    address_line2: null,
+    city: null,
+    province: null,
+    postal_code: null,
+    country: null,
+    applicant_full_name: null,
+    applicant_email: null,
+    applicant_phone: null,
+    notes: null,
     status: "approved",
     docs_status: "ok",
     payment_method: "bank_transfer",
     payment_status: "verified",
+    payment_amount_cents: 30000,
+    payment_config: {
+      stripe_enabled: false,
+      fee_amount: 300,
+      fee_amount_cents: 30000,
+      fee_currency: "EUR",
+      payment_enabled: true,
+      bank_iban: "",
+      bank_causale_prefix: "AFFILIAZIONE ASSONAM",
+      cash_location: "",
+      reference_code: "AFF-000043",
+    },
+    manual_preferred_date: null,
+    manual_preferred_time: null,
+    manual_contact: null,
+    submitted_at: null,
+    reviewed_at: null,
+    review_notes: null,
+    approved_at: null,
+    rejected_at: null,
+    approved_org_id: 1,
     activation_pending: true,
     can_approve: false,
+    created_at: null,
+    updated_at: null,
+    required_document_types: [],
+    public_token: null,
+    resume_url: null,
+    latest_video_job: null,
+    welcome_video_url: null,
+    welcome_video_ready: false,
+    welcome_video_error: null,
+    referral: null,
+    people: [],
+    documents: [],
+    events: [],
+    video_jobs: [],
   };
   vi.mocked(api.fetchSuperAdminAffiliations).mockImplementation(async () => ({
-    items: [application as api.SuperAdminAffiliationListItem],
+    items: [application],
     page: 1,
     page_size: 20,
     total: 1,
     total_pages: 1,
     summary: { total: 1, in_review: 0, approved: 1, rejected: 0, payment_pending: 0 },
   }));
-  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async () => ({
-    ...application,
-    documents: [],
-    payment_config: { reference_code: "AFF-000043" },
-  } as api.SuperAdminAffiliationDetail));
+  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async () => ({ ...application }));
   vi.mocked(api.stepUpSuperAdmin).mockResolvedValue();
   vi.mocked(api.verifySuperAdminAffiliationPayment)
     .mockRejectedValueOnce(new Error("Recent MFA verification required"))
