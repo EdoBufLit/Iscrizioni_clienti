@@ -4,12 +4,19 @@
 - [x] Aggiungere Salva bozza e la scheda Bozze, con apertura, modifica, aggiornamento ed eliminazione confermata.
 - [x] Mantenere separati salvataggio e invio. Archiviare il messaggio pubblicato nello storico e rimuovere la bozza solo dopo un invio riuscito.
 - [x] Conservare gli elenchi puntati e numerati tra compositore, anteprime ed email. Verificare anche la formattazione e il testo alternativo del messaggio inviato.
-- [ ] Collaudare salvataggio, riapertura, invio ed eliminazione con dati sintetici e verificare il rilascio su `Main`.
+- [x] Collaudare salvataggio, riapertura, invio ed eliminazione con dati sintetici e verificare il rilascio su `Main`.
 
 ### Verifica del piano
 
 - Conservare le bozze per account nel database, con una revisione per proteggere gli aggiornamenti da altre sessioni. Applicare le regole sui destinatari attivi quando il messaggio è pronto per l’invio.
 - Riutilizzare il formato strutturato del compositore e la conferma di invio esistente. Provare gli stessi contenuti in anteprima, dopo il ripristino della bozza e nell’email accodata.
+
+### Review
+
+- Suite completa con 1.492 test backend e 636 frontend superati, oltre alla build. Verificati anche la migrazione SQLite con lo storico esistente e il DDL PostgreSQL.
+- Collaudo Edge a 1440 e 390 px con dati sintetici. Verificati salvataggio senza invio, ripristino dopo ricarica, aggiornamento della stessa bozza, eliminazione su conferma, elenchi creati dalla barra o incollati e visualizzazione in revisione. Il formato del compositore riporta gli elenchi annidati importati su un solo livello.
+- L’email accodata conserva struttura, formattazione, link e didascalie. La versione testuale conserva anche punti elenco, numerazione e indirizzi dei link. Il salvataggio e l’eliminazione non accodano comunicazioni.
+- [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47662089537) completato per `390b333`. Verificati schema `20261206_01_comm_drafts`, salute HTTPS, hash dell’asset e struttura di un’email sintetica generata in produzione senza invio. Disco al 64%, inode al 18%, cache di build a zero.
 
 ## Sospensione e riattivazione delle associazioni
 
