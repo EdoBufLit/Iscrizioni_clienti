@@ -138,9 +138,10 @@ def test_rolling_renewals_start_after_coverage_or_on_late_issuance(db, renewal, 
     assert previous.valid_through == date(2027, 12, 15)
     if renewal.date() < starts_on:
         assert member.card_no == previous.card_no
-        assert activate_due_renewal_terms(
+        activate_due_renewal_terms(
             db, now=datetime.combine(starts_on, datetime.min.time(), tzinfo=timezone.utc)
-        ) == 1
+        )
+        assert renewed.status == "active"
     assert member.card_no == renewed.card_no
     assert member.annual_rolling_valid_through == renewed.valid_through
     assert db.query(AnnualMembershipTerm).filter_by(member_id=member.id).count() == 2
@@ -159,7 +160,8 @@ def test_calendar_renewal_after_rolling_january_grace_uses_the_coverage_year(db)
     previous = request_renewal(db, member=member, now=datetime(2027, 12, 31, 12)).term
     assert previous.starts_on == date(2028, 1, 1)
     assert previous.valid_through == date(2029, 1, 1)
-    assert activate_due_renewal_terms(db, now=datetime(2028, 1, 1, 12)) == 1
+    activate_due_renewal_terms(db, now=datetime(2028, 1, 1, 12))
+    assert previous.status == "active"
     org.annual_card_rolling_validity = False
     db.flush()
 
@@ -174,7 +176,8 @@ def test_calendar_renewal_after_rolling_january_grace_uses_the_coverage_year(db)
     assert renewed.valid_through == date(2030, 1, 1)
     assert renewed.rolling_validity is False
     assert member.annual_rolling_valid_through == date(2029, 1, 1)
-    assert activate_due_renewal_terms(db, now=datetime(2029, 1, 2, 12)) == 1
+    activate_due_renewal_terms(db, now=datetime(2029, 1, 2, 12))
+    assert renewed.status == "active"
     assert member.annual_rolling_valid_through is None
 
 

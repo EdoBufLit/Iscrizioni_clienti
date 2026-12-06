@@ -5,12 +5,18 @@
 - [x] Riprodurre il comportamento con esempi sintetici di tessere centrali e dedicate e riportare i risultati.
 - [x] Distinguere il design delle tessere a numerazione dedicata usando lo stock effettivamente assegnato alla tessera e riusando i layout esistenti.
 - [x] Offrire al Super Admin una validità opzionale di 12 mesi dall’emissione per la numerazione dedicata. Salvare la scadenza sulle nuove emissioni e farla rispettare in rinnovi, verifica, filtri e Wallet.
-- [ ] Verificare insieme i casi centrali, dedicati e storici, le migrazioni e il rilascio.
+- [x] Verificare insieme i casi centrali, dedicati e storici, le migrazioni e il rilascio.
 
 ### Verifica del piano
 
 - In produzione tutte le 69 associazioni attive usano il pool centrale. Le due annualità dedicate storiche hanno la scadenza per anno associativo. Il collaudo delle nuove opzioni usa associazioni sintetiche.
 - La numerazione assegna il codice e l’anno di stock. Per le tessere dedicate con opzione attiva, la data individuale è quella riportata sul titolo e usata dal portale per verifiche e rinnovi.
+
+### Review
+
+- Verificate la grafica dedicata e la scadenza individuale su tessere sintetiche in portale, verifica QR, PDF, PNG e pass Wallet. Collaudati il cambio d’anno, il rinnovo anticipato e quello tardivo, e la compatibilità con tessere centrali e storiche.
+- Passati 1.486 test backend e 627 frontend. Verificate la build, la migrazione su SQLite con dati esistenti e la generazione SQL per Postgres.
+- Il 6 dicembre il container di produzione `eb52884` ha applicato la migrazione `20261205_01_card_validity`. Verificati salute HTTPS, hash dell’asset Super Admin e opzione disattivata per tutte le associazioni attive. Il controllo è stato eseguito in sola lettura. [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47642085690) completato con servizi sani, disco al 62%, inode al 16% e cache di build a zero.
 
 ## Piano (Avvisi, note e attivazione delle affiliazioni - 4 dicembre 2026)
 
