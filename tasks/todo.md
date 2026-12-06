@@ -3,12 +3,18 @@
 - [x] Verificare in sola lettura stato, metodo di pagamento e cronologia operativa di Club Alibi.
 - [x] Esporre in Super Admin le azioni di sospensione manuale e riattivazione con conferma, mantenendo il blocco previsto dalle pratiche di affiliazione in attesa di incasso o abilitazione.
 - [x] Aggiungere il filtro Sospese e rendere raggiungibile la pratica con le azioni di pagamento e attivazione dall’elenco delle associazioni.
-- [ ] Collaudare i flussi con dati sintetici, pubblicare su `Main` e verificare il rilascio senza modificare la pratica reale.
+- [x] Collaudare i flussi con dati sintetici, pubblicare su `Main` e verificare il rilascio senza modificare la pratica reale.
 
 ### Verifica del piano
 
 - Club Alibi è sospesa in attesa di abilitazione sulla pratica approvata AFF-000043. Il bonifico da 90 € è in verifica. Esiste anche una pratica in bozza con nome analogo, AFF-000042.
 - Riutilizzare la disattivazione operativa dell’associazione per la sospensione manuale. Per lo sblocco di una pratica, mostrare il collegamento al pagamento e all’abilitazione previsti dalla pratica.
+
+### Review
+
+- Passati 1.488 test backend e 630 frontend. Build verificata. Collaudati a 1440 e 390 px con dati sintetici la sospensione, la riattivazione, il filtro e il collegamento che permette di confermare l’incasso e abilitare l’accesso in due azioni.
+- In produzione il filtro Sospese include Club Alibi e restituisce il collegamento ad AFF-000043. Il controllo della pratica è avvenuto in sola lettura. Verificati salute HTTPS e hash degli asset di Associazioni e Affiliazioni. Lo schema è a `20261205_01_card_validity`.
+- [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47656945292) completato per `1cac95b`. Controlli finali passati, servizi sani, disco al 63%, inode al 17% e cache di build a zero.
 
 ## Verifica delle tessere fuori dal pool centrale ASSONAM
 
