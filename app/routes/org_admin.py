@@ -196,6 +196,7 @@ from app.services.booking_rooms import (
 from app.services.card_allocation import release_card_number
 from app.services.apple_wallet import apple_wallet_branding_defaults
 from app.services.card_design import (
+    card_artwork_style,
     organization_card_style,
     resolve_card_design_variant,
     standard_card_design_variant,
@@ -704,7 +705,7 @@ def _serialize_card_style(org: Organization) -> dict[str, object]:
         "back_body": "",
         "back_show_member": True,
     }
-    style.update(organization_card_style(org))
+    style.update(card_artwork_style(organization_card_style(org), standard_card_design_variant(org, 2027)) or {})
     return style
 
 

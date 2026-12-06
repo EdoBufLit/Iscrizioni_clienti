@@ -35,4 +35,16 @@ describe("Anteprima tessera socio", () => {
     expect(container.querySelector(approvedFront)).not.toBeInTheDocument();
     expect(container.querySelector(".golden-age-card-front")).toBeInTheDocument();
   });
+
+  it("mostra l'associazione e la scadenza sulle tessere a numerazione dedicata", () => {
+    const { container } = render(<MemberCardPreview cardData={{ ...cardData, cardDesignVariant: "dedicated-association", validUntil: "2027-11-25" }} />);
+    const front = container.querySelector(".member-card-face-front");
+    const back = container.querySelector(".member-card-face-back");
+    expect(container.querySelector(approvedFront)).not.toBeInTheDocument();
+    expect(front?.querySelector('[alt="ASSONAM"]')).not.toBeInTheDocument();
+    expect(front).toHaveTextContent("Circolo Culturale San Lorenzo");
+    expect(front).toHaveTextContent("25/11/2027");
+    expect(back).toHaveTextContent("25/11/2027");
+    expect(back?.querySelector("img")).toHaveAttribute("src", "/api/cards/signed-token/qr.png");
+  });
 });

@@ -33,12 +33,16 @@ from app.models import (
 )
 from app.services.annual_memberships import (
     ROME_TIMEZONE,
+    allows_rolling_annual_validity,
     annual_membership_valid_through,
+    annual_term_valid_through,
     as_rome_datetime,
+    project_annual_term_validity,
+    rolling_annual_valid_through,
     sync_annual_membership_term,
 )
 from app.services.card_allocation import allocate_next_card, lock_card_allocation
-from app.services.card_design import standard_card_design_variant
+from app.services.card_design import allocated_card_design_variant
 from app.services.card_reservations import reserve_payment_card, reserved_payment_allocation
 from app.services.system_email_layout import build_system_email_html
 from app.services.email_outbox import build_email_payload, enqueue_email
@@ -164,9 +168,7 @@ def get_annual_term(
 
 
 def _renewal_window_opens_on(term: AnnualMembershipTerm) -> date:
-    from datetime import timedelta
-
-    return max(RENEWALS_OPEN_ON, term.valid_through - timedelta(days=RENEWAL_WINDOW_DAYS))
+    return max(RENEWALS_OPEN_ON, annual_term_valid_through(term) - timedelta(days=RENEWAL_WINDOW_DAYS))
 
 
 def _decimal_amount(value: object | None) -> Decimal:
@@ -179,7 +181,36 @@ def renewal_membership_year(member: Member, *, now: datetime | None = None) -> i
     """Renew the next/current year, never an already elapsed missing year."""
     if member.card_year is None:
         return None
-    return max(int(member.card_year) + 1, as_rome_datetime(now).year)
+    return _renewal_year_after(
+        int(member.card_year),
+        as_rome_datetime(now).date(),
+        rolling_valid_through=(
+            member.annual_rolling_valid_through
+            if member.membership_type != MembershipType.TEMPORARY.value
+            else None
+        ),
+    )
+
+
+def _renewal_year_after(
+    issued_year: int, today: date, *, rolling_valid_through: date | None
+) -> int:
+    target_year = max(issued_year + 1, today.year)
+    if rolling_valid_through is not None:
+        starts_after_coverage = rolling_valid_through + timedelta(days=1)
+        if starts_after_coverage > annual_membership_valid_through(target_year):
+            # Keep the year's stock usable even if rolling validity is turned
+            # off before this renewal is actually issued.
+            return starts_after_coverage.year
+    return target_year
+
+
+def _renewal_year_for_term(term: AnnualMembershipTerm, today: date) -> int:
+    return _renewal_year_after(
+        term.membership_year,
+        today,
+        rolling_valid_through=term.valid_through if term.rolling_validity else None,
+    )
 
 
 def _renewal_source(db: Session, member: Member, *, now: datetime | None = None):
@@ -196,6 +227,24 @@ def _renewal_source(db: Session, member: Member, *, now: datetime | None = None)
     return current
 
 
+def _renewal_validity_period(
+    current: AnnualMembershipTerm | None,
+    *,
+    membership_year: int,
+    rolling: bool,
+    now: datetime | None,
+) -> tuple[date, date]:
+    starts_on = as_rome_datetime(now).date() if rolling else date(membership_year, 1, 1)
+    if current is not None and (rolling or current.rolling_validity):
+        starts_on = max(starts_on, annual_term_valid_through(current) + timedelta(days=1))
+    valid_through = (
+        rolling_annual_valid_through(starts_on)
+        if rolling
+        else annual_membership_valid_through(membership_year)
+    )
+    return starts_on, valid_through
+
+
 def ensure_renewal_term(
     db: Session,
     *,
@@ -204,8 +253,10 @@ def ensure_renewal_term(
     now: datetime | None = None,
 ) -> tuple[AnnualMembershipTerm, bool]:
     current = _renewal_source(db, member, now=now)
-    target_year = int(membership_year or max(current.membership_year + 1, as_rome_datetime(now).year))
-    if as_rome_datetime(now).date() > annual_membership_valid_through(target_year):
+    local_today = as_rome_datetime(now).date()
+    available_year = _renewal_year_for_term(current, local_today)
+    target_year = int(membership_year or available_year)
+    if local_today > annual_membership_valid_through(target_year):
         raise HTTPException(status_code=409, detail="Non è possibile emettere una tessera per un'annualità già scaduta.")
     existing = get_annual_term(
         db,
@@ -222,19 +273,26 @@ def ensure_renewal_term(
             status_code=409,
             detail="Il rinnovo deve essere successivo all'ultima tessera emessa.",
         )
-    if target_year > max(current.membership_year + 1, as_rome_datetime(now).year):
+    if target_year > available_year:
         raise HTTPException(status_code=409, detail="Questa annualità non è ancora disponibile per il rinnovo.")
+    if current.rolling_validity and current.valid_through >= annual_membership_valid_through(target_year):
+        raise HTTPException(status_code=409, detail="Questa annualità termina prima che possa iniziare la nuova tessera.")
 
     org = member.organization or db.query(Organization).filter(Organization.id == member.org_id).first()
     if org is None:
         raise HTTPException(status_code=404, detail="Associazione non trovata.")
+    rolling = allows_rolling_annual_validity(db, org=org, scope_id=org.numbering_scope_id)
+    starts_on, valid_through = _renewal_validity_period(
+        current, membership_year=target_year, rolling=rolling, now=now
+    )
 
     term = AnnualMembershipTerm(
         member_id=member.id,
         org_id=member.org_id,
         membership_year=target_year,
-        starts_on=date(target_year, 1, 1),
-        valid_through=annual_membership_valid_through(target_year),
+        starts_on=starts_on,
+        valid_through=valid_through,
+        rolling_validity=rolling,
         status=AnnualMembershipTermStatus.DUE.value,
         fee_amount=_decimal_amount(org.membership_fee_amount),
         currency=str(org.membership_fee_currency or "EUR").upper(),
@@ -308,7 +366,7 @@ def promote_renewal_term(
     local_today = as_rome_datetime(now).date()
     if term.status in {AnnualMembershipTermStatus.EXPIRED.value, AnnualMembershipTermStatus.CANCELLED.value}:
         return False
-    if term.valid_through < local_today:
+    if annual_term_valid_through(term) < local_today:
         term.status = AnnualMembershipTermStatus.EXPIRED.value
         term.deactivated_at = term.deactivated_at or _utc_now(now)
         return False
@@ -335,8 +393,15 @@ def promote_renewal_term(
     member.batch_id = term.batch_id
     member.numbering_scope_id = term.numbering_scope_id
     member.membership_type = MembershipType.ANNUAL.value
-    member.valid_from = datetime.combine(term.starts_on, time.min)
+    member.valid_from = (
+        datetime.combine(term.starts_on, time.min, tzinfo=ROME_TIMEZONE)
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+        if term.rolling_validity
+        else datetime.combine(term.starts_on, time.min)
+    )
     member.valid_until = None
+    project_annual_term_validity(member, term)
     member.membership_fee_snapshot = term.fee_amount
     member.status = MemberStatus.ACTIVE
     member.expired_at = None
@@ -370,7 +435,7 @@ def allocate_renewal_card(
     approved_without_payment: bool = False,
     payment: MembershipPayment | None = None,
 ) -> bool:
-    lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year))
+    org = lock_card_allocation(db, org_id=term.org_id, year=int(term.membership_year))
     payment = payment or _paid_payment_for_term(db, term.id)
     if payment is not None:
         db.query(MembershipPayment).filter(MembershipPayment.id == payment.id).with_for_update().first()
@@ -378,7 +443,7 @@ def allocate_renewal_card(
     db.query(AnnualMembershipTerm).filter(AnnualMembershipTerm.id == term.id).with_for_update().populate_existing().one()
     if term.status in {AnnualMembershipTermStatus.EXPIRED.value, AnnualMembershipTermStatus.CANCELLED.value}:
         return False
-    if term.valid_through < as_rome_datetime(now).date():
+    if annual_term_valid_through(term) < as_rome_datetime(now).date():
         term.status = AnnualMembershipTermStatus.EXPIRED.value
         term.deactivated_at = term.deactivated_at or _utc_now(now)
         return False
@@ -409,10 +474,25 @@ def allocate_renewal_card(
         )
         return False
 
+    prior_term = (
+        db.query(AnnualMembershipTerm)
+        .filter(
+            AnnualMembershipTerm.member_id == term.member_id,
+            AnnualMembershipTerm.membership_year < term.membership_year,
+            AnnualMembershipTerm.card_no.isnot(None),
+        )
+        .order_by(AnnualMembershipTerm.membership_year.desc())
+        .first()
+    )
+    rolling = allows_rolling_annual_validity(db, org=org, scope_id=allocation.numbering_scope_id)
+    term.starts_on, term.valid_through = _renewal_validity_period(
+        prior_term, membership_year=term.membership_year, rolling=rolling, now=now
+    )
+    term.rolling_validity = rolling
     term.card_no = allocation.card_no
     term.card_namespace = DIGITAL_CARD_NAMESPACE
     term.card_year = allocation.year
-    term.card_design_variant = standard_card_design_variant(term.organization, allocation.year)
+    term.card_design_variant = allocated_card_design_variant(db, org, allocation)
     term.batch_id = allocation.batch_id
     term.numbering_scope_id = allocation.numbering_scope_id
     term.issued_at = term.issued_at or _utc_now(now)
@@ -586,7 +666,8 @@ def serialize_annual_term(
         "id": term.id,
         "membership_year": term.membership_year,
         "starts_on": term.starts_on.isoformat(),
-        "valid_through": term.valid_through.isoformat(),
+        "valid_through": annual_term_valid_through(term).isoformat(),
+        "rolling_validity": term.rolling_validity,
         "status": term.status,
         "fee_amount": float(term.fee_amount or 0),
         "currency": term.currency,
@@ -634,13 +715,17 @@ def serialize_member_membership(
         terms[0] if terms else None,
     )
     local_today = as_rome_datetime(now).date()
-    renewal_year = max(current.membership_year + 1, local_today.year) if current else renewal_membership_year(member, now=now)
+    renewal_year = _renewal_year_for_term(current, local_today) if current else renewal_membership_year(member, now=now)
     future = next(
         (item for item in terms if item.membership_year == renewal_year),
         None,
     )
     renewal_opens_on = _renewal_window_opens_on(current) if current else (
-        max(RENEWALS_OPEN_ON, annual_membership_valid_through(int(member.card_year)) - timedelta(days=RENEWAL_WINDOW_DAYS))
+        max(
+            RENEWALS_OPEN_ON,
+            (member.annual_rolling_valid_through or annual_membership_valid_through(int(member.card_year)))
+            - timedelta(days=RENEWAL_WINDOW_DAYS),
+        )
         if member.card_no is not None and member.card_year is not None and member.membership_type != MembershipType.TEMPORARY.value else None
     )
     can_renew = bool(
@@ -667,7 +752,7 @@ def serialize_member_membership(
             and member.organization and member.organization.payment_required_before_card
             and organization_has_sumup_config(member.organization)
         ),
-        "is_account_only": _status_value(member.status) == MemberStatus.EXPIRED.value or bool(current and current.valid_through < local_today),
+        "is_account_only": _status_value(member.status) == MemberStatus.EXPIRED.value or bool(current and annual_term_valid_through(current) < local_today),
     }
 
 
@@ -692,7 +777,7 @@ def create_renewal_checkout(
     db.refresh(term)
     if not can_access_member_account(member) or term.status in {AnnualMembershipTermStatus.CANCELLED.value, AnnualMembershipTermStatus.EXPIRED.value}:
         raise HTTPException(status_code=409, detail="Questo rinnovo non è più disponibile.")
-    if term.valid_through < as_rome_datetime(now).date():
+    if annual_term_valid_through(term) < as_rome_datetime(now).date():
         raise HTTPException(status_code=409, detail="L'annualità di rinnovo è già scaduta.")
     from app.services.member_accounting import guard_partial_manual_payment
     guard_partial_manual_payment(db, member=member, year=int(term.membership_year))
@@ -879,17 +964,8 @@ def confirm_unpaid_renewal(
     )
 
 
-def _next_term_is_complete(db: Session, source: AnnualMembershipTerm) -> bool:
-    target = get_annual_term(
-        db,
-        member_id=source.member_id,
-        membership_year=source.membership_year + 1,
-    )
-    return bool(target and target.status in _RENEWED_STATUSES)
-
-
 def _reminder_marker(source: AnnualMembershipTerm, today: date) -> str | None:
-    days_left = (source.valid_through - today).days
+    days_left = (annual_term_valid_through(source) - today).days
     if days_left == -1:
         return "expired"
     return None
@@ -905,12 +981,18 @@ def send_renewal_reminder(
     member = source.member
     if member is None or member.deleted_at is not None or not member.email:
         return False
-    if _next_term_is_complete(db, source):
-        return False
     local_today = as_rome_datetime(now).date()
-    if quote_reminder_unavailable_reason(source.membership_year + 1, now=now):
+    target_year = (
+        _renewal_year_for_term(source, local_today)
+        if source.rolling_validity else source.membership_year + 1
+    )
+    target = get_annual_term(db, member_id=source.member_id, membership_year=target_year)
+    if target is not None and target.status in _RENEWED_STATUSES:
         return False
-    if source.valid_through >= local_today:
+    if quote_reminder_unavailable_reason(target_year, now=now):
+        return False
+    valid_through = annual_term_valid_through(source)
+    if valid_through >= local_today:
         return False
     marker = "manual" if manual else _reminder_marker(source, local_today)
     if marker is None:
@@ -920,7 +1002,7 @@ def send_renewal_reminder(
     title = "Tessera scaduta: rinnova ora"
     body = (
         f"Accedi alla tua area riservata per rinnovare la tessera "
-        f"{source.membership_year + 1}."
+        f"{target_year}."
     )
     created = _create_member_notification(
         db,
@@ -949,7 +1031,7 @@ def send_renewal_reminder(
                 preheader=body,
                 cta_url=dashboard_url,
                 cta_label="Apri area riservata",
-                details=[("Validità tessera attuale", source.valid_through.strftime("%d/%m/%Y"))],
+                details=[("Validità tessera attuale", valid_through.strftime("%d/%m/%Y"))],
             ),
             sender=build_sender_payload(mode="association", association=member.organization),
             meta={
@@ -1157,7 +1239,7 @@ def _quote_row(
         "source_term_id": source.id if source else None,
         "renewal_term_id": target.id if target else None,
         "membership_year": year,
-        "previous_valid_through": source.valid_through.isoformat() if source else (
+        "previous_valid_through": annual_term_valid_through(source).isoformat() if source else (
             annual_membership_valid_through(int(member.card_year)).isoformat()
             if member.card_year is not None and int(member.card_year) < year else None
         ),

@@ -26,7 +26,7 @@ from app.models import (
     OperationLog,
 )
 from app.services.card_allocation import allocate_next_card, lock_card_allocation
-from app.services.card_design import standard_card_design_variant
+from app.services.card_design import allocated_card_design_variant
 from app.services.annual_memberships import as_rome_datetime, sync_annual_membership_term
 from app.services.member_membership import (
     MEMBERSHIP_TYPE_ANNUAL,
@@ -571,7 +571,7 @@ def maybe_fulfill_member_card(
             member.card_namespace = "digital"
             member.batch_id = allocation.batch_id
             member.card_year = allocation.year
-            member.card_design_variant = standard_card_design_variant(org, allocation.year)
+            member.card_design_variant = allocated_card_design_variant(db, org, allocation)
             member.numbering_scope_id = allocation.numbering_scope_id
             issued_new_card = True
         except HTTPException as exc:
@@ -617,7 +617,7 @@ def maybe_fulfill_member_card(
             membership_fee_snapshot=member.membership_fee_snapshot,
         )
     member.status = MemberStatus.ACTIVE
-    sync_annual_membership_term(db, member, source="membership_payment")
+    sync_annual_membership_term(db, member, source="membership_payment", issued_now=issued_new_card)
     from app.services.member_deferred_access import queue_deferred_access
     queue_deferred_access(db, member, request=request)
 

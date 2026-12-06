@@ -21,8 +21,8 @@ from app.services.file_deletion import enqueue_file_deletion
 from app.services.email_sender import build_sender_payload
 from app.utils import generate_token, save_upload_file_sync, hash_token
 from app.services.card_allocation import allocate_next_card
-from app.services.card_design import standard_card_design_variant
-from app.services.annual_memberships import annual_membership_valid_through, sync_annual_membership_term
+from app.services.card_design import allocated_card_design_variant
+from app.services.annual_memberships import as_rome_datetime, sync_annual_membership_term
 from app.services.fiscal_code import validate_fiscal_code
 from app.services.integration_issuer import (
     IssueMemberCommand,
@@ -39,6 +39,7 @@ from app.services.member_membership import (
     normalize_membership_type,
     organization_allows_custom_membership_types,
     organization_membership_fee_amount,
+    resolve_member_valid_until,
 )
 from app.services.membership_payments import organization_requires_membership_payment
 from app.services.marketing_consent import grant_email_marketing_consent
@@ -520,13 +521,14 @@ def get_public_renewal_context(request: Request, org_slug: str, db: Session = De
                 "first_name": "", "last_name": "", "card_year": None, "valid_through": None,
                 "fee_amount": float(org.membership_fee_amount or 0), "currency": str(org.membership_fee_currency or "EUR")}
     member = require_public_renewal_member(request, db, org=org)
+    expiry = resolve_member_valid_until(member)
     return {
         "renewal_available": True,
         "renewal_opens_on": RENEWALS_OPEN_ON.isoformat(),
         "first_name": member.first_name,
         "last_name": member.last_name,
         "card_year": member.card_year,
-        "valid_through": annual_membership_valid_through(member.card_year).isoformat(),
+        "valid_through": as_rome_datetime(expiry).date().isoformat() if expiry else None,
         "fee_amount": float(org.membership_fee_amount or 0),
         "currency": str(org.membership_fee_currency or "EUR"),
         "membership": serialize_member_membership(db, member=member),
@@ -853,11 +855,11 @@ def api_join_continue(
             member.card_namespace = "digital"
             member.batch_id = allocation.batch_id
             member.card_year = allocation.year
-            member.card_design_variant = standard_card_design_variant(member.organization, allocation.year)
+            member.card_design_variant = allocated_card_design_variant(db, member.organization, allocation)
             member.numbering_scope_id = allocation.numbering_scope_id
             member.status = MemberStatus.ACTIVE
             member.joined_at = datetime.utcnow()
-            sync_annual_membership_term(db, member, source="signup")
+            sync_annual_membership_term(db, member, source="signup", issued_now=True)
             assigned = allocation.card_no
         except HTTPException as exc:
             if exc.status_code == 409:

@@ -1,7 +1,7 @@
 import { useApiCache } from "../../hooks/useApiCache";
 import { readCachedApi } from "../../lib/swrCache";
 import { quotesCacheKey } from "../../lib/dashboardCacheKeys";
-import { ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
+import { DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
 import { lazy, Suspense, type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -269,7 +269,7 @@ export default function OrgAdminCards() {
     <section role="tabpanel" id="cards-panel-design" aria-labelledby="cards-tab-design" hidden={activeTab !== "design"} className="cards-tab-content" tabIndex={0}>{visited.has("design") && <>
       {settingsLoading && !settings && <p role="status">Caricamento configurazione…</p>}
       {settingsLoadError && <div role="alert" className="cards-load-error"><span>{settingsLoadError}</span><button type="button" onClick={() => void loadSettings()}>Riprova configurazione</button></div>}
-      {settings && <><Suspense fallback={<p role="status">Caricamento anteprima…</p>}><CardDesignEditor style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} orgSlug={admin?.organization?.slug} locked={Boolean(settings.card_style_locked)} standard2027Preview={standard2027Preview} saving={designSaving || rulesSaving} error={designError} onChange={(key, value) => setStyleDraft(current => ({...current, [key]: value}))} onLogoFileChange={setLogoFile} onSubmit={handleDesignSubmit} /></Suspense><CardMembershipRules settings={settings} saving={rulesSaving || designSaving} error={rulesError} onSubmit={handleRulesSubmit} /></>}
+      {settings && <><Suspense fallback={<p role="status">Caricamento anteprima…</p>}><CardDesignEditor style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} orgSlug={admin?.organization?.slug} locked={Boolean(settings.card_style_locked)} standard2027Preview={standard2027Preview} dedicated={settings.standard_card_design_variant === DEDICATED_ASSOCIATION} saving={designSaving || rulesSaving} error={designError} onChange={(key, value) => setStyleDraft(current => ({...current, [key]: value}))} onLogoFileChange={setLogoFile} onSubmit={handleDesignSubmit} /></Suspense><CardMembershipRules settings={settings} saving={rulesSaving || designSaving} error={rulesError} onSubmit={handleRulesSubmit} /></>}
     </>}</section>
     <CardReplenishmentSheet open={sheetOpen} capability={capability} loading={capabilityLoading} onClose={closeSheet} onCreated={onReplenishmentCreated} />
   </div>;

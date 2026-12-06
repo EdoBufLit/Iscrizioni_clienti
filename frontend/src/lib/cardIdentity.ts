@@ -1,4 +1,5 @@
 export const ORO_DIAGONALE_2027 = "oro-diagonale-2027";
+export const DEDICATED_ASSOCIATION = "dedicated-association";
 
 type CardIdentity = {
   card_no?: number | null;

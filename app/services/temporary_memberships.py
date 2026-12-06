@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.services.annual_memberships import as_rome_datetime, sync_annual_membership_term
 from app.services.card_allocation import allocate_next_card, lock_card_allocation
-from app.services.card_design import standard_card_design_variant
+from app.services.card_design import allocated_card_design_variant
 from app.services.member_activity import is_member_active
 from app.services.member_membership import resolve_temporary_duration
 
@@ -307,7 +307,7 @@ def fulfill_purchase(db: Session, *, purchase: TemporaryMembershipPurchase, paym
     released_at = utc(now)
     duration = timedelta(**{"hours" if purchase.duration_unit == "hours" else "days": purchase.duration_value})
     purchase.card_no, purchase.card_year = allocation.card_no, allocation.year
-    purchase.card_design_variant = standard_card_design_variant(member.organization, allocation.year)
+    purchase.card_design_variant = allocated_card_design_variant(db, member.organization, allocation)
     purchase.batch_id, purchase.numbering_scope_id = allocation.batch_id, allocation.numbering_scope_id
     purchase.issued_at = purchase.valid_from = released_at
     purchase.valid_until = released_at + duration
@@ -317,6 +317,7 @@ def fulfill_purchase(db: Session, *, purchase: TemporaryMembershipPurchase, paym
     member.card_namespace = "digital"
     member.batch_id, member.numbering_scope_id = allocation.batch_id, allocation.numbering_scope_id
     member.membership_type = "temporary"
+    member.annual_rolling_valid_through = None
     member.valid_from = released_at.replace(tzinfo=None)
     member.valid_until = purchase.valid_until.replace(tzinfo=None)
     member.membership_fee_snapshot = purchase.amount

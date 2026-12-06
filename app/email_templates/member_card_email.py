@@ -1,6 +1,7 @@
 import html
 from pathlib import Path
 
+from app.services.card_design import DEDICATED_ASSOCIATION, DEDICATED_CARD_PALETTE
 
 _APPLE_WALLET_BADGE_FILENAME = "apple-wallet-badge-it.png"
 _APPLE_WALLET_BADGE_PATH = (
@@ -54,6 +55,8 @@ def build_member_card_email(
     apple_wallet_badge_url: str | None = None,
     card_view_url: str | None = None,
     statute_url: str | None = None,
+    design_variant: str | None = None,
+    valid_until_text: str | None = None,
 ) -> tuple[str, str]:
     """Build member card email (text + HTML).
 
@@ -106,6 +109,34 @@ def build_member_card_email(
                   alt="La tua tessera {safe_club}"
                   style="display:block;width:100%;max-width:608px;height:auto;border-radius:18px;border:0;"
                 />
+              </td>
+            </tr>"""
+    elif design_variant == DEDICATED_ASSOCIATION:
+        palette = DEDICATED_CARD_PALETTE
+        logo = (
+            f'<img src="{safe_org_logo_url}" alt="" style="float:right;max-height:42px;max-width:96px;" />'
+            if safe_org_logo_url
+            else ""
+        )
+        expiry = (
+            f'<p style="margin:8px 0 0;color:{palette["muted_text_color"]};">Scadenza {html.escape(valid_until_text)}</p>'
+            if valid_until_text
+            else ""
+        )
+        card_block = f"""\
+            <tr>
+              <td style="padding:0 16px 6px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                       style="background:{palette['primary_color']};border-top:4px solid {palette['accent_color']};border-radius:16px;">
+                  <tr><td style="padding:22px;color:{palette['text_color']};">
+                    {logo}
+                    <p style="margin:0;color:{palette['muted_text_color']};">Tessera associativa {safe_card_year}</p>
+                    <p style="margin:6px 0 22px;font-size:20px;font-weight:700;">{safe_association}</p>
+                    <p style="margin:0;font-size:25px;font-weight:700;">{safe_name}</p>
+                    <p style="margin:14px 0 0;color:{palette['accent_color']};">N. tessera {safe_card_number}</p>
+                    {expiry}
+                  </td></tr>
+                </table>
               </td>
             </tr>"""
     else:
@@ -194,8 +225,9 @@ def build_member_card_email(
         f"Socio: {member_full_name}\n"
         f"Associazione: {association_label or organization_name}\n"
         f"Tessera n.: {card_number}\n"
-        f"Anno: {card_year}\n\n"
-        f"Scarica tessera (PDF): {download_url}\n"
+        f"Anno: {card_year}\n"
+        + (f"Scadenza: {valid_until_text}\n" if valid_until_text else "")
+        + f"\nScarica tessera (PDF): {download_url}\n"
         + (
             f"Ora puoi accedere alla tua area riservata con la tua email: {access_email_hint}.\n"
             if access_email_hint

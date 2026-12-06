@@ -24,9 +24,9 @@ from app.models import (
 )
 from app.services.card_allocation import allocate_next_card, release_card_number
 from app.services.card_design import (
+    allocated_card_design_variant,
     organization_card_style,
     resolve_card_design_variant,
-    standard_card_design_variant,
 )
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_for_render
 from app.services.annual_memberships import (
@@ -38,8 +38,10 @@ from app.services.card_verification import build_card_verification_token
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
+from app.services.member_card_delivery import member_card_expiry_label
 from app.services.member_sessions import issue_member_auth_token, replace_member_password
 from app.services.member_membership import (
+    MEMBERSHIP_TYPE_ANNUAL,
     membership_type_label,
     resolve_member_membership_type,
 )
@@ -426,10 +428,16 @@ def issue_member_from_integration(
         except (TypeError, ValueError):
             member_card_year = None
 
+    rolling_valid_through = getattr(member, "annual_rolling_valid_through", None)
+    has_valid_rolling_card = (
+        resolve_member_membership_type(member) == MEMBERSHIP_TYPE_ANNUAL
+        and rolling_valid_through is not None
+        and rolling_valid_through >= as_rome_datetime(now).date()
+    )
     needs_new_card = (
         member.card_no is None
         or member_card_year is None
-        or member_card_year < card_year
+        or (member_card_year < card_year and not has_valid_rolling_card)
     )
     if needs_new_card:
         allocation = allocate_next_card(
@@ -441,7 +449,7 @@ def issue_member_from_integration(
         member.card_namespace = DIGITAL_CARD_NAMESPACE
         member.batch_id = allocation.batch_id
         member.card_year = allocation.year
-        member.card_design_variant = standard_card_design_variant(org, allocation.year)
+        member.card_design_variant = allocated_card_design_variant(db, org, allocation)
         member.numbering_scope_id = allocation.numbering_scope_id
         member.card_email_sent_at = None
         member.card_delivered_at = None
@@ -449,7 +457,7 @@ def issue_member_from_integration(
         if outcome == "reused":
             outcome = "reissued"
 
-    sync_annual_membership_term(db, member, source="integration")
+    sync_annual_membership_term(db, member, source="integration", now=now, issued_now=issued_new_card)
 
     logger.info(
         "integration_issue_flush_before request_id=%s phase=upsert_member_and_card member_id=%s org_id=%s outcome=%s",
@@ -540,6 +548,8 @@ def issue_member_from_integration(
                 wallet_add_url = f"{wallet_add_url}?email={quote_plus(member.email)}"
         card_view_url = card_page_url or magic_link_url
         statute_url = f"{frontend_base.rstrip('/')}/dashboard/documenti"
+        design_variant = resolve_card_design_variant(member, org)
+        valid_until_text = member_card_expiry_label(member, design_variant)
 
         # Generate card PNG for inline email embed (CID)
         card_image_bytes: bytes | None = None
@@ -561,7 +571,8 @@ def issue_member_from_integration(
                 org_logo_path=_resolve_org_logo_disk_path(org),
                 assonam_logo_path=_resolve_assonam_disk_path(),
                 card_style=organization_card_style(org),
-                design_variant=resolve_card_design_variant(member, org),
+                design_variant=design_variant,
+                valid_until_text=valid_until_text,
                 email_preview=True,
             )
         except Exception:
@@ -627,6 +638,8 @@ def issue_member_from_integration(
             apple_wallet_badge_url=apple_wallet_badge_url,
             card_view_url=card_view_url,
             statute_url=statute_url,
+            design_variant=design_variant,
+            valid_until_text=valid_until_text,
         )
         outbox_id = enqueue_email(
             db,

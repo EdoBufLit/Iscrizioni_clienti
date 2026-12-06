@@ -107,6 +107,26 @@ def test_public_renewal_link_requires_proof_and_scopes_to_organization(client, d
     assert db.query(Token).filter_by(member_id=member.id).count() == 1
 
 
+def test_public_renewal_context_shows_individual_rolling_expiry(client, db):
+    _logout(client)
+    org, member, _ = _cardholder(db)
+    term = db.query(AnnualMembershipTerm).filter_by(member_id=member.id).one()
+    term.starts_on = date(2026, 6, 15)
+    term.valid_through = date(2027, 6, 15)
+    term.rolling_validity = True
+    term.status = "active"
+    member.annual_rolling_valid_through = term.valid_through
+    db.commit()
+
+    assert client.post(f"/api/join/{org.slug}/renewal/request", data={"email": member.email}).status_code == 200
+    query, _ = _last_link(db, member)
+    access = client.get(f"/api/join/{org.slug}/renewal/verify", params={"token": query["token"][0]}, follow_redirects=False)
+    assert access.status_code == 302
+    context = client.get(f"/api/join/{org.slug}/renewal")
+    assert context.status_code == 200
+    assert context.json()["valid_through"] == "2027-06-15"
+
+
 @pytest.mark.parametrize("status", [MemberStatus.ACTIVE, MemberStatus.EXPIRED])
 def test_verified_public_renewal_keeps_same_member_and_document_history(client, db, status):
     _logout(client)

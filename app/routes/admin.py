@@ -5,7 +5,7 @@ from sqlalchemy import func
 from app.db import get_db
 from app.models import AdminUser, AdminRole, Member, CardBatch, MemberDocument, DocStatus, MemberStatus, Organization, PaymentMethod
 from app.services.card_allocation import allocate_next_card
-from app.services.card_design import standard_card_design_variant
+from app.services.card_design import allocated_card_design_variant
 from app.services.annual_memberships import as_rome_datetime, sync_annual_membership_term
 from app.services.sqlite_card_allocation_guard import (
     sqlite_card_allocation_request_guard,
@@ -180,13 +180,13 @@ def assign_card_manual(request: Request, member_id: int, db: Session = Depends(g
             member.card_namespace = "digital"
             member.batch_id = allocation.batch_id
             member.card_year = allocation.year
-            member.card_design_variant = standard_card_design_variant(member.organization, allocation.year)
+            member.card_design_variant = allocated_card_design_variant(db, member.organization, allocation)
             member.numbering_scope_id = allocation.numbering_scope_id
             if member.status == MemberStatus.PENDING_CARDS:
                 member.status = MemberStatus.ACTIVE
                 if not member.joined_at:
                     member.joined_at = datetime.utcnow()
-            sync_annual_membership_term(db, member, source="legacy_admin")
+            sync_annual_membership_term(db, member, source="legacy_admin", issued_now=True)
             db.commit()
         except HTTPException:
             # Cards exhausted - leave member in current state

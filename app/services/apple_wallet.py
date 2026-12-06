@@ -27,7 +27,9 @@ from app.models import AnnualMembershipTerm, Member, Organization, TemporaryMemb
 from app.services.annual_memberships import as_rome_datetime
 from app.services.apple_wallet_artwork import WALLET_IMAGE_SCALES, poster_image_assets
 from app.services.card_design import (
+    DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
+    card_artwork_style,
     organization_card_style,
     resolve_card_design_variant,
 )
@@ -90,6 +92,7 @@ class _Branding:
     secondary_color: str = "#2A0010"
     pattern: str | None = None
     oro: bool = False
+    dedicated: bool = False
 
 
 def _credential_file_version(value: str) -> _CredentialVersion:
@@ -267,18 +270,23 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
     icon = _issuer_logo("assonam-pwa-512.png")
     issuer = _issuer_logo("logo-transparent.png")
     club = _club_logo(organization)
-    if branding.oro and club is not None and club.size == issuer.size and club.tobytes() == issuer.tobytes():
+    if (branding.oro or branding.dedicated) and club is not None and club.size == issuer.size and club.tobytes() == issuer.tobytes():
         club = None
     assets = {}
     for scale, suffix in WALLET_IMAGE_SCALES:
         icon_size = 38 * scale
         square = Image.new("RGBA", (icon_size, icon_size))
-        _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
+        if branding.dedicated:
+            square.paste(branding.background_color, (0, 0, icon_size, icon_size))
+            if club is not None:
+                _place_logo(square, club, x=0, y=0, width=icon_size, height=icon_size)
+            else:
+                square.paste(branding.accent_color, (8 * scale, 16 * scale, 30 * scale, 22 * scale))
+        else:
+            _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
         assets[f"icon{suffix}.png"] = _as_png(square)
 
-        if branding.oro:
-            # The issuer mark is part of the artwork. Only a distinct club
-            # logo belongs in the native header.
+        if branding.oro or branding.dedicated:
             if club is not None:
                 for name, width, height in (("logo", 116, 50), ("primaryLogo", 126, 30)):
                     logo = Image.new("RGBA", (width * scale, height * scale))
@@ -354,6 +362,19 @@ def _readable_color(color: str, background_color: str) -> str:
 
 def _base_branding(organization: Organization | None, design_variant: str | None) -> _Branding:
     stored_style = organization_card_style(organization)
+    if design_variant == DEDICATED_ASSOCIATION:
+        style = _card_style(card_artwork_style(stored_style, design_variant))
+        background_color = str(style["primary_color"])
+        return _Branding(
+            background_color=background_color,
+            foreground_color=_readable_color(str(style["text_color"]), background_color),
+            label_color=_readable_color(str(style["muted_text_color"]), background_color),
+            title=resolve_club_display_name(organization) if organization is not None else "Tessera associativa",
+            accent_color=str(style["accent_color"]),
+            secondary_color=str(style["secondary_color"]),
+            pattern=str(style["surface_pattern"]),
+            dedicated=True,
+        )
     slug = (getattr(organization, "slug", None) or "").strip().lower()
     golden_age = slug in {"oasi-2", "golden-age-club"}
     custom_logo = (getattr(organization, "card_logo_url", None) or "").strip()

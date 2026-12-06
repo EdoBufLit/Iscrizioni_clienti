@@ -11,17 +11,20 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.email_templates.member_card_email import apple_wallet_email_badge_source, build_member_card_email
 from app.models import DocStatus, Member, MemberDocument, Organization, TokenType
+from app.services.annual_memberships import as_rome_datetime
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import card_namespace, card_number_for_render
-from app.services.card_design import organization_card_style, resolve_card_design_variant
+from app.services.card_design import DEDICATED_ASSOCIATION, organization_card_style, resolve_card_design_variant
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.member_sessions import issue_member_auth_token
 from app.services.member_activity import is_member_active
 from app.services.member_membership import (
+    MEMBERSHIP_TYPE_TEMPORARY,
     membership_type_label,
     resolve_member_membership_type,
+    resolve_member_valid_until,
 )
 from app.services.org_branding import (
     resolve_assonam_logo_url,
@@ -34,6 +37,17 @@ from app.services.qr_code import generate_qr_png_bytes
 from app.utils import generate_token
 
 logger = logging.getLogger(__name__)
+
+
+def member_card_expiry_label(member: Member, design_variant: str | None) -> str | None:
+    if design_variant != DEDICATED_ASSOCIATION:
+        return None
+    valid_until = resolve_member_valid_until(member)
+    if valid_until is None:
+        return None
+    is_temporary = resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY
+    return as_rome_datetime(valid_until).strftime("%d/%m/%Y %H:%M" if is_temporary else "%d/%m/%Y")
+
 
 _PUBLIC_MEMBER_CARD_VIEW_TEMPLATE = (
     "/associazioni/{org_slug}/tessera?card_token={card_token}&status={status}&wallet=1"
@@ -202,6 +216,10 @@ def _enqueue_member_card_ready_email(
         or f"{frontend_base_url.rstrip('/')}/dashboard"
     )
     statute_url = f"{frontend_base_url.rstrip('/')}/dashboard/documenti"
+    design_variant = resolve_card_design_variant(member, org)
+    valid_until_text = member_card_expiry_label(member, design_variant)
+    if design_variant == DEDICATED_ASSOCIATION:
+        header_title = header_title.replace("tessera ASSO.N.A.M.", "tessera digitale")
 
     card_image_bytes: bytes | None = None
     try:
@@ -222,7 +240,8 @@ def _enqueue_member_card_ready_email(
             org_logo_path=_resolve_org_logo_disk_path(org),
             assonam_logo_path=_resolve_assonam_disk_path(),
             card_style=organization_card_style(org),
-            design_variant=resolve_card_design_variant(member, org),
+            design_variant=design_variant,
+            valid_until_text=valid_until_text,
             email_preview=True,
         )
     except Exception:
@@ -298,6 +317,8 @@ def _enqueue_member_card_ready_email(
         apple_wallet_badge_url=apple_wallet_badge_url,
         card_view_url=card_view_url,
         statute_url=statute_url,
+        design_variant=design_variant,
+        valid_until_text=valid_until_text,
     )
 
     payload = build_email_payload(

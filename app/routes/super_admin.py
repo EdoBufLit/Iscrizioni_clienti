@@ -4357,6 +4357,7 @@ def _serialize_batch_usage(db: Session, batch: CardBatch, availability: CardBatc
 
 class PatchCardYearSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    annual_card_rolling_validity: bool | None = None
     future_requests_next_year: bool | None = None
     batch_id: int | None = Field(default=None, gt=0)
     batch_next_year: bool | None = None

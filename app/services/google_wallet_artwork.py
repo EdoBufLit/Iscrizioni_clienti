@@ -12,9 +12,11 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from app.config import settings
 from app.services.card_design import (
+    DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
+    card_artwork_style,
     organization_card_style,
-    standard_card_design_variant,
+    supports_oro_diagonale_artwork,
 )
 from app.services.card_image import (
     _card_style,
@@ -36,7 +38,7 @@ _ORO_HERO_REVISION = "2"
 _APP_DIR = Path(__file__).resolve().parents[1]
 _DRAWING_MODES = frozenset({
     "oro-logo", "oro-hero", "custom-logo", "custom-hero",
-    "uploaded-logo", "uploaded-hero", "legacy-logo",
+    "uploaded-logo", "uploaded-hero", "legacy-logo", "dedicated-logo", "dedicated-hero",
 })
 _PROTECTED_BRANDS = frozenset({"oasi-2", "golden-age-club"})
 _RASTER_AND_SVG_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".svg"})
@@ -150,9 +152,16 @@ def _artwork_for_org(organization, mode: str) -> _Artwork | None:
     background = "#FFFFFF"
     style_json = "{}"
     if preset == "oro":
-        if standard_card_design_variant(organization, 2027) != ORO_DIAGONALE_2027:
+        if not supports_oro_diagonale_artwork(organization):
             return None
         background = ORO_WALLET_BACKGROUND
+    elif preset == "dedicated":
+        issuer = None
+        source = _club_image(organization)
+        style = _card_style(card_artwork_style(custom_style, DEDICATED_ASSOCIATION))
+        if field == "logo" and (source is None or style["logo_mode"] == "none"):
+            return None
+        style_json = json.dumps(style, sort_keys=True, separators=(",", ":"))
     elif preset == "custom":
         slug = (getattr(organization, "slug", None) or "").strip().lower()
         if slug in _PROTECTED_BRANDS or not (custom_style or getattr(organization, "card_logo_url", None)):
@@ -186,7 +195,9 @@ def google_wallet_image_urls(
     presets = []
     if include_overrides:
         presets.append("uploaded")
-    if slug not in _PROTECTED_BRANDS:
+    if design_variant == DEDICATED_ASSOCIATION:
+        presets.append("dedicated")
+    elif slug not in _PROTECTED_BRANDS:
         if design_variant == ORO_DIAGONALE_2027:
             presets.append("oro")
         else:
@@ -267,13 +278,14 @@ def _previous_oro_hero(issuer: Image.Image | None) -> Image.Image:
 
 
 def _custom_hero(
-    issuer: Image.Image | None, club: Image.Image | None, style: dict[str, object]
+    issuer: Image.Image | None, club: Image.Image | None, style: dict[str, object], *, dedicated: bool = False
 ) -> Image.Image:
     base = Image.new("RGBA", _HERO_SIZE, str(style["secondary_color"]))
     face = Image.new("RGBA", (856, 540))
     draw = ImageDraw.Draw(face)
     _draw_luxury_background(face, draw, style)
-    _draw_gold_curve(draw, style)
+    if not dedicated:
+        _draw_gold_curve(draw, style)
     logo_mode = str(style["logo_mode"])
     if club is not None and logo_mode in {"watermark", "both"}:
         opacity = max(0.05, min(float(style["logo_opacity"]), 0.34))
@@ -299,7 +311,7 @@ def _render(artwork: _Artwork, *, previous_oro_hero: bool = False) -> bytes:
     issuer = _load_image(artwork.issuer)
     source = _load_image(artwork.source)
     style = json.loads(artwork.style_json)
-    if preset == "custom" and style.get("logo_mode") == "none":
+    if preset in {"custom", "dedicated"} and style.get("logo_mode") == "none":
         source = None
     if source and style.get("remove_logo_background"):
         source = _remove_light_background(source)
@@ -313,8 +325,8 @@ def _render(artwork: _Artwork, *, previous_oro_hero: bool = False) -> bytes:
             _previous_oro_hero(issuer) if previous_oro_hero
             else render_oro_wallet_artwork(issuer, _HERO_SIZE, layout="hero")
         )
-    elif preset == "custom":
-        image = _custom_hero(issuer, source, style)
+    elif preset in {"custom", "dedicated"}:
+        image = _custom_hero(issuer, source, style, dedicated=preset == "dedicated")
     else:
         image = Image.new("RGBA", _HERO_SIZE, artwork.background)
         _fit(image, source or issuer, (46, 60, 940, 692))

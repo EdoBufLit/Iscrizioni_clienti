@@ -83,6 +83,7 @@ describe("Eccezioni annualità nel setup associazione", () => {
     expect(api.fetchOrganizationCardYearSettings).toHaveBeenCalledExactlyOnceWith(41);
     expect(batchFlag).not.toBeChecked();
     expect(futureFlag).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Validità di 12 mesi dall’emissione" })).not.toBeInTheDocument();
     expect(screen.getByText("279")).toBeVisible();
     expect(screen.getByText("19")).toBeVisible();
     expect(screen.getByText("2")).toBeVisible();
@@ -91,6 +92,24 @@ describe("Eccezioni annualità nel setup associazione", () => {
     expect(screen.getByText(/saranno emesse per il 2027, con scadenza 01\/01\/2028/)).toBeVisible();
     expect(futureFlag).not.toBeChecked();
     expect(api.patchOrganizationCardYearSettings).not.toHaveBeenCalled();
+  });
+
+  it("salva la validità di 12 mesi per la numerazione dedicata", async () => {
+    vi.mocked(api.fetchOrganizationCardYearSettings).mockResolvedValue({
+      ...initialSettings(),
+      rolling_validity_eligible: true,
+      annual_card_rolling_validity: false,
+    });
+    const { onSaved } = show();
+    await openAnnuality();
+    const rolling = screen.getByRole("checkbox", { name: "Validità di 12 mesi dall’emissione" });
+    expect(rolling).not.toBeChecked();
+    fireEvent.click(rolling);
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(api.patchOrganizationCardYearSettings).toHaveBeenCalledExactlyOnceWith(
+      41, { annual_card_rolling_validity: true },
+    ));
+    expect(onSaved).toHaveBeenCalledOnce();
   });
 
   it.each(["lotto", "future"] as const)("salva il flag %s senza modificare l'altro", async (choice) => {

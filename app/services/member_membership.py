@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 from app.models import Member, Organization
 from app.services.annual_memberships import (
+    ROME_TIMEZONE,
     annual_membership_expiry_datetime,
     as_rome_datetime,
 )
@@ -119,18 +120,23 @@ def resolve_member_valid_until(member: Member | None) -> datetime | None:
     if member is None:
         return None
     explicit_valid_until = getattr(member, "valid_until", None)
-    if explicit_valid_until is not None and resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY:
+    is_temporary = resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY
+    if explicit_valid_until is not None and is_temporary:
         return explicit_valid_until
     card_year = getattr(member, "card_year", None)
     if card_year is None:
         return explicit_valid_until
     try:
         parsed_year = int(card_year)
-        annual_expiry = annual_membership_expiry_datetime(parsed_year)
+        rolling_valid_through = getattr(member, "annual_rolling_valid_through", None)
+        annual_expiry = (
+            datetime.combine(rolling_valid_through, time.max, tzinfo=ROME_TIMEZONE)
+            if rolling_valid_through is not None and not is_temporary
+            else annual_membership_expiry_datetime(parsed_year)
+        )
     except (TypeError, ValueError):
         return explicit_valid_until
-    # Legacy explicit timestamps may shorten an annual membership, but must
-    # never extend it past the same year boundary used by QR and renewal terms.
+    # Legacy explicit timestamps may shorten the issued annual term.
     if explicit_valid_until is not None and as_rome_datetime(explicit_valid_until) < annual_expiry:
         return explicit_valid_until
     return annual_expiry
@@ -181,6 +187,7 @@ def apply_membership_defaults(
     member.membership_type = resolved_type
     member.valid_from = effective_time
     if resolved_type == MEMBERSHIP_TYPE_TEMPORARY:
+        member.annual_rolling_valid_through = None
         member.valid_until = effective_time + temporary_duration_to_timedelta(org)
     else:
         member.valid_until = None

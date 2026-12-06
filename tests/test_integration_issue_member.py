@@ -1,4 +1,5 @@
 import uuid
+from datetime import date, datetime
 
 import pytest
 from sqlalchemy import func
@@ -16,6 +17,10 @@ from app.models import (
     SignupSource,
 )
 from app.security import hash_api_key
+from app.services import integration_issuer
+from app.services.annual_memberships import as_rome_datetime
+from app.services.card_design import DEDICATED_ASSOCIATION
+from app.services.numbering_scopes import ensure_dedicated_scope
 from app.utils import clear_captured_emails, get_captured_emails
 
 
@@ -154,6 +159,49 @@ def test_issue_member_is_idempotent_on_external_customer_id(client, db):
     )
     assert len(members) == 1
     assert members[0].first_name == "Mario-Aggiornato"
+
+
+def test_dedicated_integration_reuses_rolling_card_across_calendar_years(client, db, monkeypatch):
+    org, batch, raw_key = _create_org_with_key(db)
+    scope = ensure_dedicated_scope(db, org)
+    org.numbering_scope = scope
+    org.annual_card_rolling_validity = True
+    batch.numbering_scope_id = scope.id
+    issue_year = as_rome_datetime().year
+    batch.year = issue_year
+    db.commit()
+
+    class FrozenDateTime(datetime):
+        value = datetime(issue_year, 7, 15, 11)
+
+        @classmethod
+        def utcnow(cls):
+            return cls.value
+
+    monkeypatch.setattr(integration_issuer, "datetime", FrozenDateTime)
+    payload = {
+        "org_slug": org.slug,
+        "external_customer_id": f"ext-rolling-{uuid.uuid4().hex}",
+        "email": "rolling.integration@example.com",
+        "first_name": "Socio",
+        "last_name": "Collaudo",
+        "send_email": False,
+    }
+    headers = {"X-ASSONAM-API-KEY": raw_key}
+    first = client.post("/api/integrations/members/issue", json=payload, headers=headers)
+    assert first.status_code == 200, first.text
+    original = first.json()
+    assert original["card_year"] == issue_year
+
+    FrozenDateTime.value = datetime(issue_year + 1, 2, 1, 10)
+    second = client.post("/api/integrations/members/issue", json=payload, headers=headers)
+    assert second.status_code == 200, second.text
+    assert second.json()["card_number"] == original["card_number"]
+    assert second.json()["card_year"] == issue_year
+    term = db.query(AnnualMembershipTerm).filter_by(member_id=original["member_id"]).one()
+    assert term.card_design_variant == DEDICATED_ASSOCIATION
+    assert term.rolling_validity is True
+    assert term.valid_through == date(issue_year + 1, 7, 15)
 
 
 def test_issue_member_returns_401_without_api_key(client, db):

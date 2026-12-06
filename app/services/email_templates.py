@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import EmailTemplate
+from app.services.annual_memberships import as_rome_datetime
 from app.services.managed_renewal_email import MANAGED_RENEWAL_MARKER, canonical_renewal_preset_html, refresh_untouched_system_renewal_templates
+from app.services.member_membership import resolve_member_valid_until
 
 
 EMAIL_TEMPLATE_CHANNEL = "email"
@@ -661,7 +663,10 @@ def build_template_context(
         card_no = card_no or 12345
         card_year = card_year or datetime.utcnow().year
 
-    expiry = f"01/01/{int(card_year) + 1}" if card_year else ""
+    valid_until = resolve_member_valid_until(member) if card_year else None
+    expiry = as_rome_datetime(valid_until).strftime("%d/%m/%Y") if valid_until is not None else ""
+    if fake and not expiry:
+        expiry = f"01/01/{int(card_year) + 1}"
     today = datetime.utcnow().strftime("%d/%m/%Y")
     if base_url and association_slug:
         signup_link = f"{base_url}/associazioni/{association_slug}/iscrizione"

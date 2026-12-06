@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 import uuid
 
@@ -88,6 +88,16 @@ def test_expiring_legacy_annual_card_uses_actual_rome_expiry(tenant):
     assert build_org_member_query(db, org_id=org.id, status="expiring", now=datetime(2026,12,15)).one().id == member.id
     assert build_org_member_query(db, org_id=org.id, status="expiring", now=datetime(2026,10,28)).count() == 0
     assert build_org_member_query(db, org_id=org.id, status="expiring", now=datetime(2026,12,15,tzinfo=timezone.utc)).one().id == member.id
+
+
+def test_expiring_list_uses_rolling_anniversary_instead_of_numbering_year(tenant):
+    db, org = tenant
+    due = add_member(db, org, card_year=2026, valid_until=None, annual_rolling_valid_through=date(2027, 6, 15))
+    add_member(db, org, card_year=2027, valid_until=None, annual_rolling_valid_through=date(2027, 7, 15))
+    add_member(db, org, card_year=2026, valid_until=None)
+    db.commit()
+    now = datetime(2027, 6, 1, 10, tzinfo=timezone.utc)
+    assert build_org_member_query(db, org_id=org.id, status="expiring", now=now).one().id == due.id
 
 
 def test_pending_documents_metric_matches_filtered_members_not_document_count(client, tenant):

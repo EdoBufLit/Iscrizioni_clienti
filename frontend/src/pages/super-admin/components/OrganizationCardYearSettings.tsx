@@ -13,6 +13,7 @@ export function useOrganizationCardYearSettings(orgId: number | null, enabled: b
   const [reload, setReload] = useState(0);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const [futureEnabled, setFutureEnabled] = useState(false);
+  const [rollingValidity, setRollingValidity] = useState(false);
   const [batchChanges, setBatchChanges] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export function useOrganizationCardYearSettings(orgId: number | null, enabled: b
     setLoading(false);
     setSelectedBatchId(null);
     setFutureEnabled(false);
+    setRollingValidity(false);
     setBatchChanges({});
   }, [orgId]);
 
@@ -38,6 +40,7 @@ export function useOrganizationCardYearSettings(orgId: number | null, enabled: b
         if (!active) return;
         setSettings(result);
         setFutureEnabled(result.future_requests_next_year);
+        setRollingValidity(result.annual_card_rolling_validity === true);
         setSelectedBatchId(result.batches[0]?.id ?? null);
       })
       .catch((err) => {
@@ -55,13 +58,19 @@ export function useOrganizationCardYearSettings(orgId: number | null, enabled: b
       batchChanges[batch.id] !== undefined && batchChanges[batch.id] !== batch.next_year_enabled,
     );
     const futureChanged = futureEnabled !== settings.future_requests_next_year;
+    const rollingChanged = rollingValidity !== (settings.annual_card_rolling_validity === true);
     const patches: PatchOrganizationCardYearSettings[] = changedBatches.map((batch) => ({
       batch_id: batch.id,
       batch_next_year: batchChanges[batch.id],
     }));
-    if (futureChanged) {
+    if (rollingChanged && rollingValidity) {
+      const rollingPatch: PatchOrganizationCardYearSettings = { annual_card_rolling_validity: true };
+      if (futureChanged) rollingPatch.future_requests_next_year = futureEnabled;
+      patches.push(rollingPatch);
+    } else if (futureChanged || rollingChanged) {
       if (!patches.length) patches.push({});
-      patches[0].future_requests_next_year = futureEnabled;
+      if (futureChanged) patches[0].future_requests_next_year = futureEnabled;
+      if (rollingChanged) patches[0].annual_card_rolling_validity = false;
     }
     for (const patch of patches) {
       const result = await patchOrganizationCardYearSettings(orgId, patch);
@@ -79,6 +88,7 @@ export function useOrganizationCardYearSettings(orgId: number | null, enabled: b
   return {
     settings: settings?.organization_id === orgId ? settings : null,
     loading, error, selectedBatchId, setSelectedBatchId, futureEnabled, setFutureEnabled,
+    rollingValidity, setRollingValidity,
     batchChanges,
     setBatchEnabled: (id: number, value: boolean) => setBatchChanges((previous) => ({ ...previous, [id]: value })),
     retry: () => setReload((value) => value + 1),
@@ -100,6 +110,7 @@ export default function OrganizationCardYearSettings({ state, disabled }: Props)
   const expiry = settings?.next_year_expires_on.split("-").reverse().join("/");
   const batchNextYear = (selectedBatch?.year ?? settings?.current_year ?? 0) + 1;
   const batchExpiry = `01/01/${batchNextYear + 1}`;
+  const rollingEnabled = settings?.rolling_validity_eligible && state.rollingValidity;
 
   return (
     <div className="sa-card-year-settings">
@@ -112,6 +123,16 @@ export default function OrganizationCardYearSettings({ state, disabled }: Props)
       ) : null}
       {settings ? (
         <>
+          {settings.rolling_validity_eligible ? (
+            <div className="sa-card-year-option">
+              <label className="sa-card-year-switch" htmlFor="card-rolling-validity">
+                <input id="card-rolling-validity" type="checkbox" checked={state.rollingValidity}
+                  disabled={disabled} onChange={(event) => state.setRollingValidity(event.target.checked)} />
+                <span>Validità di 12 mesi dall’emissione</span>
+              </label>
+              <p>Vale per le nuove tessere annuali a numerazione dedicata. Per attivarla, disattiva l’anticipo all’anno successivo.</p>
+            </div>
+          ) : null}
           <div className="sa-card-year-option">
             <label className="sa-card-year-switch" htmlFor="batch-next-year">
               <input
@@ -149,7 +170,7 @@ export default function OrganizationCardYearSettings({ state, disabled }: Props)
                 <p>
                   {selectedEnabled
                     ? `Le tessere ancora disponibili saranno emesse per il ${batchNextYear}, con scadenza ${batchExpiry}.`
-                    : `Le tessere disponibili seguono l'annualità ${selectedBatch.year}.`}
+                    : `Le tessere disponibili seguono l'annualità ${selectedBatch.year}${rollingEnabled ? " per la numerazione e scadono 12 mesi dopo l’emissione" : ""}.`}
                   {" "}Le tessere già assegnate e le prenotazioni in corso mantengono la loro annualità.
                 </p>
                 {!selectedBatch.editable ? <p>Questo lotto è in sola lettura.</p> : null}
@@ -172,7 +193,7 @@ export default function OrganizationCardYearSettings({ state, disabled }: Props)
               {" "}Non modifica gli altri lotti già presenti e non si rinnova automaticamente nell'anno successivo.
             </p>
           </div>
-          <p>Le due opzioni sono indipendenti. Applica le modifiche con «Salva modifiche».</p>
+          <p>Applica le opzioni con «Salva modifiche».</p>
         </>
       ) : null}
     </div>

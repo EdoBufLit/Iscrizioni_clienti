@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.services.card_identity import card_namespace
+from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
 from app.models import (
     AnnualCardDeactivationRun,
     AnnualMembershipTerm,
@@ -21,6 +21,8 @@ from app.models import (
     Member,
     MemberStatus,
     MembershipType,
+    NumberingScope,
+    NumberingScopeType,
     Organization,
 )
 
@@ -60,6 +62,38 @@ def annual_membership_expiry_datetime(membership_year: int) -> datetime:
     )
 
 
+def rolling_annual_valid_through(starts_on: date) -> date:
+    """Return the inclusive one-year anniversary in the local calendar."""
+    day = 28 if (starts_on.month, starts_on.day) == (2, 29) else starts_on.day
+    return starts_on.replace(year=starts_on.year + 1, day=day)
+
+
+def annual_term_valid_through(term: AnnualMembershipTerm) -> date:
+    if term.rolling_validity:
+        return term.valid_through
+    return min(term.valid_through, annual_membership_valid_through(term.membership_year))
+
+
+def allows_rolling_annual_validity(
+    db: Session,
+    *,
+    org: Organization | None,
+    scope_id: int | None,
+) -> bool:
+    if org is None or not org.annual_card_rolling_validity or scope_id is None:
+        return False
+    scope = db.get(NumberingScope, scope_id)
+    return (
+        scope is not None
+        and scope.scope_type == NumberingScopeType.DEDICATED.value
+        and scope.owner_org_id == org.id
+    )
+
+
+def project_annual_term_validity(member: Member, term: AnnualMembershipTerm) -> None:
+    member.annual_rolling_valid_through = term.valid_through if term.rolling_validity else None
+
+
 def as_rome_datetime(value: datetime | None = None) -> datetime:
     if value is None:
         return datetime.now(ROME_TIMEZONE)
@@ -93,7 +127,8 @@ def _membership_type_value(value: object) -> str:
 def _term_status_for_member(
     member: Member,
     *,
-    membership_year: int,
+    starts_on: date,
+    valid_through: date,
     now: datetime | None = None,
 ) -> str:
     local_today = as_rome_datetime(now).date()
@@ -104,11 +139,11 @@ def _term_status_for_member(
         return AnnualMembershipTermStatus.EXPIRED.value
     if member_status == MemberStatus.REJECTED.value:
         return AnnualMembershipTermStatus.CANCELLED.value
-    if local_today > annual_membership_valid_through(membership_year):
+    if local_today > valid_through:
         return AnnualMembershipTermStatus.EXPIRED.value
     if member_status != MemberStatus.ACTIVE.value:
         return AnnualMembershipTermStatus.DUE.value
-    if membership_year > local_today.year:
+    if starts_on > local_today:
         return AnnualMembershipTermStatus.SCHEDULED.value
     return AnnualMembershipTermStatus.ACTIVE.value
 
@@ -128,8 +163,9 @@ def sync_annual_membership_term(
     *,
     source: str | None = None,
     now: datetime | None = None,
+    issued_now: bool = False,
 ) -> AnnualMembershipTerm | None:
-    """Dual-write the issued annual card without changing the legacy member row."""
+    """Persist the card's annual term and project its effective current validity."""
 
     if _membership_type_value(getattr(member, "membership_type", None)) == MembershipType.TEMPORARY.value:
         return None
@@ -148,10 +184,14 @@ def sync_annual_membership_term(
         )
         .first()
     )
-    calculated_status = _term_status_for_member(
-        member,
-        membership_year=membership_year,
-        now=now,
+    organization = getattr(member, "organization", None)
+    rolling_validity = (
+        term is None
+        and issued_now
+        and card_namespace(member) == DIGITAL_CARD_NAMESPACE
+        and allows_rolling_annual_validity(
+            db, org=organization, scope_id=getattr(member, "numbering_scope_id", None)
+        )
     )
     issued_at = (
         getattr(member, "card_email_sent_at", None)
@@ -160,16 +200,26 @@ def sync_annual_membership_term(
         or _as_utc_datetime(now)
     )
     starts_on = term.starts_on if term is not None else _term_starts_on(member, membership_year)
-    if term is None and getattr(member, "batch_id", None) is not None:
+    if rolling_validity:
+        issued_at = _as_utc_datetime(now)
+        starts_on = as_rome_datetime(issued_at).date()
+        member.valid_from = issued_at.replace(tzinfo=None)
+    elif term is None and getattr(member, "batch_id", None) is not None:
         batch = db.get(CardBatch, member.batch_id)
         if batch is not None and batch.org_id == member.org_id and batch.year + 1 == membership_year:
             # Initial issuance from an advanced lot is usable immediately.
             # The stable stock/card-year pair also covers holds paid after the
             # flag is disabled. Explicit renewals already have their own term.
             starts_on = as_rome_datetime(now).date()
-    if calculated_status == AnnualMembershipTermStatus.SCHEDULED.value and starts_on <= as_rome_datetime(now).date():
-        calculated_status = AnnualMembershipTermStatus.ACTIVE.value
-    organization = getattr(member, "organization", None)
+    if term is not None:
+        valid_through = annual_term_valid_through(term)
+    elif rolling_validity:
+        valid_through = rolling_annual_valid_through(starts_on)
+    else:
+        valid_through = annual_membership_valid_through(membership_year)
+    calculated_status = _term_status_for_member(
+        member, starts_on=starts_on, valid_through=valid_through, now=now
+    )
     currency = getattr(organization, "membership_fee_currency", None)
     if not currency:
         currency = (
@@ -185,7 +235,8 @@ def sync_annual_membership_term(
             org_id=member.org_id,
             membership_year=membership_year,
             starts_on=starts_on,
-            valid_through=annual_membership_valid_through(membership_year),
+            valid_through=valid_through,
+            rolling_validity=rolling_validity,
             status=calculated_status,
             fee_amount=getattr(member, "membership_fee_snapshot", None),
             currency=currency,
@@ -209,6 +260,7 @@ def sync_annual_membership_term(
             source=source or getattr(member, "signup_source", None),
         )
         db.add(term)
+        project_annual_term_validity(member, term)
         return term
 
     term.org_id = member.org_id
@@ -229,6 +281,7 @@ def sync_annual_membership_term(
         term.status = calculated_status
         if calculated_status == AnnualMembershipTermStatus.ACTIVE.value and term.activated_at is None:
             term.activated_at = issued_at
+    project_annual_term_validity(member, term)
     return term
 
 
@@ -288,11 +341,10 @@ def reactivate_current_annual_membership_term(
         return sync_annual_membership_term(db, member, source="explicit_reactivation", now=now)
     calculated_status = _term_status_for_member(
         member,
-        membership_year=int(term.membership_year),
+        starts_on=term.starts_on,
+        valid_through=annual_term_valid_through(term),
         now=now,
     )
-    if calculated_status == AnnualMembershipTermStatus.SCHEDULED.value and term.starts_on <= as_rome_datetime(now).date():
-        calculated_status = AnnualMembershipTermStatus.ACTIVE.value
     if calculated_status not in {
         AnnualMembershipTermStatus.ACTIVE.value,
         AnnualMembershipTermStatus.SCHEDULED.value,
@@ -302,6 +354,7 @@ def reactivate_current_annual_membership_term(
     term.deactivated_at = None
     if calculated_status == AnnualMembershipTermStatus.ACTIVE.value:
         term.activated_at = term.activated_at or _as_utc_datetime(now)
+    project_annual_term_validity(member, term)
     return term
 
 
@@ -312,6 +365,7 @@ def _candidate_query(db: Session, membership_year: int):
         .filter(
             AnnualMembershipTerm.membership_year == membership_year,
             AnnualMembershipTerm.card_year == membership_year,
+            AnnualMembershipTerm.rolling_validity.is_(False),
             AnnualMembershipTerm.status.notin_(_INACTIVE_TERM_STATUSES),
         )
         .order_by(AnnualMembershipTerm.org_id.asc(), AnnualMembershipTerm.id.asc())

@@ -6787,10 +6787,13 @@ export type OrganizationCardYearSettings = {
   next_year_expires_on: string;
   future_requests_next_year: boolean;
   future_requests_source_year: number | null;
+  annual_card_rolling_validity?: boolean;
+  rolling_validity_eligible?: boolean;
   batches: OrganizationCardYearBatch[];
 };
 
 export type PatchOrganizationCardYearSettings = {
+  annual_card_rolling_validity?: boolean;
   future_requests_next_year?: boolean;
   batch_id?: number;
   batch_next_year?: boolean;

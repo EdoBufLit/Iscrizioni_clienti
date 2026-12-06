@@ -16,12 +16,14 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Member, Organization
 from app.models_wallet import GoogleWalletPass, GoogleWalletSyncJob
+from app.services.card_design import resolve_card_design_variant
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
 
 logger = logging.getLogger(__name__)
 _MEMBER_FIELDS = {
     "first_name", "last_name", "status", "deleted_at", "expired_at", "card_no", "card_year",
     "card_namespace", "card_design_variant", "membership_type", "valid_from", "valid_until",
+    "annual_rolling_valid_through",
     "google_wallet_object_id", "google_wallet_class_id",
 }
 _ORG_FIELDS = {
@@ -95,6 +97,7 @@ def snapshot_wallet_member(db, member):
     org_fields = _ORG_FIELDS | {"id", "card_email_subject", "logo_url", "wallet_test_mode"}
     org_snapshot = SimpleNamespace(**{key: getattr(organization, key, None) for key in org_fields})
     snapshot = SimpleNamespace(**{key: getattr(member, key, None) for key in fields})
+    snapshot.card_design_variant = resolve_card_design_variant(member, organization)
     snapshot.organization = org_snapshot
     snapshot._prepared_wallet_identity = identity
     return snapshot
@@ -222,8 +225,9 @@ def _payload_for_pass(db, record):
         purchase = db.get(TemporaryMembershipPurchase, record.temporary_purchase_id) if record.temporary_purchase_id else None
         if purchase is not None:
             snapshot = snapshot_wallet_member(db, member)
-            for name in ("card_no", "card_year", "card_design_variant", "valid_from", "valid_until"):
+            for name in ("card_no", "card_year", "valid_from", "valid_until"):
                 setattr(snapshot, name, getattr(purchase, name))
+            snapshot.card_design_variant = resolve_card_design_variant(purchase, member.organization)
             snapshot.membership_type = "temporary"
             snapshot.card_namespace = DIGITAL_CARD_NAMESPACE
             snapshot.status = "active" if status == "active" and purchase.status in {"active", "expired"} else "rejected"

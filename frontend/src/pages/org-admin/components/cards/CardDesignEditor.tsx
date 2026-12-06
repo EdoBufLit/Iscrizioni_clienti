@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { MemberCardPreview } from "../../../../components/cards/MemberCardPreview";
 import { OroDiagonaleCardFront } from "../../../../components/cards/OroDiagonaleCardArtwork";
 import type { OrgAdminCardStyle } from "../../../../lib/api";
+import { DEDICATED_ASSOCIATION } from "../../../../lib/cardIdentity";
 import "./CardDesignEditor.css";
 
 type CardDesignEditorProps = {
@@ -11,6 +12,7 @@ type CardDesignEditorProps = {
   orgSlug?: string | null;
   locked: boolean;
   standard2027Preview?: boolean;
+  dedicated?: boolean;
   saving: boolean;
   error?: string;
   onChange: <K extends keyof OrgAdminCardStyle>(key: K, value: OrgAdminCardStyle[K]) => void;
@@ -25,24 +27,25 @@ const colorFields = [
   ["muted_text_color", "Etichette"],
 ] as const;
 
-function CardDesignPreview({ style, logoUrl, orgName, side, year }: {
-  style: OrgAdminCardStyle; logoUrl?: string | null; orgName?: string | null; side: "front" | "back"; year: string;
+function CardDesignPreview({ style, logoUrl, orgName, side, year, dedicated }: {
+  style: OrgAdminCardStyle; logoUrl?: string | null; orgName?: string | null; side: "front" | "back"; year: string; dedicated: boolean;
 }) {
   const pattern = style.surface_pattern === "none" ? "none"
-    : style.surface_pattern === "soft" ? "radial-gradient(circle at 70% 18%, rgba(212,180,92,.15), transparent 26rem)"
-      : "linear-gradient(135deg, rgba(212,180,92,.12) 1px, transparent 1px), linear-gradient(45deg, rgba(212,180,92,.08) 1px, transparent 1px)";
-  return <div className="card-builder-preview" data-card-branding="builder" data-card-side={side} style={{
+    : style.surface_pattern === "soft" ? `radial-gradient(circle at 70% 18%, ${style.accent_color}26, transparent 26rem)`
+      : `linear-gradient(135deg, ${style.accent_color}1f 1px, transparent 1px), linear-gradient(45deg, ${style.accent_color}14 1px, transparent 1px)`;
+  return <div className="card-builder-preview" data-card-branding="builder" data-card-side={side} data-card-design-variant={dedicated ? DEDICATED_ASSOCIATION : undefined} style={{
     color: style.text_color,
     background: `radial-gradient(circle at 82% 82%, ${style.accent_color}24, transparent 18rem), linear-gradient(135deg, ${style.primary_color}, ${style.secondary_color})`,
+    borderColor: dedicated ? style.accent_color : undefined,
   }}>
     <span className="card-builder-preview__pattern" style={{ backgroundImage: pattern }} />
     {logoUrl && style.logo_mode !== "none" && <img src={logoUrl} alt="" className={`card-builder-preview__org-logo card-builder-preview__org-logo--${style.logo_position}`} style={{ opacity: style.logo_mode === "watermark" ? style.logo_opacity : .96, mixBlendMode: style.logo_blend === "multiply" ? "multiply" : style.logo_blend === "soft" ? "soft-light" : "normal" }} />}
-    <span className="card-builder-preview__assonam">ASSONAM</span>
+    {!dedicated && <span className="card-builder-preview__assonam">ASSONAM</span>}
     {side === "front" ? <>
       <div className="card-builder-preview__year"><span style={{ color: style.muted_text_color }}>TESSERA SOCIO</span><strong style={{ color: style.accent_color }}>{year}</strong><em>ATTIVA</em></div>
       <div className="card-builder-preview__identity"><span style={{ color: style.muted_text_color }}>NOME E COGNOME</span><strong>Mario Rossi</strong><span style={{ color: style.muted_text_color }}>ASSOCIAZIONE</span><p>{orgName || "Associazione"}</p></div>
       <div className="card-builder-preview__footer"><span style={{ color: style.muted_text_color }}>N. TESSERA</span><strong style={{ color: style.accent_color }}>12345</strong></div>
-      <span className="card-builder-preview__chip" />
+      {!dedicated && <span className="card-builder-preview__chip" />}
     </> : <>
       <div className="card-builder-preview__back-copy"><span style={{ color: style.muted_text_color }}>{style.back_title}</span>{style.back_body.trim() && <p>{style.back_body}</p>}</div>
       <div className="card-builder-preview__qr" aria-label="Spazio riservato al codice QR">QR</div>
@@ -51,7 +54,7 @@ function CardDesignPreview({ style, logoUrl, orgName, side, year }: {
   </div>;
 }
 
-export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, locked, standard2027Preview = false, saving, error, onChange, onLogoFileChange, onSubmit }: CardDesignEditorProps) {
+export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, locked, standard2027Preview = false, dedicated = false, saving, error, onChange, onLogoFileChange, onSubmit }: CardDesignEditorProps) {
   const [flipped, setFlipped] = useState(false);
   const id = useId();
   const disabled = locked || saving;
@@ -64,15 +67,15 @@ export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, loc
     {locked && <p className="card-design-editor__notice">Il design dedicato di questa associazione è gestito da ASSONAM.</p>}
     {standard2027Preview && !locked && <p className="text-sm text-[var(--theme-text-muted)]">Oro diagonale è il design standard per le nuove tessere 2027.</p>}
     <div className="card-design-editor__preview">
-      {locked ? <MemberCardPreview flipped={flipped} onFlippedChange={setFlipped} cardData={{ fullName: "Mario Rossi", organizationName: orgName, organizationSlug: orgSlug, organizationLogoUrl: logoUrl, cardNumber: "12345", cardYear: year, cardStatus: "attiva", membershipTypeLabel: "Annuale" }} /> :
+      {locked ? <MemberCardPreview flipped={flipped} onFlippedChange={setFlipped} cardData={{ fullName: "Mario Rossi", organizationName: orgName, organizationSlug: orgSlug, organizationLogoUrl: logoUrl, cardNumber: "12345", cardYear: year, cardStatus: "attiva", membershipTypeLabel: "Annuale", cardDesignVariant: dedicated ? DEDICATED_ASSOCIATION : undefined }} /> :
         <div id={`${id}-preview`} className="card-design-editor__flip" role="img" aria-label={`Anteprima tessera: ${flipped ? "retro" : "fronte"}`}>
           <div className="card-design-editor__stage" data-flipped={flipped}>
             <div className="card-design-editor__face" aria-hidden={flipped}>
               {standard2027Preview
                 ? <OroDiagonaleCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" />
-                : <CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} />}
+                : <CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} dedicated={dedicated} />}
             </div>
-            <div className="card-design-editor__face card-design-editor__face--back" aria-hidden={!flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="back" year={year} /></div>
+            <div className="card-design-editor__face card-design-editor__face--back" aria-hidden={!flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="back" year={year} dedicated={dedicated} /></div>
           </div>
         </div>}
       <button type="button" className="btn-ghost card-design-editor__flip-action" onClick={() => setFlipped(current => !current)} aria-pressed={flipped} aria-controls={locked ? undefined : `${id}-preview`} disabled={saving}>
@@ -83,7 +86,7 @@ export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, loc
     <fieldset className="card-design-editor__fields" disabled={disabled}>
       <legend className="sr-only">Personalizzazione tessera</legend>
       <div className="card-design-editor__colors">
-        {colorFields.map(([key, label]) => <label key={key} htmlFor={`${id}-${key}`} className="card-design-editor__color"><input id={`${id}-${key}`} type="color" value={style[key]} onChange={event => onChange(key, event.target.value)} /><span>{label}</span></label>)}
+        {colorFields.map(([key, label]) => <label key={key} htmlFor={`${id}-${key}`} className="card-design-editor__color"><input id={`${id}-${key}`} type="color" value={style[key]} onChange={event => onChange(key, event.target.value)} /><span>{dedicated && key === "accent_color" ? "Accento" : label}</span></label>)}
       </div>
       <details className="card-design-editor__advanced">
         <summary>Personalizzazione avanzata: retro e logo</summary>

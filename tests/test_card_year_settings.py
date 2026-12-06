@@ -223,6 +223,39 @@ def test_api_two_flags_independent_idempotent_and_foreign_batch_rejected(client,
     assert client.patch(url, json={"future_requests_next_year": True}).status_code in {401, 403}
 
 
+def test_rolling_validity_is_optional_for_dedicated_numbering(client, db):
+    _login_super_admin(client)
+    central, dedicated = org(db), org(db)
+    central.numbering_scope_id = ensure_assonam_central_scope(db).id
+    dedicated.numbering_scope_id = ensure_dedicated_scope(db, dedicated).id
+    lot(db, dedicated)
+    original = member(db, dedicated, card_no=20, card_year=YEAR, numbering_scope_id=dedicated.numbering_scope_id)
+    term = sync_annual_membership_term(db, original)
+    db.commit()
+    before = (term.rolling_validity, term.valid_through)
+
+    def url(association):
+        return f"/api/super-admin/organizations/{association.id}/card-year-settings"
+
+    assert client.get(url(central)).json()["rolling_validity_eligible"] is False
+    assert client.patch(url(central), json={"annual_card_rolling_validity": True}).status_code == 409
+    initial = client.get(url(dedicated)).json()
+    assert initial["rolling_validity_eligible"] is True
+    assert initial["annual_card_rolling_validity"] is False
+
+    assert client.patch(url(dedicated), json={"future_requests_next_year": True}).status_code == 200
+    assert client.patch(url(dedicated), json={"annual_card_rolling_validity": True}).status_code == 409
+    changed = client.patch(url(dedicated), json={
+        "annual_card_rolling_validity": True, "future_requests_next_year": False,
+    })
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["annual_card_rolling_validity"] is True
+    batch = initial["batches"][0]
+    assert client.patch(url(dedicated), json={"batch_id": batch["id"], "batch_next_year": True}).status_code == 409
+    db.expire_all()
+    assert (term.rolling_validity, term.valid_through) == before == (False, date(YEAR + 1, 1, 1))
+
+
 def test_empty_and_closed_lots_cannot_be_advanced(db):
     owner = org(db)
     empty = lot(db, owner, size=1)

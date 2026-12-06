@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import and_, case, or_
 from sqlalchemy.orm import Session
@@ -15,12 +15,21 @@ from app.services.annual_memberships import annual_membership_expiry_datetime, a
 def member_expiring_filters(*, now: datetime | None = None):
     current_time = as_rome_datetime(now).astimezone(timezone.utc).replace(tzinfo=None)
     soon = current_time + timedelta(days=30)
+    local_soon = as_rome_datetime(soon)
+    rolling_cutoff = local_soon.date()
+    if local_soon.time() != time.max:
+        rolling_cutoff -= timedelta(days=1)
     local_year = as_rome_datetime(current_time).year
     legacy_years = [year for year in (local_year - 1, local_year)
                     if current_time <= annual_membership_expiry_datetime(year).astimezone(timezone.utc).replace(tzinfo=None) <= soon]
     return (*member_active_filters(now=current_time), or_(
         and_(Member.valid_until.isnot(None), Member.valid_until <= soon),
         and_(
+            or_(Member.membership_type.is_(None), Member.membership_type == "annual"),
+            Member.annual_rolling_valid_through <= rolling_cutoff,
+        ),
+        and_(
+            Member.annual_rolling_valid_through.is_(None),
             or_(Member.membership_type.is_(None), Member.membership_type != "temporary", Member.valid_until.is_(None)),
             Member.card_year.in_(legacy_years),
         ),

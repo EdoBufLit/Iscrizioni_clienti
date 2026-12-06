@@ -16,7 +16,9 @@ import requests
 from app.config import settings
 from app.models import Member, Organization
 from app.services.card_design import (
+    DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
+    card_artwork_style,
     organization_card_style,
     resolve_card_design_variant,
 )
@@ -341,18 +343,21 @@ def google_wallet_branding(
         if org is not None and not include_overrides else org
     )
     style = organization_card_style(inherited_org)
+    dedicated = design_variant == DEDICATED_ASSOCIATION
     slug = (getattr(inherited_org, "slug", None) or "").strip().lower()
     dedicated_background = str(getattr(inherited_org, "wallet_bg_color", None) or "").strip()
     wallet_logo = resolve_wallet_logo_url(inherited_org, base_url=backend_base_url)
     club_logo = resolve_card_logo_url(inherited_org, base_url=backend_base_url)
-    issuer_logo = resolve_assonam_logo_url(
+    issuer_logo = None if dedicated else resolve_assonam_logo_url(
         frontend_base_url=frontend_base_url, backend_base_url=backend_base_url,
     )
     images = google_wallet_image_urls(
         org, base_url=backend_base_url, design_variant=design_variant,
         include_overrides=include_overrides,
     )
-    hero_url = images.get("hero") or resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url)
+    hero_url = images.get("hero")
+    if hero_url is None and not dedicated:
+        hero_url = resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url)
     artwork_root = f"{backend_base_url.rstrip('/')}/api/wallet/artwork/{getattr(org, 'id', '')}"
     mark_in_hero = (
         design_variant == ORO_DIAGONALE_2027
@@ -365,6 +370,8 @@ def google_wallet_branding(
         background_color = dedicated_background.upper()
     elif design_variant == ORO_DIAGONALE_2027:
         background_color = ORO_WALLET_BACKGROUND
+    elif dedicated:
+        background_color = str(_card_style(card_artwork_style(style, design_variant))["primary_color"])
     elif slug not in {"oasi-2", "golden-age-club"} and (
         style or getattr(inherited_org, "card_logo_url", None)
     ):

@@ -20,7 +20,7 @@ from app.models import (
     Organization,
     TemporaryMembershipPurchase,
 )
-from app.services.annual_memberships import ROME_TIMEZONE, annual_membership_valid_through, as_rome_datetime
+from app.services.annual_memberships import ROME_TIMEZONE, annual_term_valid_through, as_rome_datetime
 from app.services.member_activity import (
     MEMBER_INACTIVE_REASON_ASSOCIATION,
     MEMBER_INACTIVE_REASON_DELETED,
@@ -295,7 +295,10 @@ def resolve_card_verification_membership(
         if member.card_no == payload["card_number"] and member.card_year == payload["card_year"] and resolve_card_namespace(member) == namespace:
             return member, None, member_inactive_reason
         if term is not None:
-            if term.status == "expired" or as_rome_datetime(checked_at).date() > min(term.valid_through, annual_membership_valid_through(term.membership_year)):
+            if (
+                term.status == AnnualMembershipTermStatus.EXPIRED.value
+                or as_rome_datetime(checked_at).date() > annual_term_valid_through(term)
+            ):
                 return member, term, MEMBER_INACTIVE_REASON_EXPIRED
             return member, term, MEMBER_INACTIVE_REASON_NOT_APPROVED
         if member_inactive_reason == "" and (
@@ -321,7 +324,7 @@ def resolve_card_verification_membership(
     local_today = as_rome_datetime(checked_at).date()
     if (
         term.status == AnnualMembershipTermStatus.EXPIRED.value
-        or local_today > min(term.valid_through, annual_membership_valid_through(term.membership_year))
+        or local_today > annual_term_valid_through(term)
     ):
         return member, term, MEMBER_INACTIVE_REASON_EXPIRED
     if (
@@ -354,7 +357,7 @@ def card_snapshot_valid_until(
         return resolve_member_valid_until(member)
 
     term_expiry = datetime.combine(
-        min(snapshot.valid_through, annual_membership_valid_through(snapshot.membership_year)),
+        annual_term_valid_through(snapshot),
         time.max,
         tzinfo=ROME_TIMEZONE,
     )
@@ -364,7 +367,10 @@ def card_snapshot_valid_until(
         and snapshot.card_no == member.card_no
         and snapshot.card_year == member.card_year
     ):
-        current_expiry = resolve_member_valid_until(member)
+        current_expiry = (
+            member.valid_until if snapshot.rolling_validity
+            else resolve_member_valid_until(member)
+        )
         if current_expiry is not None:
             return min(term_expiry, as_rome_datetime(current_expiry))
     return term_expiry

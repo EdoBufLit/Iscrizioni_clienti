@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -163,6 +163,7 @@ def deactivate_due_annual_memberships(
         .filter(
             AnnualMembershipTerm.membership_year < local_today.year,
             AnnualMembershipTerm.card_year == AnnualMembershipTerm.membership_year,
+            AnnualMembershipTerm.rolling_validity.is_(False),
             AnnualMembershipTerm.status.notin_(
                 [AnnualMembershipTermStatus.EXPIRED.value, AnnualMembershipTermStatus.CANCELLED.value]
             ),
@@ -176,17 +177,42 @@ def deactivate_due_annual_memberships(
         for (year,) in years
         if local_today > annual_membership_valid_through(year)
     ]
+    overdue_rolling_terms = (
+        db.query(AnnualMembershipTerm)
+        .filter(
+            AnnualMembershipTerm.rolling_validity.is_(True),
+            AnnualMembershipTerm.card_no.isnot(None),
+            AnnualMembershipTerm.valid_through < local_today,
+            AnnualMembershipTerm.status.notin_(
+                [AnnualMembershipTermStatus.EXPIRED.value, AnnualMembershipTermStatus.CANCELLED.value]
+            ),
+        )
+        .order_by(AnnualMembershipTerm.id)
+        .with_for_update()
+        .populate_existing()
+        .all()
+    )
+    deactivated_at = as_rome_datetime(current_time).astimezone(timezone.utc)
+    for term in overdue_rolling_terms:
+        term.status = AnnualMembershipTermStatus.EXPIRED.value
+        term.deactivated_at = term.deactivated_at or deactivated_at
+    if overdue_rolling_terms:
+        db.flush()
+
     return {
-        "membership_years": [result["membership_year"] for result in results],
+        "membership_years": sorted(
+            {result["membership_year"] for result in results}
+            | {term.membership_year for term in overdue_rolling_terms}
+        ),
         "deactivated_count": sum(
             result["deactivated_count"] for result in results if not result["already_executed"]
-        ),
+        ) + len(overdue_rolling_terms),
         "term_ids": [
             term_id
             for result in results
             if not result["already_executed"]
             for term_id in result["term_ids"]
-        ],
+        ] + [term.id for term in overdue_rolling_terms],
         "runs": results,
     }
 

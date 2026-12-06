@@ -92,6 +92,13 @@ def member_inactive_reason_label(reason: str) -> str:
     return _INACTIVE_REASON_LABELS.get(reason, _INACTIVE_REASON_LABELS[MEMBER_INACTIVE_REASON_NOT_APPROVED])
 
 
+def _has_rolling_annual_validity() -> ColumnElement[bool]:
+    return and_(
+        Member.annual_rolling_valid_through.isnot(None),
+        or_(Member.membership_type.is_(None), Member.membership_type != "temporary"),
+    )
+
+
 def member_active_filters(now: datetime | None = None) -> tuple[ColumnElement[bool], ...]:
     current_time = now or datetime.utcnow()
     local_today = as_rome_datetime(current_time).date()
@@ -105,6 +112,7 @@ def member_active_filters(now: datetime | None = None) -> tuple[ColumnElement[bo
         if (local_today.month, local_today.day) == (1, 1)
         else local_today.year
     )
+    rolling = _has_rolling_annual_validity()
     return (
         Member.deleted_at.is_(None),
         Member.status == MemberStatus.ACTIVE,
@@ -113,7 +121,8 @@ def member_active_filters(now: datetime | None = None) -> tuple[ColumnElement[bo
         or_(Member.valid_until.is_(None), Member.valid_until >= database_current_time),
         or_(
             and_(Member.membership_type == "temporary", Member.valid_until.isnot(None)),
-            Member.card_year >= minimum_annual_year,
+            and_(rolling, Member.annual_rolling_valid_through >= local_today),
+            and_(~rolling, Member.card_year >= minimum_annual_year),
         ),
     )
 
@@ -131,6 +140,7 @@ def member_expired_filters(now: datetime | None = None) -> tuple[ColumnElement[b
         if (local_today.month, local_today.day) == (1, 1)
         else local_today.year
     )
+    rolling = _has_rolling_annual_validity()
     return (
         Member.deleted_at.is_(None),
         Member.card_no.isnot(None),
@@ -138,10 +148,15 @@ def member_expired_filters(now: datetime | None = None) -> tuple[ColumnElement[b
         or_(
             Member.status == MemberStatus.EXPIRED,
             and_(
+                rolling,
+                Member.annual_rolling_valid_through < local_today,
+            ),
+            and_(
                 Member.valid_until.isnot(None),
                 Member.valid_until < database_current_time,
             ),
             and_(
+                ~rolling,
                 or_(
                     Member.membership_type.is_(None),
                     Member.membership_type != "temporary",

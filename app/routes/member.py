@@ -883,7 +883,11 @@ def create_google_wallet_save_link(request: Request, db: Session = Depends(get_d
     record = register_wallet_pass(db, member, class_id=result.class_id, object_id=result.object_id,
                                   payload=initial_payload, source_member=snapshot)
     record.provisioning = False
-    if (member.card_no, member.card_year, member.membership_type) != (snapshot.card_no, snapshot.card_year, snapshot.membership_type):
+    if (
+        (member.card_no, member.card_year, member.membership_type)
+        != (snapshot.card_no, snapshot.card_year, snapshot.membership_type)
+        or member.annual_rolling_valid_through != snapshot.annual_rolling_valid_through
+    ):
         db.commit()
         raise HTTPException(status_code=409, detail="La tessera è cambiata. Aggiorna la pagina.")
     now = datetime.utcnow()
@@ -1587,7 +1591,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
     organization_club_display_name = resolve_club_display_name(org) if org else None
     organization_card_logo_url = resolve_card_logo_url(org, base_url=backend_base) if org else None
     membership_type = resolve_member_membership_type(member)
-    valid_until = resolve_member_valid_until(member)
+    valid_until = membership_datetime_iso(resolve_member_valid_until(member))
     design_variant = resolve_card_design_variant(member, org)
 
     return {
@@ -1607,7 +1611,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
         "card_design_variant": design_variant,
         "membership_type": membership_type,
         "membership_type_label": membership_type_label(membership_type),
-        "valid_until": membership_datetime_iso(valid_until),
+        "valid_until": valid_until,
         "card_verification_url": verification_url,
         "apple_wallet_available": apple_wallet_available_for_member(member),
         "card": {
@@ -1618,6 +1622,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
             "year": card_year,
             "card_design_variant": design_variant,
             "verification_url": verification_url,
+            "valid_until": valid_until,
         },
         "joined_at": member.joined_at.isoformat() if member.joined_at else None,
         "organization": {

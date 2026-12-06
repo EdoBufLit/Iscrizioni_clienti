@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 import html
 import json
 import re
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.models import EmailCampaign, EmailCampaignRecipient, EmailTemplate, Form, Member, Organization
+from app.services.annual_memberships import as_rome_datetime
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.email_templates import (
@@ -27,6 +28,8 @@ from app.services.email_templates import (
 )
 from app.services.member_activity import get_member_lifecycle_status, is_member_active
 from app.services.marketing_consent import build_marketing_unsubscribe_url
+from app.services.member_membership import resolve_member_membership_type, resolve_member_valid_until
+from app.services.renewals import RENEWAL_WINDOW_DAYS
 from app.utils import send_email_via_transport_low_level
 
 
@@ -303,6 +306,17 @@ def _member_matches_audience(
     if audience_type == AUDIENCE_EXPIRED:
         return get_member_lifecycle_status(member, now=now) == "EXPIRED"
     if audience_type == AUDIENCE_RENEWAL_DUE:
+        if (
+            member.annual_rolling_valid_through is not None
+            and resolve_member_membership_type(member) == "annual"
+        ):
+            expiry = resolve_member_valid_until(member)
+            local_today = as_rome_datetime(now).date()
+            return bool(
+                is_member_active(member, now=now)
+                and expiry
+                and as_rome_datetime(expiry).date() <= local_today + timedelta(days=RENEWAL_WINDOW_DAYS)
+            )
         return is_member_active(member, now=now) and int(member.card_year or 0) == now.year
     return False
 

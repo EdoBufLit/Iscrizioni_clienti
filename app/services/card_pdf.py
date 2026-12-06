@@ -10,6 +10,7 @@ from reportlab.lib.colors import Color, HexColor
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
+from app.services.card_design import DEDICATED_ASSOCIATION
 from app.services.card_image import generate_card_back_image_bytes, generate_card_image_bytes
 
 # ─── Bordeaux palette ──────────────────────────────────────────────────────────
@@ -462,7 +463,7 @@ def generate_card_pdf_bytes(
     text fitting is identical and cannot overflow outside the card.
     """
     norm_slug = (organization_slug or "").strip().lower()
-    if norm_slug in {"oasi-2", "golden-age-club"}:
+    if design_variant != DEDICATED_ASSOCIATION and norm_slug in {"oasi-2", "golden-age-club"}:
         return _generate_legacy_card_pdf_bytes(
             member_full_name=member_full_name,
             organization_name=organization_name,
@@ -493,6 +494,7 @@ def generate_card_pdf_bytes(
         assonam_logo_path=assonam_logo_path,
         card_style=card_style,
         design_variant=design_variant,
+        valid_until_text=valid_until_text,
     )
     back_png = generate_card_back_image_bytes(
         member_full_name=member_full_name,
@@ -507,6 +509,7 @@ def generate_card_pdf_bytes(
         org_logo_path=org_logo_path,
         assonam_logo_path=assonam_logo_path,
         card_style=card_style,
+        design_variant=design_variant,
     )
     for png_bytes in (front_png, back_png):
         c.drawImage(

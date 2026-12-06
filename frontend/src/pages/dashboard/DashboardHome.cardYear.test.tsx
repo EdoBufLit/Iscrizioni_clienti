@@ -30,6 +30,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Annualità effettiva della tessera nel riepilogo socio", () => {
+  it("mostra l’anniversario individuale anche con un anno di numerazione precedente", async () => {
+    const user: api.MemberProfile = {
+      ...profile,
+      card_year: 2026,
+      valid_until: "2027-06-15T23:59:59+02:00",
+      organization: { id: 2, name: "Circolo associato", slug: "circolo-associato" },
+    };
+    const context: DashboardContext = { user, loading: false, profileError: null, reloadProfile: vi.fn(), offline: false };
+    const { container } = render(<MemoryRouter><Routes><Route element={<Outlet context={context} />}>
+      <Route path="*" element={<DashboardHome />} />
+    </Route></Routes></MemoryRouter>);
+    await waitFor(() => expect(api.fetchMemberMembership).toHaveBeenCalledOnce());
+    expect(container.querySelector(".member-card-face-front")).toHaveTextContent("2026");
+    expect(screen.getByText("Scadenza 15/06/2027")).toBeVisible();
+    expect(screen.getByText(/intestata a Giulia Collaudo/)).toHaveTextContent("anno 2026, scadenza 15/06/2027");
+  });
+
   it.each([
     ["golden-age-club", false], ["golden-age-club", true],
     ["another-club", false], ["another-club", true],

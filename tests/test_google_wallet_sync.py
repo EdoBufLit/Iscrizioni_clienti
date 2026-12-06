@@ -74,6 +74,29 @@ def test_rollback_does_not_enqueue_or_revoke_remote_pass(wallet_member):
         assert db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one().status == "completed"
 
 
+def test_rolling_expiry_change_refreshes_the_existing_wallet_pass(wallet_member):
+    member_id, pass_id, object_id = wallet_member
+    with SessionLocal() as db:
+        db.get(Member, member_id).valid_until = None
+        db.commit()
+    sync_service.process_wallet_sync_once(sync=lambda **_: None)
+
+    expiry_date = datetime.utcnow().date() + timedelta(days=360)
+    with SessionLocal() as db:
+        member = db.get(Member, member_id)
+        member.annual_rolling_valid_through = expiry_date
+        db.commit()
+        job = db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one()
+        assert job.status == "pending"
+
+    updates = []
+    sync_service.process_wallet_sync_once(sync=lambda **values: updates.append(values))
+    [update] = updates
+    assert update["object_id"] == object_id
+    assert update["payload"]["validTimeInterval"]["end"]["date"].startswith(expiry_date.isoformat())
+    assert expiry_date.strftime("%d/%m/%Y") in update["payload"]["textModulesData"][1]["body"]
+
+
 def test_periodic_refresh_shortens_the_existing_annual_pass_url(wallet_member, monkeypatch):
     from app.services import google_wallet
     from app.services.card_verification import build_card_verification_token, parse_card_verification_token

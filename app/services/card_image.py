@@ -7,7 +7,7 @@ import logging
 import os
 import re
 
-from app.services.card_design import ORO_DIAGONALE_2027
+from app.services.card_design import DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, card_artwork_style
 from app.services.card_oro_diagonale import render_oro_diagonale
 
 # Palette (RGB)
@@ -332,6 +332,8 @@ def _generate_standard_front_image(
     org_logo_path: str | None,
     assonam_logo_path: str | None,
     card_style: dict[str, object] | None,
+    dedicated: bool,
+    valid_until_text: str | None,
 ) -> "Image.Image":
     from PIL import Image, ImageDraw
 
@@ -344,7 +346,10 @@ def _generate_standard_front_image(
     association_label = club_display_name or organization_name
 
     _draw_luxury_background(img, draw, style)
-    _draw_gold_curve(draw, style)
+    if dedicated:
+        draw.rectangle((0, 0, 6, _H), fill=accent)
+    else:
+        _draw_gold_curve(draw, style)
 
     logo = None
     if org_logo_path and os.path.exists(org_logo_path):
@@ -368,6 +373,22 @@ def _generate_standard_front_image(
     if assonam_logo_path and os.path.exists(assonam_logo_path):
         _paste_logo(img, assonam_logo_path, 130, 78, _W - 180, 38, opacity=1.0)
         draw = ImageDraw.Draw(img)
+
+    if dedicated:
+        draw.text((72, 108), f"TESSERA ASSOCIATIVA · {card_year}", font=_font_for_style(style, 23, bold=True), fill=muted)
+        _draw_fit_text(draw, (72, 146), association_label or "-", max_width=680, size=48, fill=accent, style=style, bold=True, min_size=25)
+        membership_status = "ATTIVA" if card_status == "attiva" else "NON ATTIVA"
+        card_type = (membership_type_label or "").strip().upper()
+        draw.text((72, 218), " · ".join(filter(None, (card_type, membership_status))), font=_font_for_style(style, 20, bold=True), fill=muted)
+        draw.text((72, 300), "INTESTATARIO", font=_font_for_style(style, 20, bold=True), fill=muted)
+        _draw_fit_text(draw, (72, 332), member_full_name or "-", max_width=680, size=48, fill=text, style=style, bold=True, min_size=24)
+        draw.line((72, 405, _W - 72, 405), fill=accent, width=1)
+        draw.text((72, 448), "N. TESSERA", font=_font_for_style(style, 18, bold=True), fill=muted)
+        draw.text((72, 472), str(card_number), font=_font_for_style(style, 34, bold=True), fill=accent)
+        if valid_until_text:
+            draw.text((_W - 250, 448), "SCADENZA", font=_font_for_style(style, 18, bold=True), fill=muted)
+            _draw_fit_text(draw, (_W - 250, 476), valid_until_text, max_width=178, size=22, fill=text, style=style, bold=True, min_size=15)
+        return img
 
     draw.text((72, 58), "TESSERA SOCIO", font=_font_for_style(style, 30, bold=True), fill=muted)
     _draw_embossed_text(draw, (72, 96), str(card_year), font=_font_for_style(style, 92, bold=True), fill=accent)
@@ -481,6 +502,7 @@ def generate_card_image_bytes(
     assonam_logo_path: str | None,
     card_style: dict[str, object] | None = None,
     design_variant: str | None = None,
+    valid_until_text: str | None = None,
     email_preview: bool = False,
 ) -> bytes:
     """Return the card front as a PNG."""
@@ -510,7 +532,8 @@ def generate_card_image_bytes(
         except (OSError, ValueError):
             logger.warning("Oro diagonale card artwork unavailable; using standard renderer.")
 
-    if not _is_legacy_card(normalized_slug):
+    dedicated = design_variant == DEDICATED_ASSOCIATION
+    if dedicated or not is_oasi2:
         return _image_to_png_bytes(
             _generate_standard_front_image(
                 member_full_name=member_full_name,
@@ -522,8 +545,10 @@ def generate_card_image_bytes(
                 card_status=card_status,
                 membership_type_label=membership_type_label,
                 org_logo_path=org_logo_path,
-                assonam_logo_path=assonam_logo_path,
-                card_style=card_style,
+                assonam_logo_path=None if dedicated else assonam_logo_path,
+                card_style=card_artwork_style(card_style, design_variant),
+                dedicated=dedicated,
+                valid_until_text=valid_until_text,
             )
         )
 
@@ -648,6 +673,7 @@ def generate_card_back_image_bytes(
     org_logo_path: str | None,
     assonam_logo_path: str | None,
     card_style: dict[str, object] | None = None,
+    design_variant: str | None = None,
 ) -> bytes:
     """Return PNG bytes of the card back with fixed QR and configurable copy."""
     if _is_legacy_card(organization_slug):
@@ -665,7 +691,7 @@ def generate_card_back_image_bytes(
             membership_type_label=membership_type_label,
             valid_until_text=valid_until_text,
             org_logo_path=org_logo_path,
-            assonam_logo_path=assonam_logo_path,
-            card_style=card_style,
+            assonam_logo_path=None if design_variant == DEDICATED_ASSOCIATION else assonam_logo_path,
+            card_style=card_artwork_style(card_style, design_variant),
         )
     )

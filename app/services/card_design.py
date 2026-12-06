@@ -2,9 +2,21 @@
 
 import json
 
+from app.models import NumberingScope, NumberingScopeType
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
+from app.services.numbering_scopes import ASSONAM_CENTRAL_SCOPE_NAME
 
 ORO_DIAGONALE_2027 = "oro-diagonale-2027"
+DEDICATED_ASSOCIATION = "dedicated-association"
+DEDICATED_CARD_PALETTE = {
+    "primary_color": "#182635",
+    "secondary_color": "#27475A",
+    "accent_color": "#8DE2D0",
+    "text_color": "#FFFFFF",
+    "muted_text_color": "#C6D9E5",
+    "surface_pattern": "soft",
+    "logo_mode": "visible",
+}
 _SPECIAL_CARD_SLUGS = {"oasi-2", "golden-age-club"}
 
 
@@ -19,7 +31,7 @@ def organization_card_style(organization) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def standard_card_design_variant(organization, card_year: int | None) -> str | None:
+def _central_standard_variant(organization, card_year: int | None) -> str | None:
     if organization is None or card_year != 2027:
         return None
     slug = (getattr(organization, "slug", None) or "").strip().lower()
@@ -29,9 +41,55 @@ def standard_card_design_variant(organization, card_year: int | None) -> str | N
     return ORO_DIAGONALE_2027
 
 
+def supports_oro_diagonale_artwork(organization) -> bool:
+    return _central_standard_variant(organization, 2027) == ORO_DIAGONALE_2027
+
+
+def _is_dedicated_scope(scope) -> bool:
+    return (
+        scope is not None
+        and scope.name != ASSONAM_CENTRAL_SCOPE_NAME
+        and scope.scope_type == NumberingScopeType.DEDICATED.value
+    )
+
+
+def _assigned_numbering_scope(card):
+    scope = getattr(card, "numbering_scope", None)
+    if scope is not None and scope.id == getattr(card, "numbering_scope_id", None):
+        return scope
+    return None
+
+
+def standard_card_design_variant(organization, card_year: int | None) -> str | None:
+    if _is_dedicated_scope(getattr(organization, "numbering_scope", None)):
+        return DEDICATED_ASSOCIATION
+    return _central_standard_variant(organization, card_year)
+
+
+def allocated_card_design_variant(db, organization, allocation) -> str | None:
+    """Choose artwork from the lot used by this issue or reservation."""
+    if allocation.numbering_scope_id is not None:
+        scope = db.get(NumberingScope, allocation.numbering_scope_id)
+        if _is_dedicated_scope(scope):
+            return DEDICATED_ASSOCIATION
+    return _central_standard_variant(organization, allocation.year)
+
+
+def card_artwork_style(
+    card_style: dict[str, object] | None, design_variant: str | None
+) -> dict[str, object] | None:
+    if design_variant == DEDICATED_ASSOCIATION:
+        return {**DEDICATED_CARD_PALETTE, **(card_style or {})}
+    return card_style
+
+
 def resolve_card_design_variant(card, organization) -> str | None:
     """Keep the saved design as the default and honor custom branding."""
-    variant = getattr(card, "card_design_variant", None)
-    if variant != ORO_DIAGONALE_2027 or card_namespace(card) != DIGITAL_CARD_NAMESPACE:
+    if card_namespace(card) != DIGITAL_CARD_NAMESPACE:
         return None
-    return standard_card_design_variant(organization, card.card_year)
+    variant = getattr(card, "card_design_variant", None)
+    if variant == DEDICATED_ASSOCIATION or _is_dedicated_scope(_assigned_numbering_scope(card)):
+        return DEDICATED_ASSOCIATION
+    if variant == ORO_DIAGONALE_2027:
+        return _central_standard_variant(organization, card.card_year)
+    return None

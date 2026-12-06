@@ -1021,6 +1021,13 @@ def _run_legacy_column_migrations() -> None:
             conn, "organizations", "next_year_card_requests_enabled_at", "DATETIME"
         )
         _add_column_if_missing(
+            conn, "organizations", "annual_card_rolling_validity", "BOOLEAN NOT NULL DEFAULT 0"
+        )
+        _add_column_if_missing(conn, "members", "annual_rolling_valid_through", "DATE")
+        _add_column_if_missing(
+            conn, "annual_membership_terms", "rolling_validity", "BOOLEAN NOT NULL DEFAULT 0"
+        )
+        _add_column_if_missing(
             conn, "organizations", "require_membership_document", "INTEGER DEFAULT 0"
         )
         _add_column_if_missing(

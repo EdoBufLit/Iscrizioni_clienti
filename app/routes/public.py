@@ -29,7 +29,7 @@ from app.services.accounting import (
     resolve_accounting_share_link,
 )
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
-from app.services.card_design import ORO_DIAGONALE_2027, organization_card_style, resolve_card_design_variant
+from app.services.card_design import DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, organization_card_style, resolve_card_design_variant
 from app.services.card_verification import (
     SHORT_CARD_VERIFICATION_PATH,
     CardVerificationPayload,
@@ -1280,12 +1280,18 @@ def _render_card_download_html(
         </div>
       </section>
     """
-    if design_variant == ORO_DIAGONALE_2027:
+    if design_variant in {ORO_DIAGONALE_2027, DEDICATED_ASSOCIATION}:
         image_url = html.escape(f"/api/cards/{token}/image.png")
+        artwork_width, artwork_height = (1712, 1080) if design_variant == ORO_DIAGONALE_2027 else (856, 540)
+        artwork_description = (
+            f"Tessera ASSONAM {safe_card_year} n. {safe_card_number} di {safe_member}, {safe_association}"
+            if design_variant == ORO_DIAGONALE_2027
+            else f"Tessera {safe_association} {safe_card_year} n. {safe_card_number} di {safe_member}"
+        )
         card_front = f"""
         <section>
-          <img src="{image_url}" width="1712" height="1080"
-               alt="Tessera ASSONAM {safe_card_year} n. {safe_card_number} di {safe_member}, {safe_association}"
+          <img src="{image_url}" width="{artwork_width}" height="{artwork_height}"
+               alt="{artwork_description}"
                style="display:block;width:100%;height:auto;" />
           <p style="margin:10px 0 0;font-size:13px;font-weight:700;color:{status_tone};">{status_title}</p>
         </section>"""
@@ -1744,6 +1750,8 @@ def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
     org_logo_path = _resolve_logo_disk_path(organization)
     assonam_logo_path = _resolve_assonam_disk_path()
     membership_type = card_snapshot_membership_type(annual_term, member)
+    valid_until = _term_valid_until(annual_term, member)
+    expiry_format = "%d/%m/%Y %H:%M" if membership_type == "temporary" else "%d/%m/%Y"
 
     try:
         png_bytes = generate_card_image_bytes(
@@ -1759,6 +1767,7 @@ def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
             card_year=card_year or 0,
             card_status=card_status,
             membership_type_label=membership_type_label(membership_type),
+            valid_until_text=valid_until.strftime(expiry_format) if valid_until else None,
             org_logo_path=org_logo_path,
             assonam_logo_path=assonam_logo_path,
             card_style=organization_card_style(organization),

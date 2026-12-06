@@ -14,6 +14,7 @@ from app.services.annual_memberships import annual_membership_valid_through, as_
 from app.services.card_allocation import lock_card_allocation
 from app.services.card_availability import card_batch_availability
 from app.services.card_lot_lifecycle import effective_issuance_year, is_closed_by_year
+from app.services.numbering_scopes import NUMBERING_MODE_DEDICATED, get_numbering_mode
 
 
 def _utc_naive(value: datetime) -> datetime:
@@ -69,6 +70,8 @@ def serialize_card_year_settings(db: Session, org: Organization, *, now: datetim
         "future_requests_next_year": org.next_year_card_requests_source_year == current_year,
         "future_requests_source_year": org.next_year_card_requests_source_year,
         "future_requests_enabled_at": org.next_year_card_requests_enabled_at.isoformat() if org.next_year_card_requests_enabled_at else None,
+        "annual_card_rolling_validity": bool(org.annual_card_rolling_validity),
+        "rolling_validity_eligible": get_numbering_mode(org) == NUMBERING_MODE_DEDICATED,
         "batches": items,
     }
 
@@ -85,6 +88,16 @@ def update_card_year_settings(
         raise HTTPException(status_code=422, detail="Seleziona un lotto e la relativa opzione annualità.")
     before = {}
     after = {}
+    if "annual_card_rolling_validity" in changes:
+        enabled = changes["annual_card_rolling_validity"]
+        if enabled and get_numbering_mode(org) != NUMBERING_MODE_DEDICATED:
+            raise HTTPException(
+                status_code=409, detail="La validità di 12 mesi è disponibile per la numerazione dedicata."
+            )
+        if enabled != org.annual_card_rolling_validity:
+            before["annual_card_rolling_validity"] = org.annual_card_rolling_validity
+            org.annual_card_rolling_validity = enabled
+            after["annual_card_rolling_validity"] = enabled
     if "batch_id" in changes:
         batch = db.query(CardBatch).filter(
             CardBatch.id == changes["batch_id"], CardBatch.org_id == org_id,
@@ -118,6 +131,21 @@ def update_card_year_settings(
             org.next_year_card_requests_source_year = source
             org.next_year_card_requests_enabled_at = _utc_naive(now or datetime.now(timezone.utc)) if source else None
             after["future_requests_source_year"] = source
+    if org.annual_card_rolling_validity and get_numbering_mode(org) == NUMBERING_MODE_DEDICATED:
+        advances_future_requests = org.next_year_card_requests_source_year == current_year
+        db.flush()
+        advanced_lot = db.query(CardBatch.id).filter(
+            CardBatch.org_id == org_id,
+            CardBatch.year == current_year,
+            CardBatch.issuance_year == current_year + 1,
+            CardBatch.is_enabled.is_(True),
+            CardBatch.released_at.is_(None),
+        ).first()
+        if advances_future_requests or advanced_lot is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Disattiva l’anticipo all’anno successivo per usare la validità di 12 mesi.",
+            )
     if after:
         audit.log_operation(
             db, action="org.cards.year_settings_updated", entity_type="organization", entity_id=org.id,

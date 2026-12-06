@@ -342,6 +342,9 @@ class Organization(Base):
     # Explicit calendar-year exception; it expires instead of rolling forever.
     next_year_card_requests_source_year = Column(Integer, nullable=True)
     next_year_card_requests_enabled_at = Column(DateTime, nullable=True)
+    annual_card_rolling_validity = Column(
+        Boolean, nullable=False, default=False, server_default=sa.false()
+    )
     require_membership_document = Column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -2265,6 +2268,7 @@ class Member(Base):
     membership_type = Column(String, nullable=True)
     valid_from = Column(DateTime, nullable=True)
     valid_until = Column(DateTime, nullable=True, index=True)
+    annual_rolling_valid_through = Column(Date, nullable=True)
     membership_fee_snapshot = Column(Numeric(10, 2), nullable=True)
     batch_id = Column(Integer, ForeignKey("card_batches.id"), nullable=True)
     numbering_scope_id = Column(
@@ -2436,6 +2440,7 @@ class TemporaryMembershipPurchase(Base):
 
     member = relationship("Member", foreign_keys=[member_id])
     organization = relationship("Organization", foreign_keys=[org_id])
+    numbering_scope = relationship("NumberingScope", foreign_keys=[numbering_scope_id])
 
     __table_args__ = (
         Index("uq_temporary_purchase_open_member", "member_id", unique=True,
@@ -2466,6 +2471,9 @@ class AnnualMembershipTerm(Base):
     membership_year = Column(Integer, nullable=False, index=True)
     starts_on = Column(Date, nullable=False)
     valid_through = Column(Date, nullable=False, index=True)
+    rolling_validity = Column(
+        Boolean, nullable=False, default=False, server_default=sa.false()
+    )
     status = Column(
         String,
         nullable=False,

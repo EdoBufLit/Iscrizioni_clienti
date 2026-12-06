@@ -1,3 +1,17 @@
+## Verifica delle tessere fuori dal pool centrale ASSONAM
+
+- [x] Tracciare come la numerazione effettiva della tessera raggiunge anteprima, render, Wallet e verifica QR.
+- [x] Verificare in sola lettura gli ambiti attivi e le scadenze registrate in produzione.
+- [x] Riprodurre il comportamento con esempi sintetici di tessere centrali e dedicate e riportare i risultati.
+- [x] Distinguere il design delle tessere a numerazione dedicata usando lo stock effettivamente assegnato alla tessera e riusando i layout esistenti.
+- [x] Offrire al Super Admin una validità opzionale di 12 mesi dall’emissione per la numerazione dedicata. Salvare la scadenza sulle nuove emissioni e farla rispettare in rinnovi, verifica, filtri e Wallet.
+- [ ] Verificare insieme i casi centrali, dedicati e storici, le migrazioni e il rilascio.
+
+### Verifica del piano
+
+- In produzione tutte le 69 associazioni attive usano il pool centrale. Le due annualità dedicate storiche hanno la scadenza per anno associativo. Il collaudo delle nuove opzioni usa associazioni sintetiche.
+- La numerazione assegna il codice e l’anno di stock. Per le tessere dedicate con opzione attiva, la data individuale è quella riportata sul titolo e usata dal portale per verifiche e rinnovi.
+
 ## Piano (Avvisi, note e attivazione delle affiliazioni - 4 dicembre 2026)
 
 - [x] Verificare su `Main` l'invio con e senza pagamento confermato, la gestione delle note e le comunicazioni al referente.
