@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "../../components/ui/ToastProvider";
 import * as api from "../../lib/api";
@@ -15,8 +15,8 @@ vi.mock("../../lib/api", async (original) => ({
   verifySuperAdminAffiliationPayment: vi.fn(),
 }));
 
-it("can reopen a confirmed transfer and requires an explicit activation after reconfirming", async () => {
-  const application: api.SuperAdminAffiliationDetail = {
+const makeApplication = (overrides: Partial<api.SuperAdminAffiliationDetail> = {}): api.SuperAdminAffiliationDetail => {
+  return {
     id: 43,
     organization_name: "Associazione di prova",
     organization_legal_name: null,
@@ -74,15 +74,38 @@ it("can reopen a confirmed transfer and requires an explicit activation after re
     documents: [],
     events: [],
     video_jobs: [],
+    ...overrides,
   };
+};
+
+const mockAffiliationList = (items: api.SuperAdminAffiliationListItem[]) => {
   vi.mocked(api.fetchSuperAdminAffiliations).mockImplementation(async () => ({
-    items: [application],
+    items,
     page: 1,
     page_size: 20,
-    total: 1,
+    total: items.length,
     total_pages: 1,
     summary: { total: 1, in_review: 0, approved: 1, rejected: 0, payment_pending: 0 },
   }));
+};
+
+const renderAffiliations = (entry = "/") => render(
+  <MemoryRouter initialEntries={[entry]}>
+    <ToastProvider>
+      <Routes>
+        <Route element={<Outlet context={{ profile: { id: 1 } }} />}>
+          <Route index element={<SuperAdminAffiliations />} />
+        </Route>
+      </Routes>
+    </ToastProvider>
+  </MemoryRouter>,
+);
+
+beforeEach(() => vi.resetAllMocks());
+
+it("can reopen a confirmed transfer and requires an explicit activation after reconfirming", async () => {
+  const application = makeApplication();
+  mockAffiliationList([application]);
   vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async () => ({ ...application }));
   vi.mocked(api.stepUpSuperAdmin).mockResolvedValue();
   vi.mocked(api.verifySuperAdminAffiliationPayment)
@@ -96,17 +119,7 @@ it("can reopen a confirmed transfer and requires an explicit activation after re
     return { ok: true, activation_pending: false };
   });
 
-  render(
-    <MemoryRouter>
-      <ToastProvider>
-        <Routes>
-          <Route element={<Outlet context={{ profile: { id: 1 } }} />}>
-            <Route index element={<SuperAdminAffiliations />} />
-          </Route>
-        </Routes>
-      </ToastProvider>
-    </MemoryRouter>,
-  );
+  renderAffiliations();
 
   fireEvent.click(await screen.findByRole("button", { name: "Rimetti il pagamento in sospeso" }));
   const reopenDialog = screen.getByRole("dialog", { name: "Rimetti il pagamento in sospeso" });
@@ -131,4 +144,33 @@ it("can reopen a confirmed transfer and requires an explicit activation after re
   const activationDialog = screen.getByRole("dialog", { name: "Abilita accesso" });
   fireEvent.click(within(activationDialog).getByRole("button", { name: "Abilita accesso" }));
   await waitFor(() => expect(api.activateSuperAdminAffiliation).toHaveBeenCalledExactlyOnceWith(43));
+});
+
+it("opens the linked approved practice and offers confirmation in its payment panel", async () => {
+  const application = makeApplication({ payment_status: "payment_under_review", payment_amount_cents: 9000 });
+  const draft = makeApplication({ id: 42, status: "draft", activation_pending: false });
+  mockAffiliationList([draft]);
+  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async (id) => (
+    id === application.id ? { ...application } : { ...draft }
+  ));
+  vi.mocked(api.verifySuperAdminAffiliationPayment).mockImplementation(async () => {
+    application.payment_status = "verified";
+    return { ok: true, payment_status: "verified", can_approve: false, activation_pending: true };
+  });
+
+  renderAffiliations("/?applicationId=43");
+
+  const payment = await screen.findByRole("region", { name: "Pagamento" });
+  expect(api.fetchSuperAdminAffiliationDetail).toHaveBeenCalledWith(43);
+  expect(api.fetchSuperAdminAffiliationDetail).not.toHaveBeenCalledWith(42);
+  expect(within(payment).getByText(/Bonifico · 90,00/)).toBeInTheDocument();
+  expect(within(payment).queryByRole("button", { name: "Abilita accesso" })).not.toBeInTheDocument();
+  fireEvent.click(within(payment).getByRole("button", { name: "Conferma pagamento" }));
+  const dialog = screen.getByRole("dialog", { name: "Conferma l’incasso" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Conferma incasso" }));
+  await waitFor(() => expect(api.verifySuperAdminAffiliationPayment).toHaveBeenCalledExactlyOnceWith(43, { verified: true }));
+
+  const updatedPayment = await screen.findByRole("region", { name: "Pagamento" });
+  expect(await within(updatedPayment).findByRole("button", { name: "Abilita accesso" })).toBeVisible();
+  expect(api.activateSuperAdminAffiliation).not.toHaveBeenCalled();
 });

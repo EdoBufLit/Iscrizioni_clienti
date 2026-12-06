@@ -50,6 +50,12 @@ const STATUS_OPTIONS = [
 
 const PAGE_SIZE = 20;
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  bank_transfer: "Bonifico",
+  cash: "Contanti",
+  stripe: "Carta",
+};
+
 const formatDate = (value: string | null | undefined) => {
   if (!value) return "-";
   const date = new Date(value);
@@ -404,6 +410,9 @@ const SuperAdminAffiliations = () => {
   const detailPaymentStatus = resolveStatusMeta(affiliationPaymentStatusMeta, detail?.payment_status);
   const detailReferralStatus = resolveStatusMeta(referralStatusMeta, detail?.referral?.status);
   const paymentConfirmed = detail?.payment_status === "paid" || detail?.payment_status === "verified";
+  const canReviewPayment = detail && detail.status !== "draft" && detail.status !== "rejected" &&
+    detail.payment_status !== "paid" && (detail.payment_method === "bank_transfer" || detail.payment_method === "cash");
+  const canEnableAccess = detail?.activation_pending && paymentConfirmed;
 
   return (
     <div className="sa-page animate-in fade-in duration-500">
@@ -627,7 +636,7 @@ const SuperAdminAffiliations = () => {
           </div>
         </div>
 
-        <div className={`surface transition-all duration-500 ${!selectedId ? 'bg-neutral-50/50' : 'bg-white shadow-premium-lg'}`}>
+        <div className={`surface min-w-0 transition-all duration-500 ${!selectedId ? 'bg-neutral-50/50' : 'bg-white shadow-premium-lg'} ${linkedId && selectedId === linkedId ? 'max-lg:order-first' : ''}`}>
           {!selectedId ? (
             <div className="p-12 text-center flex flex-col items-center space-y-4">
               <div className="h-16 w-16 rounded-full bg-neutral-100 text-neutral-300 flex items-center justify-center">
@@ -670,6 +679,51 @@ const SuperAdminAffiliations = () => {
               </div>
 
               <div className="p-6 space-y-8">
+                <section aria-labelledby="affiliation-payment-heading" className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h4 id="affiliation-payment-heading" className="text-sm font-bold text-neutral-800">Pagamento</h4>
+                      {detail.payment_method && (
+                        <p className="mt-1 text-sm text-neutral-700">
+                          {PAYMENT_METHOD_LABELS[detail.payment_method] ?? detail.payment_method}
+                          {detail.payment_amount_cents > 0 && ` · ${new Intl.NumberFormat("it-IT", {
+                            style: "currency",
+                            currency: detail.payment_config.fee_currency,
+                          }).format(detail.payment_amount_cents / 100)}`}
+                        </p>
+                      )}
+                    </div>
+                    <span className={`rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-tighter ${detailPaymentStatus.tone}`}>
+                      {detailPaymentStatus.label}
+                    </span>
+                  </div>
+                  {detail.activation_pending && (
+                    <p className="text-sm text-neutral-700">
+                      <strong>Accesso sospeso.</strong>{" "}
+                      {paymentConfirmed ? "Puoi abilitare l’accesso all’associazione." : "Verifica il pagamento prima di abilitare l’accesso."}
+                    </p>
+                  )}
+                  {(canEnableAccess || canReviewPayment) && (
+                    <div className="flex flex-wrap gap-2">
+                      {canEnableAccess && (
+                        <SuperAdminActionButton tone="primary" className="w-full sm:w-auto" disabled={actionLoading} onClick={onActivate}>
+                          Abilita accesso
+                        </SuperAdminActionButton>
+                      )}
+                      {canReviewPayment && (
+                        <SuperAdminActionButton
+                          tone={paymentConfirmed ? "default" : "primary"}
+                          className="w-full sm:w-auto"
+                          disabled={actionLoading}
+                          onClick={() => onChangePayment(!paymentConfirmed)}
+                        >
+                          {paymentConfirmed ? "Rimetti il pagamento in sospeso" : "Conferma pagamento"}
+                        </SuperAdminActionButton>
+                      )}
+                    </div>
+                  )}
+                </section>
+
                 {/* Details Grid */}
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div className="space-y-4">
@@ -695,14 +749,6 @@ const SuperAdminAffiliations = () => {
                       <div className="flex items-center gap-2 text-sm">
                         <span className="text-neutral-400 w-5">📄</span>
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-tighter ${detailDocsStatus.tone}`}>{detailDocsStatus.label}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-neutral-400 w-5">💳</span>
-                        <span className={`rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-tighter ${detailPaymentStatus.tone}`}>{detailPaymentStatus.label}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-neutral-400 w-5">🏛️</span>
-                        <span className="font-medium text-neutral-600">Metodo: {detail.payment_method || "-"}</span>
                       </div>
                     </div>
                   </div>
@@ -807,75 +853,54 @@ const SuperAdminAffiliations = () => {
                   </div>
                 </div>
 
-                {/* Main Actions */}
-                <div className="pt-6 border-t border-neutral-100">
-                  <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400 mb-4 text-center">Azioni sulla pratica</h4>
-                  {detail.activation_pending && (
-                    <div className="mb-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                      <p className="font-bold">Accesso Org Admin disattivato</p>
-                      <p>{paymentConfirmed ? "Pagamento confermato. Puoi abilitare l’accesso." : "Verifica il pagamento prima di abilitare l’accesso."}</p>
-                      {paymentConfirmed && (
-                        <button type="button" className="btn-primary px-4 py-2" disabled={actionLoading} onClick={onActivate}>
-                          Abilita accesso
+                {(detail.can_approve || (detail.status !== "approved" && detail.status !== "rejected")) && (
+                  <div className="pt-6 border-t border-neutral-100">
+                    <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400 mb-4 text-center">Azioni sulla pratica</h4>
+                    <div className="flex flex-wrap gap-3">
+                      {detail.status === "draft" && (
+                        <button
+                          className="flex-1 bg-red-50 text-red-700 text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl border border-red-100 hover:bg-red-600 hover:text-white transition-all disabled:opacity-50"
+                          disabled={actionLoading}
+                          onClick={onDeleteDraft}
+                        >
+                          Elimina Bozza
                         </button>
                       )}
+                      <div className={`grid gap-3 w-full mt-2 ${detail.can_approve ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"}`}>
+                        {detail.status !== "draft" && detail.status !== "approved" && detail.status !== "rejected" && (
+                          <button
+                            className="bg-neutral-900 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-black/10 hover:bg-neutral-800 transition-all disabled:opacity-50"
+                            disabled={actionLoading}
+                            onClick={onRequestChanges}
+                          >
+                            Modifiche
+                          </button>
+                        )}
+                        {detail.can_approve && (
+                          <button
+                            className="bg-brand text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-brand/20 hover:bg-brand-light transition-all disabled:opacity-50"
+                            disabled={actionLoading}
+                            onClick={onApprove}
+                          >
+                            Approva Pratica
+                          </button>
+                        )}
+                        {detail.status !== "draft" && detail.status !== "approved" && detail.status !== "rejected" && (
+                          <button
+                            className="bg-red-600 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-red-200 hover:bg-red-700 transition-all disabled:opacity-50"
+                            disabled={actionLoading}
+                            onClick={onReject}
+                          >
+                            Rigetta
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  )}
-                  <div className="flex flex-wrap gap-3">
-                    {detail.status === "draft" && (
-                      <button
-                        className="flex-1 bg-red-50 text-red-700 text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl border border-red-100 hover:bg-red-600 hover:text-white transition-all disabled:opacity-50"
-                        disabled={actionLoading}
-                        onClick={onDeleteDraft}
-                      >
-                        Elimina Bozza
-                      </button>
+                    {actionLoading && (
+                      <p className="mt-4 text-center text-[10px] font-bold text-brand uppercase tracking-widest animate-pulse">Esecuzione comando governance in corso...</p>
                     )}
-                    {detail.status !== "draft" && detail.status !== "rejected" && detail.payment_status !== "paid" &&
-                      (detail.payment_method === "bank_transfer" || detail.payment_method === "cash") && (
-                      <button
-                        type="button"
-                        className="w-full rounded-xl border border-amber-100 bg-amber-50 py-3 text-[10px] font-bold uppercase tracking-widest text-amber-700 hover:bg-amber-500 hover:text-white"
-                        disabled={actionLoading}
-                        onClick={() => onChangePayment(!paymentConfirmed)}
-                      >
-                        {paymentConfirmed ? "Rimetti il pagamento in sospeso" : "Conferma pagamento"}
-                      </button>
-                    )}
-                    <div className={`grid gap-3 w-full mt-2 ${detail.can_approve ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2"}`}>
-                      {detail.status !== "draft" && detail.status !== "approved" && detail.status !== "rejected" && (
-                        <button
-                          className="bg-neutral-900 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-black/10 hover:bg-neutral-800 transition-all disabled:opacity-50"
-                          disabled={actionLoading}
-                          onClick={onRequestChanges}
-                        >
-                          Modifiche
-                        </button>
-                      )}
-                      {detail.can_approve && (
-                        <button
-                          className="bg-brand text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-brand/20 hover:bg-brand-light transition-all disabled:opacity-50"
-                          disabled={actionLoading}
-                          onClick={onApprove}
-                        >
-                          Approva Pratica
-                        </button>
-                      )}
-                      {detail.status !== "draft" && detail.status !== "approved" && detail.status !== "rejected" && (
-                        <button
-                          className="bg-red-600 text-white text-[10px] font-bold uppercase tracking-widest py-3 rounded-xl shadow-lg shadow-red-200 hover:bg-red-700 transition-all disabled:opacity-50"
-                          disabled={actionLoading}
-                          onClick={onReject}
-                        >
-                          Rigetta
-                        </button>
-                      )}
-                    </div>
                   </div>
-                  {actionLoading && (
-                    <p className="mt-4 text-center text-[10px] font-bold text-brand uppercase tracking-widest animate-pulse">Esecuzione comando governance in corso...</p>
-                  )}
-                </div>
+                )}
               </div>
             </div>
           )}

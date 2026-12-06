@@ -354,6 +354,7 @@ def _serialize_organization_row(
     card_max: Optional[int],
     affiliation_application_id: Optional[int] = None,
     affiliation_status: Optional[str] = None,
+    affiliation_activation_pending: bool = False,
 ):
     numbering_scope = getattr(org, "numbering_scope", None)
     return {
@@ -367,7 +368,7 @@ def _serialize_organization_row(
         "card_email_subject": org.card_email_subject,
         "card_logo_url": org.card_logo_url,
         "description": org.description,
-        "is_active": org.is_active,
+        "is_active": bool(org.is_active),
         "is_archived": org.deleted_at is not None,
         "last_low_cards_alert_at": org.last_low_cards_alert_at.isoformat()
         if org.last_low_cards_alert_at
@@ -396,7 +397,30 @@ def _serialize_organization_row(
         "numbering_scope_type": getattr(numbering_scope, "scope_type", None),
         "affiliation_application_id": affiliation_application_id,
         "affiliation_status": affiliation_status,
+        "affiliation_activation_pending": affiliation_activation_pending,
     }
+
+
+def _serialize_organization_detail(db: Session, org: Organization):
+    card_range = db.query(
+        func.min(CardBatch.start_no).label("card_min"),
+        func.max(CardBatch.end_no).label("card_max"),
+    ).filter(CardBatch.org_id == org.id, CardBatch.released_at.is_(None)).one()
+    affiliation = db.query(
+        AffiliationApplication.id,
+        AffiliationApplication.status,
+        AffiliationApplication.pending_org_admin_id,
+    ).filter(
+        AffiliationApplication.approved_org_id == org.id,
+    ).order_by(AffiliationApplication.id.desc()).first()
+    return _serialize_organization_row(
+        org,
+        card_min=card_range.card_min,
+        card_max=card_range.card_max,
+        affiliation_application_id=affiliation.id if affiliation else None,
+        affiliation_status=affiliation.status if affiliation else None,
+        affiliation_activation_pending=affiliation is not None and affiliation.pending_org_admin_id is not None,
+    )
 
 
 def _list_organizations_payload(
@@ -419,11 +443,15 @@ def _list_organizations_payload(
     normalized_scope = (scope or "all").strip().lower()
     normalized_numbering = (numbering or "all").strip().lower()
 
+    active_condition = and_(Organization.is_active.is_(True), Organization.deleted_at.is_(None))
+    suspended_condition = and_(Organization.is_active.is_not(True), Organization.deleted_at.is_(None))
+    archived_condition = Organization.deleted_at.isnot(None)
     if normalized_status == "active":
-        filters.append(Organization.is_active.is_(True))
-        filters.append(Organization.deleted_at.is_(None))
+        filters.append(active_condition)
+    elif normalized_status == "suspended":
+        filters.append(suspended_condition)
     elif normalized_status == "archived":
-        filters.append(Organization.deleted_at.isnot(None))
+        filters.append(archived_condition)
 
     card_ranges_subquery = (
         db.query(
@@ -465,8 +493,6 @@ def _list_organizations_payload(
     elif normalized_numbering == "missing":
         filters.append(card_ranges_subquery.c.card_min.is_(None))
 
-    active_condition = and_(Organization.is_active.is_(True), Organization.deleted_at.is_(None))
-    archived_condition = Organization.deleted_at.isnot(None)
     pending_condition = latest_affiliation_alias.status == "under_review"
     dedicated_condition = and_(Organization.numbering_scope_id.isnot(None), ~shared_scope_filter)
     configured_condition = card_ranges_subquery.c.card_min.isnot(None)
@@ -479,6 +505,7 @@ def _list_organizations_payload(
             db.query(
                 func.count(Organization.id).label("total"),
                 _summary_count(active_condition).label("active"),
+                _summary_count(suspended_condition).label("suspended"),
                 _summary_count(archived_condition).label("archived"),
                 _summary_count(pending_condition).label("pending"),
                 _summary_count(shared_scope_filter).label("shared"),
@@ -506,6 +533,7 @@ def _list_organizations_payload(
         summary = {
             "total": total,
             "active": int(summary_row.active or 0),
+            "suspended": int(summary_row.suspended or 0),
             "archived": int(summary_row.archived or 0),
             "pending": int(summary_row.pending or 0),
             "shared": int(summary_row.shared or 0),
@@ -522,6 +550,7 @@ def _list_organizations_payload(
                 card_ranges_subquery.c.card_max,
                 latest_affiliation_alias.id.label("affiliation_application_id"),
                 latest_affiliation_alias.status.label("affiliation_status"),
+                latest_affiliation_alias.pending_org_admin_id.isnot(None).label("affiliation_activation_pending"),
             )
             .options(joinedload(Organization.numbering_scope))
             .outerjoin(
@@ -549,6 +578,7 @@ def _list_organizations_payload(
                 card_max=card_max,
                 affiliation_application_id=affiliation_application_id,
                 affiliation_status=affiliation_status,
+                affiliation_activation_pending=affiliation_activation_pending,
             )
             for (
                 org,
@@ -556,6 +586,7 @@ def _list_organizations_payload(
                 card_max,
                 affiliation_application_id,
                 affiliation_status,
+                affiliation_activation_pending,
             ) in results
         ]
     except (OperationalError, ProgrammingError):
@@ -566,6 +597,7 @@ def _list_organizations_payload(
             summary = {
                 "total": 0,
                 "active": 0,
+                "suspended": 0,
                 "archived": 0,
                 "pending": 0,
                 "shared": 0,
@@ -590,6 +622,7 @@ def _list_organizations_payload(
                 db.query(
                     func.count(Organization.id).label("total"),
                     _summary_count(active_condition).label("active"),
+                    _summary_count(suspended_condition).label("suspended"),
                     _summary_count(archived_condition).label("archived"),
                     _summary_count(shared_scope_filter).label("shared"),
                     _summary_count(dedicated_condition).label("dedicated"),
@@ -606,6 +639,7 @@ def _list_organizations_payload(
             summary = {
                 "total": int(summary_row.total or 0),
                 "active": int(summary_row.active or 0),
+                "suspended": int(summary_row.suspended or 0),
                 "archived": int(summary_row.archived or 0),
                 "pending": 0,
                 "shared": int(summary_row.shared or 0),
@@ -2743,7 +2777,7 @@ def list_organizations(
     limit: Optional[int] = Query(None, ge=10, le=200),
     q: Optional[str] = None,
     sort: Optional[str] = None,
-    status: Literal["all", "active", "pending", "archived"] = "all",
+    status: Literal["all", "active", "pending", "suspended", "archived"] = "all",
     scope: Literal["all", "shared", "dedicated"] = "all",
     numbering: Literal["all", "configured", "missing"] = "all",
     db: Session = Depends(get_db),
@@ -2793,20 +2827,7 @@ def get_organization(
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    card_range = (
-        db.query(
-            func.min(CardBatch.start_no).label("card_min"),
-            func.max(CardBatch.end_no).label("card_max"),
-        )
-        .filter(CardBatch.org_id == org_id, CardBatch.released_at.is_(None))
-        .first()
-    )
-
-    return _serialize_organization_row(
-        org,
-        card_min=(card_range.card_min if card_range else None),
-        card_max=(card_range.card_max if card_range else None),
-    )
+    return _serialize_organization_detail(db, org)
 
 
 @router.patch("/organizations/{org_id}")
@@ -2818,13 +2839,25 @@ def update_organization(
     db: Session = Depends(get_db),
 ):
     admin = _require_super_admin(request, db)
-    org = db.query(Organization).filter(Organization.id == org_id).first()
+    update_data = body.model_dump(exclude_unset=True)
+    updates_access = "is_active" in update_data
+    organization_query = db.query(Organization).filter(Organization.id == org_id)
+    if updates_access:
+        organization_query = organization_query.with_for_update()
+    org = organization_query.first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    update_data = body.model_dump(exclude_unset=True)
-    if update_data.get("is_active"):
-        require_no_pending_affiliation_access(db, org_id)
+    previous_is_active = org.is_active
+    if updates_access:
+        if org.deleted_at is not None:
+            raise HTTPException(status_code=409, detail="L’associazione è archiviata.")
+        if update_data["is_active"]:
+            require_no_pending_affiliation_access(db, org_id)
+        if update_data["is_active"] == previous_is_active:
+            update_data.pop("is_active")
+            if not update_data:
+                return _serialize_organization_detail(db, org)
 
     if "description_short" in update_data:
         short = update_data.pop("description_short")
@@ -2863,8 +2896,9 @@ def update_organization(
     for key, value in update_data.items():
         setattr(org, key, value)
 
-    db.commit()
-
+    audit_metadata = dict(update_data)
+    if "is_active" in update_data:
+        audit_metadata["previous_is_active"] = previous_is_active
     audit.log_operation(
         db,
         action="org.update",
@@ -2872,27 +2906,12 @@ def update_organization(
         entity_id=org.id,
         actor_admin_id=admin.id,
         actor_role="super_admin",
-        metadata=update_data,
+        metadata=audit_metadata,
         ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
     db.commit()
-    db.refresh(org)
-
-    card_range = (
-        db.query(
-            func.min(CardBatch.start_no).label("card_min"),
-            func.max(CardBatch.end_no).label("card_max"),
-        )
-        .filter(CardBatch.org_id == org_id, CardBatch.released_at.is_(None))
-        .first()
-    )
-
-    return _serialize_organization_row(
-        org,
-        card_min=(card_range.card_min if card_range else None),
-        card_max=(card_range.card_max if card_range else None),
-    )
+    return _serialize_organization_detail(db, org)
 
 
 @router.get("/organizations/{org_id}/membership-payment-settings")

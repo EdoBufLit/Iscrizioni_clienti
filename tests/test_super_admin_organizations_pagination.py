@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.db import SessionLocal
-from app.models import Organization
+from app.models import AdminRole, AdminUser, OperationLog, Organization
+from app.models_affiliation import AffiliationApplication
 
 
 @pytest.fixture
@@ -158,3 +159,83 @@ def test_super_admin_can_enable_custom_membership_types_per_organization(client)
     assert patch_res.status_code == 200, patch_res.text
     patched = patch_res.json()
     assert patched["custom_membership_types_enabled"] is False
+
+
+def test_suspend_reactivate_and_find_an_association_without_changing_admin_flags(client, db):
+    _login_super_admin(client)
+    prefix = f"org-suspension-{uuid.uuid4().hex[:8]}"
+    _seed_organizations(db, prefix=prefix, count=3)
+    organization, other_active, archived = db.query(Organization).filter(
+        Organization.slug.startswith(prefix)
+    ).order_by(Organization.id).all()
+    archived.is_active = False
+    archived.deleted_at = datetime.utcnow()
+    admins = [
+        AdminUser(org_id=organization.id, email=f"{prefix}-{active}@example.com",
+                  role=AdminRole.ORG_ADMIN, is_active=active)
+        for active in (True, False)
+    ]
+    db.add_all(admins)
+    db.commit()
+
+    route = f"/api/admin/organizations/{organization.id}"
+    for _ in range(2):
+        response = client.patch(route, json={"is_active": False})
+        assert response.status_code == 200, response.text
+        assert response.json()["is_active"] is False
+        assert response.json()["is_archived"] is False
+
+    filtered = client.get("/api/admin/organizations", params={"q": prefix, "status": "suspended"})
+    assert filtered.status_code == 200, filtered.text
+    assert [item["id"] for item in filtered.json()["items"]] == [organization.id]
+    assert filtered.json()["summary"]["suspended"] == 1
+    active = client.get("/api/admin/organizations", params={"q": prefix, "status": "active"}).json()
+    assert [item["id"] for item in active["items"]] == [other_active.id]
+    assert client.patch(f"/api/admin/organizations/{archived.id}", json={"is_active": True}).status_code == 409
+
+    response = client.patch(route, json={"is_active": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["is_active"] is True
+    assert client.get("/api/admin/organizations", params={"q": prefix, "status": "suspended"}).json()["total"] == 0
+    db.expire_all()
+    assert [admin.is_active for admin in admins] == [True, False]
+    events = db.query(OperationLog).filter_by(org_id=organization.id, action="org.update").order_by(OperationLog.id).all()
+    assert [event.metadata_json for event in events] == [
+        {"is_active": False, "previous_is_active": True},
+        {"is_active": True, "previous_is_active": False},
+    ]
+
+
+def test_suspended_affiliation_is_linked_and_still_requires_affiliation_activation(client, db):
+    _login_super_admin(client)
+    prefix = f"org-pending-access-{uuid.uuid4().hex[:8]}"
+    _seed_organizations(db, prefix=prefix, count=1)
+    organization = db.query(Organization).filter(Organization.slug.startswith(prefix)).one()
+    organization.is_active = False
+    admin = AdminUser(org_id=organization.id, role=AdminRole.ORG_ADMIN,
+                      email=f"{prefix}@example.com", is_active=False)
+    db.add(admin)
+    db.flush()
+    application = AffiliationApplication(
+        public_token=uuid.uuid4().hex, approved_org_id=organization.id, pending_org_admin_id=admin.id,
+        status="approved", payment_method="bank_transfer", payment_status="payment_under_review",
+    )
+    db.add(application)
+    db.commit()
+
+    route = f"/api/admin/organizations/{organization.id}"
+    for payload in (
+        client.get("/api/admin/organizations", params={"q": prefix, "status": "suspended"}).json()["items"][0],
+        client.get(route).json(),
+        client.patch(route, json={"description": "Segreteria"}).json(),
+    ):
+        assert payload["affiliation_application_id"] == application.id
+        assert payload["affiliation_status"] == "approved"
+        assert payload["affiliation_activation_pending"] is True
+
+    assert client.patch(route, json={"is_active": True}).status_code == 409
+    verify = client.post(f"/api/super-admin/affiliations/{application.id}/payment/verify", json={"verified": True})
+    assert verify.status_code == 200, verify.text
+    assert client.patch(route, json={"is_active": True}).status_code == 409
+    db.refresh(organization)
+    assert organization.is_active is False

@@ -5110,7 +5110,10 @@ export type SuperAdminOrganization = {
   numbering_scope_type?: string | null;
   affiliation_application_id?: number | null;
   affiliation_status?: string | null;
+  affiliation_activation_pending?: boolean;
 };
+
+export type SuperAdminOrganizationStatusFilter = "all" | "active" | "pending" | "suspended" | "archived";
 
 export type SuperAdminOrganizationsResponse = {
   items: SuperAdminOrganization[];
@@ -5123,6 +5126,7 @@ export type SuperAdminOrganizationsResponse = {
     active: number;
     archived: number;
     pending: number;
+    suspended: number;
     shared: number;
     dedicated: number;
     numbering_configured: number;
@@ -5145,7 +5149,7 @@ export async function fetchSuperAdminOrganizations(
     pageSize?: number;
     q?: string;
     sort?: string;
-    status?: "all" | "active" | "pending" | "archived";
+    status?: SuperAdminOrganizationStatusFilter;
     scope?: "all" | "shared" | "dedicated";
     numbering?: "all" | "configured" | "missing";
     signal?: AbortSignal;

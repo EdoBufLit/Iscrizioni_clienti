@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import {
   AuthError,
   deleteOrganization,
@@ -7,8 +7,10 @@ import {
   patchSuperAdminOrganization,
   type SuperAdminProfile,
   type SuperAdminOrganization,
+  type SuperAdminOrganizationStatusFilter,
   type SuperAdminOrganizationsResponse,
 } from "../../lib/api";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import Skeleton from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { organizationAffiliationStatusMeta, resolveStatusMeta } from "../../lib/statusLabels";
@@ -47,7 +49,7 @@ const SuperAdminOrganizations = () => {
 
   const [searchInput, setSearchInput] = useState("");
   const [q, setQ] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "pending" | "archived">("all");
+  const [statusFilter, setStatusFilter] = useState<SuperAdminOrganizationStatusFilter>("all");
   const [scopeFilter, setScopeFilter] = useState<"all" | "shared" | "dedicated">("all");
   const [numberingFilter, setNumberingFilter] = useState<"all" | "configured" | "missing">("all");
 
@@ -61,14 +63,19 @@ const SuperAdminOrganizations = () => {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteSuccess, setDeleteSuccess] = useState("");
+  const [accessTarget, setAccessTarget] = useState<SuperAdminOrganization | null>(null);
+  const [savingAccess, setSavingAccess] = useState(false);
+  const [accessError, setAccessError] = useState("");
 
   const [integrationOrg, setIntegrationOrg] = useState<SuperAdminOrganization | null>(null);
   const [communicationsSavingOrgId, setCommunicationsSavingOrgId] = useState<number | null>(null);
 
   const searchTimeout = useRef<any>(null);
+  const loadSequence = useRef(0);
 
   const loadOrgs = useCallback(async () => {
     if (!profile) return;
+    const requestId = ++loadSequence.current;
     try {
       setIsFetching(true);
       const data = await fetchSuperAdminOrganizations({
@@ -79,20 +86,25 @@ const SuperAdminOrganizations = () => {
         scope: scopeFilter,
         numbering: numberingFilter,
       });
+      if (requestId !== loadSequence.current) return;
       setOrgs(data.items);
       setTotal(data.total);
       setTotalPages(data.total_pages);
       setSummary(data.summary ?? null);
       setError("");
+      if (page > data.total_pages) setPage(Math.max(1, data.total_pages));
     } catch (err) {
+      if (requestId !== loadSequence.current) return;
       if (err instanceof AuthError) {
         navigate("/super-admin/login", { replace: true });
       } else {
         setError("Impossibile caricare le associazioni.");
       }
     } finally {
-      setLoading(false);
-      setIsFetching(false);
+      if (requestId === loadSequence.current) {
+        setLoading(false);
+        setIsFetching(false);
+      }
     }
   }, [profile, page, pageSize, q, statusFilter, scopeFilter, numberingFilter, navigate]);
 
@@ -218,6 +230,54 @@ const SuperAdminOrganizations = () => {
     }
   };
 
+  const confirmAccessChange = async () => {
+    if (!accessTarget || savingAccess) return;
+    const isActive = !accessTarget.is_active;
+    setSavingAccess(true);
+    setAccessError("");
+    try {
+      await patchSuperAdminOrganization(accessTarget.id, { is_active: isActive });
+      setAccessTarget(null);
+      showToast({
+        title: isActive ? "Associazione riattivata" : "Associazione sospesa",
+        message: accessTarget.name,
+        tone: "success",
+      });
+      await loadOrgs();
+    } catch (err) {
+      setAccessError(err instanceof Error ? err.message : "Impossibile modificare lo stato dell’associazione.");
+    } finally {
+      setSavingAccess(false);
+    }
+  };
+
+  const accessAction = (org: SuperAdminOrganization) => {
+    if (!isSuperAdmin || org.is_archived || org.deleted_at) return null;
+    if (org.affiliation_activation_pending && org.affiliation_application_id) {
+      return (
+        <Link className="sa-row-action" to={`/super-admin/affiliazioni?applicationId=${org.affiliation_application_id}`}>
+          <SuperAdminIcon name="document" className="h-4 w-4" />
+          Pagamento e accesso
+        </Link>
+      );
+    }
+    const label = org.is_active ? "Sospendi" : "Riattiva";
+    return (
+      <button
+        type="button"
+        className="sa-row-action"
+        aria-label={`${label} ${org.name}`}
+        onClick={() => {
+          setAccessError("");
+          setAccessTarget(org);
+        }}
+      >
+        <SuperAdminIcon name={org.is_active ? "clock" : "check"} className="h-4 w-4" />
+        {label}
+      </button>
+    );
+  };
+
   const visiblePages = useMemo(() => {
     const pages: (number | "ellipsis")[] = [];
     if (totalPages <= 7) {
@@ -239,6 +299,7 @@ const SuperAdminOrganizations = () => {
     active: 0,
     archived: 0,
     pending: 0,
+    suspended: 0,
     shared: 0,
     dedicated: 0,
     numbering_configured: 0,
@@ -342,6 +403,7 @@ const SuperAdminOrganizations = () => {
             <input
               id="super-admin-org-search-v2"
               type="search"
+              aria-label="Cerca associazione"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               onKeyDown={(event) => {
@@ -377,6 +439,7 @@ const SuperAdminOrganizations = () => {
             >
               <option value="all">Tutti</option>
               <option value="active">Attive</option>
+              <option value="suspended">Sospese</option>
               <option value="pending">In attesa</option>
               <option value="archived">Archiviate</option>
             </select>
@@ -447,6 +510,9 @@ const SuperAdminOrganizations = () => {
           <button type="button" className={`sa-filter-chip ${statusFilter === "active" ? "is-active" : ""}`} onClick={() => { setStatusFilter("active"); setPage(1); }}>
             Attive <span>{organizationStats.active}</span>
           </button>
+          <button type="button" className={`sa-filter-chip ${statusFilter === "suspended" ? "is-active" : ""}`} aria-pressed={statusFilter === "suspended"} onClick={() => { setStatusFilter("suspended"); setPage(1); }}>
+            Sospese <span>{organizationStats.suspended}</span>
+          </button>
           <button type="button" className={`sa-filter-chip ${statusFilter === "pending" ? "is-active" : ""}`} onClick={() => { setStatusFilter("pending"); setPage(1); }}>
             In attesa <span>{organizationStats.pending}</span>
           </button>
@@ -476,7 +542,7 @@ const SuperAdminOrganizations = () => {
                   <tr>
                     <td colSpan={7} className="px-5 py-10">
                       <SuperAdminEmptyState
-                        title={q ? "Nessuna corrispondenza" : "Database vuoto"}
+                        title={statusFilter === "suspended" ? "Nessuna associazione sospesa trovata" : q ? "Nessuna corrispondenza" : "Database vuoto"}
                         description="Modifica i filtri o crea una nuova associazione."
                         action={
                           <SuperAdminActionButton tone="primary" icon="plus" onClick={() => openModal("create")}>
@@ -525,6 +591,7 @@ const SuperAdminOrganizations = () => {
                         ) : (
                           <SuperAdminStatusChip tone="warning" dot>Sospesa</SuperAdminStatusChip>
                         )}
+                        <div className="mt-1">{accessAction(org)}</div>
                       </td>
                       <td className="px-5 py-4">
                         {isSuperAdmin ? (
@@ -617,7 +684,7 @@ const SuperAdminOrganizations = () => {
             {filteredOrgs.length === 0 ? (
               <div className="px-5 py-10">
                 <SuperAdminEmptyState
-                  title={q ? "Nessuna corrispondenza" : "Database vuoto"}
+                  title={statusFilter === "suspended" ? "Nessuna associazione sospesa trovata" : q ? "Nessuna corrispondenza" : "Database vuoto"}
                   description="Modifica i filtri o crea una nuova associazione."
                   action={
                     <SuperAdminActionButton tone="primary" icon="plus" onClick={() => openModal("create")}>
@@ -634,13 +701,13 @@ const SuperAdminOrganizations = () => {
                   "Nessuna pratica",
                 );
                 return (
-                  <article key={org.id} className="p-4">
+                  <article key={org.id} className="p-4" aria-labelledby={`mobile-org-${org.id}`}>
                     <div className="flex items-start gap-3">
                       <span className="sa-avatar sa-avatar--lg shrink-0">
                         {orgInitials(org.club_display_name || org.name)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-sm font-bold text-neutral-900">{org.name}</h3>
+                        <h3 id={`mobile-org-${org.id}`} className="truncate text-sm font-bold text-neutral-900">{org.name}</h3>
                         <p className="mt-1 text-xs text-neutral-500">
                           {org.slug} · {org.city || "-"} {org.province ? `(${org.province})` : ""}
                         </p>
@@ -675,6 +742,9 @@ const SuperAdminOrganizations = () => {
                         <dd className="mt-1 text-neutral-800">{org.communications_enabled ? "Attive" : "Non attive"}</dd>
                       </div>
                     </dl>
+                    {isSuperAdmin && !org.is_archived && !org.deleted_at && (
+                      <div className="mt-3">{accessAction(org)}</div>
+                    )}
                     <div className="mt-4 grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -772,6 +842,25 @@ const SuperAdminOrganizations = () => {
           )}
         </div>
       </SuperAdminTableShell>
+
+      {accessTarget && (
+        <ConfirmModal
+          open
+          title={accessTarget.is_active ? "Sospendi associazione" : "Riattiva associazione"}
+          description={accessTarget.name}
+          confirmLabel={accessTarget.is_active ? "Conferma sospensione" : "Conferma riattivazione"}
+          tone={accessTarget.is_active ? "danger" : "brand"}
+          impact={accessTarget.is_active
+            ? "Durante la sospensione l’associazione perde l’accesso, la ricezione delle email e la possibilità di richiedere o usare tessere."
+            : "Ripristini l’accesso agli amministratori abilitati e la possibilità di ricevere email, richiedere e usare tessere."}
+          confirmState={savingAccess ? "loading" : "idle"}
+          errorMessage={accessError}
+          onClose={() => {
+            if (!savingAccess) setAccessTarget(null);
+          }}
+          onConfirm={() => void confirmAccessChange()}
+        />
+      )}
 
       {deleteConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/80 p-4 backdrop-blur-sm animate-in fade-in duration-300">
