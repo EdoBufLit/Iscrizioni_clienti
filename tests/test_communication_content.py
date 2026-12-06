@@ -5,8 +5,9 @@ from pydantic import ValidationError
 
 from app.services.communication_content import (
     CommunicationDocument, STORAGE_PREFIX, decode_communication_body, document_email_html,
-    document_text, encode_communication_body, safe_content_url,
+    document_email_text, document_text, encode_communication_body, safe_content_url,
 )
+from app.services.system_email_layout import build_system_email_html
 
 
 def rich_document(**changes):
@@ -39,8 +40,41 @@ def test_email_uses_only_allowlisted_nodes_and_escaped_text():
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html and "<script>" not in html
     assert '<a href="https://assonam.it/servizi"' in html
     assert 'alt="Novità &amp; servizi"' in html
-    assert html.count("<ul ") == html.count("</ul>") == 1 and html.count("<li>") == 2
+    assert ">Novità &amp; servizi</span>" in html
+    assert html.count("<ul ") == html.count("</ul>") == 1 and html.count("<li ") == 2
     assert "Avviso" in html and "<mark " in html
+
+
+def test_generated_email_preserves_paragraphs_list_items_formatting_and_links():
+    document = CommunicationDocument.model_validate(rich_document(style="standard", blocks=[
+        {"type": "paragraph", "spans": [{"text": "Gentili associazioni,"}]},
+        {"type": "bullet", "spans": [{"text": "Apple Wallet", "bold": True}]},
+        {"type": "bullet", "spans": [
+            {"text": "Rinnovi", "href": "https://assonam.it/rinnovi"},
+            {"text": " online", "bold": True, "href": "https://assonam.it/rinnovi"},
+        ]},
+        {"type": "ordered", "spans": [{"text": "Apri l'area riservata", "italic": True}]},
+        {"type": "ordered", "spans": [{"text": "Scarica la tessera"}]},
+        {"type": "paragraph", "spans": [{"text": "Buone feste!\nIl team ASSONAM"}]},
+    ]))
+    html = build_system_email_html(
+        title="Stagione associativa 2027", body=document_text(document),
+        eyebrow="Comunicazioni", organization_name="Circolo di prova", content_document=document,
+    )
+    assert html.count("<ul ") == html.count("</ul>") == 1
+    assert html.count("<ol ") == html.count("</ol>") == 1
+    assert html.count("<li ") == html.count("</li>") == 4
+    assert "list-style-type:disc" in html and "list-style-type:decimal" in html
+    assert "<strong>Apple Wallet</strong></li>" in html
+    assert '<a href="https://assonam.it/rinnovi"' in html and ">Rinnovi</a>" in html
+    assert "<strong> online</strong></a></li>" in html
+    assert "<em>Apri l&#x27;area riservata</em></li>" in html
+    assert "Buone feste!<br>Il team ASSONAM</p>" in html
+    assert html.index("Gentili associazioni,") < html.index("<ul ") < html.index("<ol ") < html.index("Buone feste!")
+    assert document_email_text(document) == (
+        "Gentili associazioni,\n\n• Apple Wallet\n• Rinnovi online (https://assonam.it/rinnovi)\n\n"
+        "1. Apri l'area riservata\n2. Scarica la tessera\n\nBuone feste!\nIl team ASSONAM"
+    )
 
 
 @pytest.mark.parametrize("value,image", [

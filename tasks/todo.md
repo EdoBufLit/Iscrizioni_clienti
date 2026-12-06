@@ -1,3 +1,16 @@
+## Bozze nelle Comunicazioni del Super Admin
+
+- [x] Salvare sul server le bozze per account Super Admin, con oggetto, testo, formattazione e destinatari, anche prima che il messaggio sia pronto per l’invio.
+- [x] Aggiungere Salva bozza e la scheda Bozze, con apertura, modifica, aggiornamento ed eliminazione confermata.
+- [x] Mantenere separati salvataggio e invio. Archiviare il messaggio pubblicato nello storico e rimuovere la bozza solo dopo un invio riuscito.
+- [x] Conservare gli elenchi puntati e numerati tra compositore, anteprime ed email. Verificare anche la formattazione e il testo alternativo del messaggio inviato.
+- [ ] Collaudare salvataggio, riapertura, invio ed eliminazione con dati sintetici e verificare il rilascio su `Main`.
+
+### Verifica del piano
+
+- Conservare le bozze per account nel database, con una revisione per proteggere gli aggiornamenti da altre sessioni. Applicare le regole sui destinatari attivi quando il messaggio è pronto per l’invio.
+- Riutilizzare il formato strutturato del compositore e la conferma di invio esistente. Provare gli stessi contenuti in anteprima, dopo il ripristino della bozza e nell’email accodata.
+
 ## Sospensione e riattivazione delle associazioni
 
 - [x] Verificare in sola lettura stato, metodo di pagamento e cronologia operativa di Club Alibi.

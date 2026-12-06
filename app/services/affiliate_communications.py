@@ -5,16 +5,19 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime
+from uuid import UUID
 
 from fastapi import HTTPException, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.models import (
     AdminRole, AdminUser, AffiliateCommunication, AffiliateCommunicationRead,
     AffiliateCommunicationRecipient, Organization, OrgAdminNotification,
     OrgAdminNotificationType,
 )
+from app.services.affiliate_communication_drafts import changed_draft, check_draft_revision, find_draft
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.central_communication_whatsapp import (
     central_whatsapp_is_configured, central_whatsapp_summary, enqueue_central_whatsapp,
@@ -25,7 +28,7 @@ from app.services.org_admin_notifications import (
 )
 from app.services.system_email_layout import build_system_email_html
 from app.services.communication_content import (
-    CommunicationDocument, decode_communication_body, document_payload, encode_communication_body,
+    CommunicationDocument, decode_communication_body, document_email_text, document_payload, encode_communication_body,
 )
 
 
@@ -106,15 +109,21 @@ def send_communication(
     audience: str, organization_ids: list[int], idempotency_key: str,
     expected_organization_ids: list[int] | None = None,
     document: CommunicationDocument | dict | None = None,
+    draft_id: UUID | None = None,
+    draft_revision: int | None = None,
 ) -> tuple[AffiliateCommunication, bool]:
     stored_body = encode_communication_body(body, document)
     body, parsed_document = decode_communication_body(stored_body)
-    fingerprint = hashlib.sha256(json.dumps({
+    email_text = document_email_text(parsed_document) if parsed_document is not None else body
+    request_data = {
         "subject": subject, "body": stored_body, "audience": audience,
         "organization_ids": sorted(set(organization_ids)),
         "admin_id": admin.id,
         "expected_organization_ids": sorted(set(expected_organization_ids)) if expected_organization_ids is not None else None,
-    }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    }
+    if draft_id is not None:
+        request_data.update(draft_id=str(draft_id), draft_revision=draft_revision)
+    fingerprint = hashlib.sha256(json.dumps(request_data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
     def replay_existing() -> AffiliateCommunication | None:
         existing = db.query(AffiliateCommunication).filter_by(idempotency_key=idempotency_key).first()
@@ -125,6 +134,16 @@ def send_communication(
     existing = replay_existing()
     if existing is not None:
         return existing, True
+
+    draft = None
+    if draft_id is not None and draft_revision is not None:
+        draft = find_draft(db, draft_id=str(draft_id), owner_admin_id=admin.id, lock=True)
+        if draft is None:
+            # A matching concurrent send can finish while this request waits for the draft lock.
+            existing = replay_existing()
+            if existing is not None:
+                return existing, True
+        draft = check_draft_revision(draft, draft_revision)
 
     organizations = resolve_audience(db, audience, organization_ids)
     if expected_organization_ids is not None and set(expected_organization_ids) != {org.id for org in organizations}:
@@ -169,7 +188,7 @@ def send_communication(
                     db, email_type=OrgAdminNotificationType.CENTRAL_COMMUNICATION.value,
                     to_email=email, subject=subject, priority=3,
                     payload=build_email_payload(
-                        text_body=f"ASSO.N.A.M. · {org.name}\n\n{subject}\n\n{body}\n\nLeggi nell'area riservata: {cta_url}",
+                        text_body=f"ASSO.N.A.M. · {org.name}\n\n{subject}\n\n{email_text}\n\nLeggi nell'area riservata: {cta_url}",
                         html_body=html_body,
                         meta={"org_id": org.id, "admin_id": recipient_admin.id,
                               "communication_id": message.id, "href": href},
@@ -178,13 +197,17 @@ def send_communication(
                 )
             message.email_count += len(recipients)
             message.notification_count += len(admins)
+        if draft is not None:
+            db.delete(draft)
         db.commit()
-    except IntegrityError:
+    except (IntegrityError, StaleDataError) as exc:
         db.rollback()
         # A concurrent identical request may have won the unique key race.
         existing = replay_existing()
         if existing is not None:
             return existing, True
+        if draft is not None and isinstance(exc, StaleDataError):
+            raise changed_draft() from exc
         raise
     except Exception:
         db.rollback()

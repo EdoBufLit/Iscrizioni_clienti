@@ -1352,6 +1352,22 @@ class AccountingShareLink(Base):
     )
 
 
+class AffiliateCommunicationDraft(Base):
+    __tablename__ = "affiliate_communication_drafts"
+    __table_args__ = (Index("ix_affiliate_communication_drafts_owner_updated", "owner_admin_id", "updated_at"),)
+
+    id = Column(String(36), primary_key=True)
+    owner_admin_id = Column(Integer, ForeignKey("admin_users.id", ondelete="CASCADE"), nullable=False)
+    subject = Column(String(200), nullable=False)
+    body = Column(Text, nullable=False)
+    audience = Column(String(16), nullable=False)
+    organization_ids = Column(GENERIC_JSON_TYPE, nullable=False, default=list)
+    revision = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __mapper_args__ = {"version_id_col": revision}
+
+
 class AffiliateCommunication(Base):
     """Immutable central message and its audience as they were at send time."""
 

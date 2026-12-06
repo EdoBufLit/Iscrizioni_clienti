@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from html import escape
+from itertools import groupby
 from typing import Annotated, Literal
 from urllib.parse import unquote, urlsplit
 
@@ -105,12 +106,34 @@ class CommunicationDocument(BaseModel):
         return self
 
 
+def _block_text(block: TextBlock | ImageBlock, *, include_links: bool = False) -> str:
+    if isinstance(block, ImageBlock):
+        return f"{block.alt} ({block.src})"
+    if not include_links:
+        return "".join(span.text for span in block.spans)
+    parts = []
+    for href, spans in groupby(block.spans, key=lambda span: span.href):
+        label = "".join(span.text for span in spans)
+        parts.append(f"{label} ({href})" if href and label.strip() != href else label)
+    return "".join(parts)
+
+
 def document_text(document: CommunicationDocument) -> str:
-    return "\n\n".join(
-        f"{block.alt} ({block.src})" if isinstance(block, ImageBlock)
-        else "".join(span.text for span in block.spans)
-        for block in document.blocks
-    ).strip()
+    return "\n\n".join(_block_text(block) for block in document.blocks).strip()
+
+
+def document_email_text(document: CommunicationDocument) -> str:
+    """Keep list markers in the email's plain-text alternative."""
+    parts = []
+    for kind, blocks in groupby(document.blocks, key=lambda block: block.type):
+        lines = (_block_text(block, include_links=True) for block in blocks)
+        if kind == "bullet":
+            parts.append("\n".join(f"• {line}" for line in lines))
+        elif kind == "ordered":
+            parts.append("\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1)))
+        else:
+            parts.extend(lines)
+    return "\n\n".join(parts).strip()
 
 
 def document_payload(document: CommunicationDocument) -> dict:
@@ -151,7 +174,12 @@ def document_email_html(document: CommunicationDocument) -> str:
         blocks.append(f'<p style="margin:0 0 20px;padding:10px 14px;background:{surface};color:{color};border-left:3px solid {color};font-weight:700;">{escape(label)}</p>')
     for block in document.blocks:
         if isinstance(block, ImageBlock):
-            blocks.append(f'<p style="margin:20px 0;"><img src="{escape(block.src, quote=True)}" alt="{escape(block.alt, quote=True)}" width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:10px;border:0;" /></p>')
+            caption = escape(block.alt)
+            blocks.append(
+                f'<p style="margin:20px 0;"><img src="{escape(block.src, quote=True)}" alt="{caption}" '
+                'width="520" style="display:block;width:100%;max-width:520px;height:auto;border-radius:10px;border:0;" />'
+                f'<span class="email-muted" style="display:block;margin-top:8px;color:#536178;font-size:13px;line-height:20px;">{caption}</span></p>'
+            )
             continue
         content = ""
         for span in block.spans:
@@ -170,10 +198,12 @@ def document_email_html(document: CommunicationDocument) -> str:
             blocks.append(f'<blockquote class="email-ink" style="margin:16px 0;padding:12px 16px;border-left:3px solid {color};background:{surface};color:#172b4d;">{content}</blockquote>')
         elif block.type in {"bullet", "ordered"}:
             tag = "ul" if block.type == "bullet" else "ol"
+            marker = "disc" if block.type == "bullet" else "decimal"
+            item = f'<li style="display:list-item;padding-bottom:5px;">{content}</li>'
             if blocks and blocks[-1].endswith(f"</{tag}>"):
-                blocks[-1] = blocks[-1][:-len(tag)-3] + f"<li>{content}</li></{tag}>"
+                blocks[-1] = blocks[-1][:-len(tag)-3] + f"{item}</{tag}>"
             else:
-                blocks.append(f'<{tag} style="margin:12px 0;padding-left:25px;"><li>{content}</li></{tag}>')
+                blocks.append(f'<{tag} style="margin:12px 0;padding-left:25px;list-style-type:{marker};list-style-position:outside;">{item}</{tag}>')
         else:
             blocks.append(f'<p style="margin:0 0 14px;">{content or "<br>"}</p>')
     return "".join(blocks)

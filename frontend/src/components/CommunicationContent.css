@@ -10,6 +10,7 @@
 .platform-message ul { list-style: disc; }
 .platform-message ol { list-style: decimal; }
 .platform-message li { white-space: pre-wrap; padding-left: .2rem; }
+.platform-message li + li { margin-top: .3rem; }
 .platform-message blockquote { white-space: pre-wrap; margin: 1rem 0; padding: .8rem 1rem; border-left: 3px solid var(--message-accent); border-radius: 0 .6rem .6rem 0; background: var(--message-surface); }
 .platform-message a { color: var(--cc-brand, var(--theme-brand)); text-decoration: underline; text-underline-offset: 3px; }
 .platform-message mark { color: #362b12; background: #fff0b8; padding: 0 .1rem; border-radius: .15rem; }

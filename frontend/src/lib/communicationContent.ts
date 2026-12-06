@@ -56,54 +56,107 @@ export function validateCommunicationDocument(value: unknown): CommunicationDocu
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 export function communicationEditorHtml(document: CommunicationDocument): string {
   if (!validateCommunicationDocument(document)) return "";
-  return document.blocks.map(block => {
-    if (block.type === "image") return `<img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" referrerpolicy="no-referrer" loading="lazy" />`;
-    let content = block.spans.map(span => {
-      let text = escapeHtml(span.text).replace(/\n/g, "<br>");
-      if (span.bold) text = `<strong>${text}</strong>`;
-      if (span.italic) text = `<em>${text}</em>`;
-      if (span.underline) text = `<u>${text}</u>`;
-      if (span.highlight) text = `<mark>${text}</mark>`;
-      if (span.href) text = `<a href="${escapeHtml(span.href)}">${text}</a>`;
-      return text;
-    }).join("") || "<br>";
-    const tag = ({ paragraph: "p", heading: "h2", quote: "blockquote", bullet: "ul", ordered: "ol" } as const)[block.type];
-    if (block.type === "bullet" || block.type === "ordered") content = `<li>${content}</li>`;
-    return `<${tag}>${content}</${tag}>`;
-  }).join("");
+  const renderSpans = (spans: CommunicationSpan[]) => spans.map(span => {
+    let text = escapeHtml(span.text).replace(/\n/g, "<br>");
+    if (span.bold) text = `<strong>${text}</strong>`;
+    if (span.italic) text = `<em>${text}</em>`;
+    if (span.underline) text = `<u>${text}</u>`;
+    if (span.highlight) text = `<mark>${text}</mark>`;
+    if (span.href) text = `<a href="${escapeHtml(span.href)}">${text}</a>`;
+    return text;
+  }).join("") || "<br>";
+
+  const html: string[] = [];
+  for (let index = 0; index < document.blocks.length; index++) {
+    const block = document.blocks[index];
+    if (block.type === "image") {
+      html.push(`<img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt)}" referrerpolicy="no-referrer" loading="lazy" />`);
+    } else if (block.type === "bullet" || block.type === "ordered") {
+      const tag = block.type === "bullet" ? "ul" : "ol";
+      const items = [`<li>${renderSpans(block.spans)}</li>`];
+      while (index + 1 < document.blocks.length) {
+        const next = document.blocks[index + 1];
+        if (next.type !== block.type) break;
+        items.push(`<li>${renderSpans(next.spans)}</li>`);
+        index++;
+      }
+      html.push(`<${tag}>${items.join("")}</${tag}>`);
+    } else {
+      const tag = ({ paragraph: "p", heading: "h2", quote: "blockquote" } as const)[block.type];
+      html.push(`<${tag}>${renderSpans(block.spans)}</${tag}>`);
+    }
+  }
+  return html.join("");
 }
 
-export function readCommunicationEditor(root: HTMLElement, style: CommunicationStyle): CommunicationDocument {
+const editorBlockSelector = "p,div,section,article,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,img";
+
+export function readCommunicationEditor(root: ParentNode, style: CommunicationStyle): CommunicationDocument {
   const blocks: CommunicationBlock[] = [];
-  function textSpans(node: Node, marks: Omit<CommunicationSpan, "text"> = {}): CommunicationSpan[] {
-    if (node.nodeType === Node.TEXT_NODE) return [{ ...marks, text: node.textContent ?? "" }];
-    if (!(node instanceof HTMLElement) || /^(SCRIPT|STYLE|SVG|IFRAME|OBJECT|IMG)$/.test(node.tagName)) return [];
-    if (node.tagName === "BR") return [{ ...marks, text: "\n" }];
+  type SpanMarks = Omit<CommunicationSpan, "text">;
+
+  function markedBy(node: HTMLElement, marks: SpanMarks): SpanMarks {
     const next = { ...marks };
     if (/^(B|STRONG)$/.test(node.tagName) || ["bold", "700"].includes(node.style.fontWeight)) next.bold = true;
     if (/^(I|EM)$/.test(node.tagName) || node.style.fontStyle === "italic") next.italic = true;
     if (node.tagName === "U" || node.style.textDecoration.includes("underline")) next.underline = true;
     if (node.tagName === "MARK" || node.style.backgroundColor) next.highlight = true;
     if (node.tagName === "A") next.href = safeCommunicationUrl(node.getAttribute("href") ?? "");
+    return next;
+  }
+
+  function textSpans(node: Node, marks: SpanMarks): CommunicationSpan[] {
+    if (node.nodeType === Node.TEXT_NODE) return [{ ...marks, text: node.textContent ?? "" }];
+    if (!(node instanceof HTMLElement) || /^(SCRIPT|STYLE|SVG|IFRAME|OBJECT|IMG|UL|OL)$/.test(node.tagName)) return [];
+    if (node.tagName === "BR") return [{ ...marks, text: "\n" }];
+    const next = markedBy(node, marks);
     return [...node.childNodes].flatMap(child => textSpans(child, next));
   }
-  let pending: CommunicationSpan[] = [];
-  const flush = () => { if (pending.length) { blocks.push({ type: "paragraph", spans: pending }); pending = []; } };
-  for (const node of root.childNodes) {
-    if (node instanceof HTMLImageElement) {
-      flush(); const src = safeCommunicationUrl(node.getAttribute("src") ?? "", true), alt = node.alt.trim();
-      if (src && alt) blocks.push({ type: "image", src, alt });
-    } else if (node instanceof HTMLElement && /^(P|DIV|H[1-6]|BLOCKQUOTE|UL|OL)$/.test(node.tagName)) {
-      flush();
-      if (node.tagName === "UL" || node.tagName === "OL") {
-        for (const item of node.children) { const spans = textSpans(item); blocks.push({ type: node.tagName === "UL" ? "bullet" : "ordered", spans: spans.length ? spans : [{ text: "" }] }); }
-      } else {
-        const spans = textSpans(node);
-        blocks.push({ type: /^H/.test(node.tagName) ? "heading" : node.tagName === "BLOCKQUOTE" ? "quote" : "paragraph", spans: spans.length ? spans : [{ text: "" }] });
+
+  function readList(list: HTMLElement, marks: SpanMarks) {
+    const next = markedBy(list, marks);
+    for (const item of list.children) {
+      if (!(item instanceof HTMLElement) || item.tagName !== "LI") continue;
+      const spans = textSpans(item, next);
+      blocks.push({ type: list.tagName === "UL" ? "bullet" : "ordered", spans: spans.length ? spans : [{ text: "" }] });
+      for (const nested of item.querySelectorAll<HTMLElement>("ul,ol")) {
+        if (nested.closest("li") === item) readList(nested, markedBy(item, next));
       }
-    } else pending.push(...textSpans(node));
+    }
   }
-  flush();
+
+  function readBlocks(container: ParentNode, marks: SpanMarks = {}) {
+    let pending: CommunicationSpan[] = [];
+    const flush = () => {
+      if (pending.some(span => span.text.trim())) blocks.push({ type: "paragraph", spans: pending });
+      pending = [];
+    };
+
+    for (const node of container.childNodes) {
+      if (node instanceof HTMLImageElement) {
+        flush();
+        const src = safeCommunicationUrl(node.getAttribute("src") ?? "", true);
+        const alt = node.alt.trim();
+        if (src && alt) blocks.push({ type: "image", src, alt });
+      } else if (node instanceof HTMLElement && node.matches(editorBlockSelector)) {
+        flush();
+        if (node.tagName === "UL" || node.tagName === "OL") {
+          readList(node, marks);
+        } else if (node.querySelector(/^(DIV|SECTION|ARTICLE)$/.test(node.tagName) ? editorBlockSelector : "ul,ol")) {
+          // Browser list commands can leave a UL or OL inside the current paragraph.
+          readBlocks(node, markedBy(node, marks));
+        } else {
+          const spans = textSpans(node, marks);
+          blocks.push({ type: /^H/.test(node.tagName) ? "heading" : node.tagName === "BLOCKQUOTE" ? "quote" : "paragraph", spans: spans.length ? spans : [{ text: "" }] });
+        }
+      } else {
+        pending.push(...textSpans(node, marks));
+      }
+    }
+    flush();
+  }
+
+  readBlocks(root);
   return { version: 1, style, blocks: blocks.length ? blocks : [{ type: "paragraph", spans: [{ text: "" }] }] };
 }
 

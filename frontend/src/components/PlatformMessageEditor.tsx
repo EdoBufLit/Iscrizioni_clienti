@@ -68,7 +68,47 @@ export default function PlatformMessageEditor({ body, document: content, disable
   }
   function paste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
-    if (!disabled) insertText(event.clipboardData.getData("text/plain"));
+    if (disabled) return;
+    const clipboard = window.document.createElement("template");
+    clipboard.innerHTML = event.clipboardData.getData("text/html");
+    if (clipboard.content.querySelector("ul > li, ol > li")) {
+      const pasted = readCommunicationEditor(clipboard.content, current.style);
+      const html = communicationEditorHtml(pasted);
+      if (html && pasted.blocks.some(block => block.type === "bullet" || block.type === "ordered")) {
+        restoreSelection();
+        const range = window.getSelection()?.getRangeAt(0);
+        if (range && editor.current) {
+          const wholeMessage = window.document.createRange();
+          wholeMessage.selectNodeContents(editor.current);
+          const before = wholeMessage.cloneRange();
+          before.setEnd(range.startContainer, range.startOffset);
+          const after = wholeMessage.cloneRange();
+          after.setStart(range.endContainer, range.endOffset);
+          const hasRemainingContent = [before, after].some(part => {
+            const fragment = part.cloneContents();
+            return Boolean(fragment.textContent?.trim() || fragment.querySelector("img"));
+          });
+          // Pasting over an existing list with insertHTML can put the whole new message inside one list item.
+          const inserted = hasRemainingContent && typeof window.document.execCommand === "function"
+            && window.document.execCommand("insertHTML", false, html);
+          if (!inserted) {
+            const target = hasRemainingContent ? range : wholeMessage;
+            const fragment = target.createContextualFragment(html);
+            const last = fragment.lastChild;
+            target.deleteContents();
+            target.insertNode(fragment);
+            if (last) target.setStartAfter(last);
+            target.collapse(true);
+            const caret = window.getSelection();
+            caret?.removeAllRanges();
+            caret?.addRange(target);
+          }
+        }
+        publish();
+        return;
+      }
+    }
+    insertText(event.clipboardData.getData("text/plain"));
   }
   function openTool(next: typeof tool) {
     rememberSelection(); setTool(tool === next ? null : next); setUrl("");

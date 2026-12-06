@@ -28,6 +28,49 @@ describe("Editor comunicazioni piattaforma", () => {
     expect(editor).toHaveTextContent("Buongiorno affiliate");
   });
 
+  it("mantiene le singole voci in anteprima e tornando alla scrittura con elenchi racchiusi dal browser", () => {
+    render(<Editor />);
+    const editor = screen.getByRole("textbox", { name: "Messaggio" });
+    editor.innerHTML = '<div>Gentili associazioni,</div><div><ol><li>Apri la piattaforma</li><li>Scarica la tessera</li></ol></div><div>Buone feste!</div>';
+    const nativeParagraph = document.createElement("p");
+    nativeParagraph.append(editor.ownerDocument.createElement("ul"));
+    nativeParagraph.firstElementChild!.innerHTML = "<li><strong>Apple Wallet</strong></li><li>Rinnovi</li>";
+    editor.firstElementChild!.after(nativeParagraph);
+    fireEvent.input(editor);
+    fireEvent.change(screen.getByLabelText("Stile del messaggio"), { target: { value: "news" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anteprima messaggio" }));
+
+    const preview = screen.getByLabelText("Anteprima del messaggio");
+    const [bullets, numbers] = within(preview).getAllByRole("list");
+    expect(bullets.tagName).toBe("UL");
+    expect(within(bullets).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Apple Wallet", "Rinnovi"]);
+    expect(within(bullets).getByText("Apple Wallet").tagName).toBe("STRONG");
+    expect(numbers.tagName).toBe("OL");
+    expect(within(numbers).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Apri la piattaforma", "Scarica la tessera"]);
+    expect(within(preview).getByText("Buone feste!").tagName).toBe("P");
+
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scrittura" }));
+    expect(editor.querySelectorAll("ul")).toHaveLength(1);
+    expect(editor.querySelectorAll("ul > li")).toHaveLength(2);
+    expect(editor.querySelectorAll("ol")).toHaveLength(1);
+    expect(editor.querySelectorAll("ol > li")).toHaveLength(2);
+  });
+
+  it("incolla elenchi mantenendo testo, grassetto e link consentiti", () => {
+    render(<Editor />);
+    const editor = screen.getByRole("textbox", { name: "Messaggio" });
+    const html = '<div><p>Novità</p><ul><li onclick="evil()"><strong>Tessere</strong><script>evil()</script></li><li><a href="https://example.com/rinnovi">Rinnovi</a></li><li><a href="javascript:evil()">Presenze</a></li></ul></div>';
+    fireEvent.paste(editor, { clipboardData: { getData: (format: string) => format === "text/html" ? html : "Novità\nTessere\nRinnovi\nPresenze" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anteprima messaggio" }));
+
+    const preview = within(screen.getByLabelText("Anteprima del messaggio"));
+    expect(preview.getAllByRole("listitem").map(item => item.textContent)).toEqual(["Tessere", "Rinnovi", "Presenze"]);
+    expect(preview.getByText("Tessere").tagName).toBe("STRONG");
+    expect(preview.getByRole("link", { name: "Rinnovi" })).toHaveAttribute("href", "https://example.com/rinnovi");
+    expect(preview.queryByRole("link", { name: "Presenze" })).toBeNull();
+    expect(editor.querySelector("[onclick], script")).toBeNull();
+  });
+
   it("inserisce emoji e un'immagine con descrizione, rifiutando URL eseguibili o SVG", () => {
     render(<Editor />);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi emoji" }));
@@ -46,7 +89,7 @@ describe("Editor comunicazioni piattaforma", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("incolla solo testo, mantenendo la selezione e scartando HTML dagli appunti", () => {
+  it("incolla il testo semplice e scarta HTML estraneo dagli appunti", () => {
     render(<Editor />);
     const editor = screen.getByRole("textbox", { name: "Messaggio" });
     fireEvent.focus(editor);

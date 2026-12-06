@@ -2,15 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthError } from "../../lib/api";
 import {
-  communicationDate, fetchCommunicationRecipients, fetchSentCommunication, fetchSentCommunications,
-  previewCommunication, sendCommunication,
+  communicationDate, deleteCommunicationDraft, fetchCommunicationDraft, fetchCommunicationDrafts,
+  fetchCommunicationRecipients, fetchSentCommunication, fetchSentCommunications,
+  previewCommunication, saveCommunicationDraft, sendCommunication,
   type CentralCommunication, type CommunicationDraft, type CommunicationPage,
-  type CommunicationPreview, type CommunicationRecipient,
+  type CommunicationDraftListItem, type CommunicationDraftPage,
+  type CommunicationPreview, type CommunicationRecipient, type SavedCommunicationDraft,
 } from "../../lib/centralCommunications";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import { useUnsavedChangesGuard } from "../../components/ui/UnsavedChangesProvider";
 import PlatformMessageEditor from "../../components/PlatformMessageEditor";
 import CommunicationContent from "../../components/CommunicationContent";
 import { validateCommunicationDocument } from "../../lib/communicationContent";
+import CommunicationDraftsPanel from "./components/CommunicationDraftsPanel";
 import {
   SuperAdminActionButton, SuperAdminIcon, SuperAdminPageHeader, SuperAdminStatusChip, SuperAdminTabs,
 } from "./components/SuperAdminPrimitives";
@@ -18,11 +22,27 @@ import "../central-communications.css";
 
 const emptyDraft: CommunicationDraft = { subject: "", body: "", audience: "selected", organization_ids: [] };
 type Review = { draft: CommunicationDraft; preview: CommunicationPreview; key: string };
+type DraftAction = "save" | "open" | "delete";
+type DraftConfirmation = { action: "open" | "delete"; item: CommunicationDraftListItem };
+
+function editableDraft({ subject, body, audience, organization_ids, document }: CommunicationDraft): CommunicationDraft {
+  return { subject, body, audience, organization_ids: [...organization_ids].sort((a, b) => a - b), document };
+}
 
 export default function SuperAdminCommunications() {
   const navigate = useNavigate();
   const [tab, setTab] = useState("compose");
   const [draft, setDraft] = useState<CommunicationDraft>(emptyDraft);
+  const [openedDraft, setOpenedDraft] = useState<SavedCommunicationDraft | null>(null);
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [drafts, setDrafts] = useState<CommunicationDraftPage | null>(null);
+  const [draftsPage, setDraftsPage] = useState(1);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftsError, setDraftsError] = useState("");
+  const [draftsRefresh, setDraftsRefresh] = useState(0);
+  const [draftBusy, setDraftBusy] = useState<DraftAction | null>(null);
+  const [draftConfirmation, setDraftConfirmation] = useState<DraftConfirmation | null>(null);
+  const [draftConfirmationError, setDraftConfirmationError] = useState("");
   const [recipients, setRecipients] = useState<CommunicationRecipient[]>([]);
   const [recipientsLoading, setRecipientsLoading] = useState(true);
   const [recipientsError, setRecipientsError] = useState("");
@@ -41,9 +61,15 @@ export default function SuperAdminCommunications() {
   const [detailLoading, setDetailLoading] = useState<number | null>(null);
   const sendLock = useRef(false);
   const previewLock = useRef(false);
+  const draftLock = useRef(false);
+  const newDraftId = useRef<string | null>(null);
   const detailRequest = useRef(0);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
-  useUnsavedChangesGuard({ when: Boolean(draft.subject || draft.body || draft.organization_ids.length) });
+  const hasDraftContent = Boolean(draft.subject.trim() || draft.body.trim());
+  const hasUnsavedChanges = openedDraft
+    ? JSON.stringify(editableDraft(draft)) !== JSON.stringify(editableDraft(openedDraft))
+    : Boolean(draft.subject || draft.body || draft.organization_ids.length || draft.audience !== emptyDraft.audience);
+  useUnsavedChangesGuard({ when: hasUnsavedChanges });
 
   const errorMessage = useCallback((err: unknown, fallback: string) => {
     if (err instanceof AuthError) navigate("/super-admin/login", { replace: true });
@@ -60,6 +86,21 @@ export default function SuperAdminCommunications() {
 
   useEffect(() => { void loadRecipients(); }, [loadRecipients]);
   useEffect(() => {
+    if (tab !== "drafts") return;
+    let active = true;
+    setDraftsLoading(true);
+    setDraftsError("");
+    fetchCommunicationDrafts(draftsPage)
+      .then((result) => {
+        if (!active) return;
+        if (draftsPage > result.total_pages) setDraftsPage(Math.max(1, result.total_pages));
+        else setDrafts(result);
+      })
+      .catch((err) => { if (active) setDraftsError(errorMessage(err, "Impossibile caricare le bozze.")); })
+      .finally(() => { if (active) setDraftsLoading(false); });
+    return () => { active = false; };
+  }, [tab, draftsPage, draftsRefresh, errorMessage]);
+  useEffect(() => {
     if (tab !== "sent") return;
     let active = true;
     setHistoryLoading(true);
@@ -73,21 +114,93 @@ export default function SuperAdminCommunications() {
 
   const updateDraft = (patch: Partial<CommunicationDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
+    setDraftSaved(false);
     setReview(null);
     setError("");
+  };
+
+  const resetDraft = () => {
+    setDraft(emptyDraft);
+    setOpenedDraft(null);
+    setReview(null);
+    setError("");
+    newDraftId.current = null;
+  };
+
+  const runDraftAction = async (action: DraftAction, run: () => Promise<void>) => {
+    if (draftLock.current) return;
+    draftLock.current = true;
+    setDraftBusy(action);
+    setError("");
+    setDraftConfirmationError("");
+    try { await run(); }
+    catch (err) {
+      const message = errorMessage(err, "Impossibile completare l’operazione sulla bozza.");
+      if (action === "save") setError(message);
+      else if (draftConfirmation) setDraftConfirmationError(message);
+      else setDraftsError(message);
+    } finally {
+      draftLock.current = false;
+      setDraftBusy(null);
+    }
+  };
+
+  const validDraftContent = draft.body.length <= 20000 && (!draft.document || validateCommunicationDocument(draft.document));
+  const canSave = hasDraftContent && Boolean(validDraftContent);
+
+  const handleSaveDraft = () => {
+    if (!canSave || sendLock.current || previewLock.current) return;
+    return runDraftAction("save", async () => {
+      const id = openedDraft?.id ?? (newDraftId.current ??= crypto.randomUUID());
+      await saveCommunicationDraft(id, { ...editableDraft(draft), ...(openedDraft ? { revision: openedDraft.revision } : {}) });
+      resetDraft();
+      setSent(null);
+      setDraftSaved(true);
+      setDraftsPage(1);
+      setTab("drafts");
+    });
+  };
+
+  const openDraft = (item: CommunicationDraftListItem) => runDraftAction("open", async () => {
+    const response = await fetchCommunicationDraft(item.id);
+    resetDraft();
+    setDraft(editableDraft(response.item));
+    setOpenedDraft(response.item);
+    setDraftSaved(false);
+    setDraftConfirmation(null);
+    setTab("compose");
+  });
+
+  const selectDraft = (item: CommunicationDraftListItem) => {
+    if (hasUnsavedChanges) setDraftConfirmation({ action: "open", item });
+    else void openDraft(item);
+  };
+
+  const confirmDraftAction = (confirmation: DraftConfirmation) => {
+    if (confirmation.action === "open") return openDraft(confirmation.item);
+    const { item } = confirmation;
+    return runDraftAction("delete", async () => {
+      await deleteCommunicationDraft(item.id, item.revision);
+      if (openedDraft?.id === item.id) resetDraft();
+      setDraftSaved(false);
+      setDraftConfirmation(null);
+      setDraftsRefresh((value) => value + 1);
+    });
   };
   const toggleRecipient = (id: number) => updateDraft({
     organization_ids: draft.organization_ids.includes(id)
       ? draft.organization_ids.filter((value) => value !== id)
       : [...draft.organization_ids, id],
   });
-  const canReview = Boolean(draft.subject.trim() && draft.body.trim()
-    && draft.body.length <= 20000 && (!draft.document || validateCommunicationDocument(draft.document))
+  const eligibleRecipientIds = new Set(recipients.map((org) => org.id));
+  const hasUnavailableRecipients = !recipientsLoading && !recipientsError && draft.audience === "selected"
+    && draft.organization_ids.some((id) => !eligibleRecipientIds.has(id));
+  const canReview = Boolean(draft.subject.trim() && draft.body.trim() && validDraftContent
     && (draft.audience === "all" ? recipients.length : draft.organization_ids.length)
-    && !recipientsLoading && !recipientsError);
+    && !recipientsLoading && !recipientsError && !hasUnavailableRecipients);
 
   const handleReview = async () => {
-    if (!canReview || previewLock.current) return;
+    if (!canReview || previewLock.current || draftLock.current) return;
     previewLock.current = true;
     setPreviewing(true);
     setError("");
@@ -101,16 +214,16 @@ export default function SuperAdminCommunications() {
   };
 
   const handleSend = async () => {
-    if (!review || !review.preview.organization_count || sendLock.current) return;
+    if (!review || !review.preview.organization_count || sendLock.current || draftLock.current) return;
     sendLock.current = true;
     setSending(true);
     setError("");
     try {
       const response = await sendCommunication({ ...review.draft, idempotency_key: review.key,
+        ...(openedDraft ? { draft_id: openedDraft.id, draft_revision: openedDraft.revision } : {}),
         expected_organization_ids: review.preview.recipients.map((org) => org.id).sort((a, b) => a - b) });
       setSent(response.item);
-      setDraft(emptyDraft);
-      setReview(null);
+      resetDraft();
       setSelected(null);
       setPage(1);
       setTab("sent");
@@ -142,8 +255,12 @@ export default function SuperAdminCommunications() {
         <strong>Comunicazione pubblicata.</strong> {sent.recipient_count} associazioni raggiunte nell'area riservata · {sent.email_count} email programmate.
         {sent.whatsapp_status_counts && <p className="mt-1">WhatsApp: {whatsappStatusSummary(sent.whatsapp_status_counts)}</p>}
       </div>}
-      <SuperAdminTabs items={[{ key: "compose", label: "Nuova comunicazione", icon: "edit" }, { key: "sent", label: "Inviate", icon: "send" }]}
-        active={tab} onSelect={(value) => { if (!sending && !previewing) setTab(value); }} />
+      {draftSaved && <p role="status" className="central-comms__alert">Bozza salvata.</p>}
+      <SuperAdminTabs items={[
+        { key: "compose", label: "Nuova comunicazione", icon: "edit" },
+        { key: "drafts", label: "Bozze", icon: "documents" },
+        { key: "sent", label: "Inviate", icon: "send" },
+      ]} active={tab} onSelect={(value) => { if (!sending && !previewing && !draftLock.current) setTab(value); }} />
 
       {tab === "compose" && (review ? (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -156,10 +273,15 @@ export default function SuperAdminCommunications() {
               <CommunicationMessage item={review.draft} />
             </div>
             <div className="central-comms__section flex flex-wrap items-center justify-between gap-3">
-              <SuperAdminActionButton disabled={sending} onClick={() => { setReview(null); setError(""); }}>Modifica messaggio o destinatari</SuperAdminActionButton>
-              <SuperAdminActionButton tone="primary" icon="send" disabled={sending || !review.preview.organization_count} onClick={() => void handleSend()}>
-                {sending ? "Invio in corso…" : `Invia a ${review.preview.organization_count} ${review.preview.organization_count === 1 ? "associazione" : "associazioni"}`}
-              </SuperAdminActionButton>
+              <SuperAdminActionButton disabled={sending || draftBusy === "save"} onClick={() => { setReview(null); setError(""); }}>Modifica messaggio o destinatari</SuperAdminActionButton>
+              <div className="flex flex-wrap gap-3">
+                <SuperAdminActionButton disabled={sending || draftBusy === "save" || !canSave} onClick={() => void handleSaveDraft()}>
+                  {draftBusy === "save" ? "Salvataggio…" : "Salva bozza"}
+                </SuperAdminActionButton>
+                <SuperAdminActionButton tone="primary" icon="send" disabled={sending || draftBusy === "save" || !review.preview.organization_count} onClick={() => void handleSend()}>
+                  {sending ? "Invio in corso…" : `Invia a ${review.preview.organization_count} ${review.preview.organization_count === 1 ? "associazione" : "associazioni"}`}
+                </SuperAdminActionButton>
+              </div>
             </div>
             {error && <div role="alert" className="central-comms__alert central-comms__alert--error m-5">{error}</div>}
           </section>
@@ -187,7 +309,11 @@ export default function SuperAdminCommunications() {
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <form className="central-comms__panel" onSubmit={(event) => { event.preventDefault(); void handleReview(); }}>
-            <fieldset disabled={previewing}>
+            <fieldset disabled={previewing || draftBusy === "save"}>
+              {openedDraft && <div className="central-comms__section">
+                <h2 className="central-comms__heading">Modifica bozza</h2>
+                <p className="central-comms__muted mt-2">Ultimo salvataggio {communicationDate(openedDraft.updated_at)}</p>
+              </div>}
               <div className="central-comms__section">
                 <h2 className="central-comms__heading"><span className="central-comms__step">1</span>Scegli a chi scrivere</h2>
                 <div className="central-comms__choices">
@@ -209,16 +335,32 @@ export default function SuperAdminCommunications() {
                           <span><strong>{org.name}</strong><span className="central-comms__muted">{org.admin_count > 0 ? `${org.admin_count} amministratori · ${org.email_count} email` : "Nessun amministratore attivo"}</span></span></label>)}
                     </div>
                   </div>}
+                {hasUnavailableRecipients && <div className="central-comms__alert mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <p>Alcune associazioni selezionate nella bozza non sono più disponibili per l’invio.</p>
+                  <SuperAdminActionButton onClick={() => updateDraft({ organization_ids: draft.organization_ids.filter((id) => eligibleRecipientIds.has(id)) })}>
+                    Rimuovi i destinatari non disponibili
+                  </SuperAdminActionButton>
+                </div>}
               </div>
               <div className="central-comms__section">
                 <h2 className="central-comms__heading mb-5"><span className="central-comms__step">2</span>Scrivi il messaggio</h2>
                 <label className="central-comms__label" htmlFor="communication-subject">Oggetto</label>
                 <input id="communication-subject" className="sa-input" required maxLength={200} placeholder="Es. Aggiornamenti per la nuova stagione associativa" value={draft.subject} onChange={(event) => updateDraft({ subject: event.target.value })} />
                 <div className="mt-5"><label id="communication-body-label" className="central-comms__label">Messaggio</label>
-                  <PlatformMessageEditor body={draft.body} document={draft.document} disabled={previewing} onChange={(body, document) => updateDraft({ body, document })} />
+                  <PlatformMessageEditor body={draft.body} document={draft.document} disabled={previewing || draftBusy === "save"} onChange={(body, document) => updateDraft({ body, document })} />
                 </div>
               </div>
-              <div className="central-comms__section flex flex-wrap justify-between items-center gap-3"><p className="central-comms__muted">Controlla messaggio e destinatari prima dell'invio.</p><SuperAdminActionButton type="submit" tone="primary" icon="eye" disabled={!canReview || previewing}>{previewing ? "Preparazione anteprima…" : "Rivedi e invia"}</SuperAdminActionButton></div>
+              <div className="central-comms__section flex flex-wrap items-center justify-between gap-3">
+                <p className="central-comms__muted">Controlla messaggio e destinatari prima dell'invio.</p>
+                <div className="flex flex-wrap gap-3">
+                  <SuperAdminActionButton disabled={!canSave || draftBusy === "save"} onClick={() => void handleSaveDraft()}>
+                    {draftBusy === "save" ? "Salvataggio…" : "Salva bozza"}
+                  </SuperAdminActionButton>
+                  <SuperAdminActionButton type="submit" tone="primary" icon="eye" disabled={!canReview || previewing || draftBusy === "save"}>
+                    {previewing ? "Preparazione anteprima…" : "Rivedi e invia"}
+                  </SuperAdminActionButton>
+                </div>
+              </div>
             </fieldset>
             {error && <div role="alert" className="central-comms__alert central-comms__alert--error m-5">{error}</div>}
           </form>
@@ -232,6 +374,13 @@ export default function SuperAdminCommunications() {
           </aside>
         </div>
       ))}
+
+      {tab === "drafts" && <CommunicationDraftsPanel page={draftsPage} data={drafts} loading={draftsLoading} error={draftsError}
+        busy={draftBusy !== null} onPageChange={setDraftsPage} onRetry={() => setDraftsRefresh((value) => value + 1)}
+        onOpen={selectDraft} onDelete={(item) => {
+          setDraftConfirmationError("");
+          setDraftConfirmation({ action: "delete", item });
+        }} />}
 
       {tab === "sent" && <>
         {historyError && <div role="alert" className="central-comms__alert central-comms__alert--error">{historyError} <button type="button" className="underline font-semibold" disabled={historyLoading} onClick={() => setHistoryRefresh((value) => value + 1)}>Ricarica storico</button></div>}
@@ -256,6 +405,24 @@ export default function SuperAdminCommunications() {
             <div className="central-comms__section"><h3 className="central-comms__heading">Associazioni destinatarie ({selected.recipient_count})</h3><ul className="central-comms__recipients">{selected.recipients?.map((org) => <li className="central-comms__recipient" key={org.id}><div><strong>{org.organization_name}</strong><span className="central-comms__muted">{org.email_count} email programmate</span></div></li>)}</ul></div></section>}
         </div>
       </>}
+
+      {draftConfirmation && <ConfirmModal
+        open
+        title={draftConfirmation.action === "delete" ? "Elimina bozza" : "Apri la bozza salvata"}
+        description={draftConfirmation.item.subject || "Senza oggetto"}
+        impact={draftConfirmation.action === "delete" ? "La bozza verrà eliminata definitivamente." : "Le modifiche non salvate al messaggio aperto andranno perse."}
+        tone="danger"
+        confirmLabel={draftConfirmation.action === "delete" ? "Conferma eliminazione" : "Apri senza salvare"}
+        errorMessage={draftConfirmationError}
+        confirmState={draftBusy ? "loading" : "idle"}
+        onClose={() => {
+          if (!draftLock.current) {
+            setDraftConfirmation(null);
+            setDraftConfirmationError("");
+          }
+        }}
+        onConfirm={() => void confirmDraftAction(draftConfirmation)}
+      />}
     </div>
   );
 }

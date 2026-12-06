@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -10,8 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import (
-    AdminUser, AffiliateCommunication, AffiliateCommunicationRead,
+    AdminUser, AffiliateCommunication, AffiliateCommunicationDraft, AffiliateCommunicationRead,
     AffiliateCommunicationRecipient, OrgAdminNotification,
+)
+from app.services.affiliate_communication_drafts import (
+    delete_draft, find_draft, missing_draft, save_draft, serialize_draft,
 )
 from app.services.affiliate_communications import (
     audience_admins, list_eligible_organizations, preview_audience,
@@ -20,15 +24,15 @@ from app.services.affiliate_communications import (
 )
 from app.services.org_admin_sessions import get_current_org_admin_from_request
 from app.services.super_admin_auth import resolve_super_admin_session
-from app.services.communication_content import CommunicationDocument, encode_communication_body
+from app.services.communication_content import MAX_TEXT_LENGTH, CommunicationDocument, encode_communication_body
 
 super_admin_router = APIRouter(prefix="/api/super-admin/communications", tags=["Central communications"])
 org_admin_router = APIRouter(prefix="/api/org-admin/communications/inbox", tags=["Central communications"])
 
 
-class CommunicationDraft(BaseModel):
-    subject: str = Field(min_length=1, max_length=200)
-    body: str = Field(min_length=1, max_length=20000)
+class CommunicationContent(BaseModel):
+    subject: str = Field(default="", max_length=200)
+    body: str = Field(default="", max_length=MAX_TEXT_LENGTH)
     audience: Literal["all", "selected"]
     organization_ids: list[int] = Field(default_factory=list, max_length=10000)
     document: CommunicationDocument | None = None
@@ -46,21 +50,42 @@ class CommunicationDraft(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_selection(self):
+    def validate_content(self):
         encode_communication_body(self.body, self.document)
-        if self.audience == "selected" and not self.organization_ids:
-            raise ValueError("Seleziona almeno un'associazione.")
-        if self.audience == "all" and self.organization_ids:
-            raise ValueError("Per tutte le associazioni, lascia vuota la selezione manuale.")
         if any(org_id < 1 for org_id in self.organization_ids):
             raise ValueError("Selezione associazioni non valida.")
         self.organization_ids = sorted(set(self.organization_ids))
         return self
 
 
+class CommunicationDraft(CommunicationContent):
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=MAX_TEXT_LENGTH)
+
+    @model_validator(mode="after")
+    def validate_selection(self):
+        if self.audience == "selected" and not self.organization_ids:
+            raise ValueError("Seleziona almeno un'associazione.")
+        if self.audience == "all" and self.organization_ids:
+            raise ValueError("Per tutte le associazioni, lascia vuota la selezione manuale.")
+        return self
+
+
+class CommunicationDraftSave(CommunicationContent):
+    revision: int | None = Field(default=None, ge=1)
+
+
 class CommunicationSend(CommunicationDraft):
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[A-Za-z0-9_.:-]+$")
     expected_organization_ids: list[int] | None = Field(default=None, max_length=10000)
+    draft_id: UUID | None = None
+    draft_revision: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def validate_draft_reference(self):
+        if (self.draft_id is None) != (self.draft_revision is None):
+            raise ValueError("Indica la bozza da pubblicare e la sua revisione.")
+        return self
 
 
 def _require_org_admin(request: Request, db: Session) -> AdminUser:
@@ -91,6 +116,47 @@ def recipients(request: Request, db: Session = Depends(get_db)):
 def preview(body: CommunicationDraft, request: Request, db: Session = Depends(get_db)):
     resolve_super_admin_session(request, db)
     return preview_audience(db, resolve_audience(db, body.audience, body.organization_ids))
+
+
+@super_admin_router.get("/drafts")
+def drafts(
+    request: Request, page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    admin = resolve_super_admin_session(request, db).admin
+    query = db.query(AffiliateCommunicationDraft).filter_by(owner_admin_id=admin.id)
+    total = query.count()
+    items = (
+        query.order_by(AffiliateCommunicationDraft.updated_at.desc(), AffiliateCommunicationDraft.id.desc())
+        .offset((page - 1) * page_size).limit(page_size).all()
+    )
+    return _paged([serialize_draft(item, summary=True) for item in items], total, page, page_size)
+
+
+@super_admin_router.get("/drafts/{draft_id}")
+def draft_detail(draft_id: UUID, request: Request, db: Session = Depends(get_db)):
+    admin = resolve_super_admin_session(request, db).admin
+    item = find_draft(db, draft_id=str(draft_id), owner_admin_id=admin.id)
+    if item is None:
+        raise missing_draft()
+    return {"item": serialize_draft(item)}
+
+
+@super_admin_router.put("/drafts/{draft_id}")
+def put_draft(draft_id: UUID, body: CommunicationDraftSave, request: Request, db: Session = Depends(get_db)):
+    admin = resolve_super_admin_session(request, db).admin
+    item = save_draft(
+        db, draft_id=str(draft_id), owner_admin_id=admin.id, subject=body.subject, body=body.body,
+        audience=body.audience, organization_ids=body.organization_ids, document=body.document, revision=body.revision,
+    )
+    return {"item": serialize_draft(item)}
+
+
+@super_admin_router.delete("/drafts/{draft_id}")
+def remove_draft(draft_id: UUID, request: Request, revision: int = Query(ge=1), db: Session = Depends(get_db)):
+    admin = resolve_super_admin_session(request, db).admin
+    delete_draft(db, draft_id=str(draft_id), owner_admin_id=admin.id, revision=revision)
+    return {"ok": True}
 
 
 @super_admin_router.post("")

@@ -21,6 +21,16 @@ export type CommunicationDraft = {
   document?: CommunicationDocument;
 };
 
+export type SavedCommunicationDraft = CommunicationDraft & {
+  id: string;
+  revision: number;
+  updated_at: string;
+};
+
+export type CommunicationDraftListItem = Pick<SavedCommunicationDraft, "id" | "subject" | "revision" | "updated_at"> & {
+  excerpt: string;
+};
+
 export type CommunicationPreview = {
   organization_count: number;
   admin_count: number;
@@ -67,14 +77,17 @@ export type CommunicationPage = {
   unread_count?: number;
 };
 
+export type CommunicationDraftPage = Omit<CommunicationPage, "items" | "unread_count"> & {
+  items: CommunicationDraftListItem[];
+};
+
 export type ReceivedCommunication = Pick<CentralCommunication, "id" | "subject" | "body" | "document" | "excerpt" | "created_at" | "is_read" | "read_at">;
 export type ReceivedCommunicationPage = Omit<CommunicationPage, "items"> & { items: ReceivedCommunication[] };
 
-async function request<T>(path: string, body?: object): Promise<T> {
-  const res = await fetch(path, body ? {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+async function request<T>(path: string, body?: object, method?: "PUT" | "DELETE"): Promise<T> {
+  const res = await fetch(path, body || method ? {
+    method: method ?? "POST",
+    ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   } : undefined);
   if (res.status === 401) throw new AuthError("Sessione scaduta. Accedi nuovamente.");
   if (!res.ok) {
@@ -94,8 +107,27 @@ export const fetchCommunicationRecipients = () =>
 export const previewCommunication = (draft: CommunicationDraft) =>
   request<CommunicationPreview>("/api/super-admin/communications/preview", draft);
 
-export const sendCommunication = (draft: CommunicationDraft & { idempotency_key: string; expected_organization_ids: number[] }) =>
+export const sendCommunication = (draft: CommunicationDraft & {
+  idempotency_key: string;
+  expected_organization_ids: number[];
+  draft_id?: string;
+  draft_revision?: number;
+}) =>
   request<{ item: CentralCommunication; replayed: boolean }>("/api/super-admin/communications", draft);
+
+const communicationDraftsPath = "/api/super-admin/communications/drafts";
+
+export const fetchCommunicationDrafts = (page = 1) =>
+  request<CommunicationDraftPage>(`${communicationDraftsPath}?page=${page}&page_size=10`);
+
+export const fetchCommunicationDraft = (id: string) =>
+  request<{ item: SavedCommunicationDraft }>(`${communicationDraftsPath}/${encodeURIComponent(id)}`);
+
+export const saveCommunicationDraft = (id: string, draft: CommunicationDraft & { revision?: number }) =>
+  request<{ item: SavedCommunicationDraft }>(`${communicationDraftsPath}/${encodeURIComponent(id)}`, draft, "PUT");
+
+export const deleteCommunicationDraft = (id: string, revision: number) =>
+  request<{ ok: boolean }>(`${communicationDraftsPath}/${encodeURIComponent(id)}?revision=${revision}`, undefined, "DELETE");
 
 export const fetchSentCommunications = (page = 1) =>
   request<CommunicationPage>(`/api/super-admin/communications?page=${page}&page_size=10`);

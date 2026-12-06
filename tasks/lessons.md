@@ -3,6 +3,8 @@
 - Quando il cliente chiede fedelta esatta a mockup admin, non basta un re-skin: prima della consegna servono screenshot viewport-to-viewport delle superfici critiche, inclusi drawer/modali fixed. Inoltre le integrazioni esistenti nel dettaglio (es. SumUp) vanno preservate esplicitamente nella nuova IA e verificate nello screenshot.
 # Lessons
 
+- 6 dicembre 2026: per le comunicazioni del Super Admin, verificare gli elenchi anche quando il browser li racchiude in un contenitore o quando vengono incollati. Controllare editor, anteprima, bozza riaperta ed email effettivamente generata con lo stesso testo.
+
 - 6 dicembre 2026: quando l’associazione è sospesa per una pratica, rendere accessibile la pratica approvata dalla sua riga. Mostrare al Super Admin l’azione di incasso accanto allo stato del pagamento e verificare il collegamento anche con bozze omonime.
 
 - 4 dicembre 2026: una conferma di pagamento manuale deve essere correggibile anche dopo la registrazione. Mostrare entrambe le transizioni in Super Admin, distinguere incasso e attivazione, e provare i blocchi effettivi di un’associazione inattiva su email, richiesta e uso delle tessere.
