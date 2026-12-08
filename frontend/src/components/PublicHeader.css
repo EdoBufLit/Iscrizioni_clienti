@@ -14,13 +14,26 @@
 }
 
 .public-header__brand {
-  display: grid;
+  display: flex;
   min-inline-size: 0;
+  min-block-size: 44px;
+  align-items: center;
+  gap: 0.62rem;
   margin-inline-end: auto;
-  align-content: center;
-  gap: 0.12rem;
   color: var(--theme-text);
   text-decoration: none;
+}
+
+.public-header__mark {
+  inline-size: 46px;
+  block-size: auto;
+  flex: none;
+}
+
+.public-header__identity {
+  display: none;
+  min-inline-size: 0;
+  gap: 0.12rem;
 }
 
 .public-header__wordmark {
@@ -105,6 +118,8 @@
 }
 
 @media (min-width: 52rem) {
+  .public-header__mark { inline-size: 40px; }
+  .public-header__identity { display: grid; }
   .public-header__desktop { display: flex; }
   .public-header__desktop .public-header__link { text-align: center; }
   .public-header--compact .public-menu-toggle,

@@ -167,8 +167,17 @@ const Layout = () => {
           <header className="public-header public-header--compact">
             <div className="container-shell public-header__row">
               <Link className="public-header__brand" to="/" aria-label={`${BRAND_NAME} · Home`} onClick={close}>
-                <span className="public-header__wordmark">{BRAND_NAME}</span>
-                <span className="public-header__payoff">{BRAND_PAYOFF}</span>
+                <img
+                  className="public-header__mark"
+                  src={`${import.meta.env.BASE_URL}assonam-hero-mark.svg`}
+                  width={980}
+                  height={764}
+                  alt=""
+                />
+                <span className="public-header__identity">
+                  <span className="public-header__wordmark">{BRAND_NAME}</span>
+                  <span className="public-header__payoff">{BRAND_PAYOFF}</span>
+                </span>
               </Link>
 
               <nav className="public-header__desktop" aria-label="Navigazione principale">
