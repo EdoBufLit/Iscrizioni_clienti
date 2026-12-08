@@ -73,9 +73,9 @@ export const ORG_ADMIN_TOUR_STEPS: TourStep[] = [
   },
   {
     target: '[data-tour="admin-stats"]',
-    title: "Stato e statistiche",
+    title: "Andamento tesseramento",
     content:
-      "Questa sezione ti aiuta a capire quanti soci sono attivi, in attesa o con documenti da verificare.",
+      "Consulta le tessere emesse ieri, la settimana scorsa o il mese scorso.",
     placement: "bottom",
     route: "/org-admin",
   },

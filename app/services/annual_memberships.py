@@ -193,15 +193,20 @@ def sync_annual_membership_term(
             db, org=organization, scope_id=getattr(member, "numbering_scope_id", None)
         )
     )
-    issued_at = (
-        getattr(member, "card_email_sent_at", None)
-        or getattr(member, "valid_from", None)
-        or getattr(member, "joined_at", None)
-        or _as_utc_datetime(now)
-    )
+    new_issuance = issued_now and (term is None or term.card_no is None)
+    if new_issuance:
+        issued_at = _as_utc_datetime(now)
+    else:
+        # A legacy sync may lack a recorded issue time. Preserve its existing
+        # fallback without letting delivery or effective dates time a new issue.
+        issued_at = (
+            getattr(member, "card_email_sent_at", None)
+            or getattr(member, "valid_from", None)
+            or getattr(member, "joined_at", None)
+            or _as_utc_datetime(now)
+        )
     starts_on = term.starts_on if term is not None else _term_starts_on(member, membership_year)
     if rolling_validity:
-        issued_at = _as_utc_datetime(now)
         starts_on = as_rome_datetime(issued_at).date()
         member.valid_from = issued_at.replace(tzinfo=None)
     elif term is None and getattr(member, "batch_id", None) is not None:
@@ -265,6 +270,8 @@ def sync_annual_membership_term(
 
     term.org_id = member.org_id
     term.card_no = int(member.card_no)
+    if new_issuance:
+        term.issued_at = issued_at
     term.card_namespace = card_namespace(member)
     term.card_year = membership_year
     term.card_design_variant = getattr(member, "card_design_variant", None)

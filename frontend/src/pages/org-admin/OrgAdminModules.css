@@ -1,0 +1,85 @@
+.org-module-trigger {
+  width: 100%;
+  min-height: 2.75rem;
+  text-align: start;
+}
+.module-lock-icon { flex: 0 0 auto; color: var(--oa-warning); }
+.org-module-trigger__lock { margin-inline-start: auto; }
+.mobile-module-lock { margin-inline-start: auto; }
+.mobile-dashboard-nav__icon > .module-lock-icon { width: 1.15rem; height: 1.15rem; }
+
+.org-module-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.6rem;
+  z-index: 47;
+  border: 1px solid var(--oa-line-strong);
+  border-radius: 0.82rem;
+  padding: 0.7rem;
+  background: var(--oa-panel);
+  color: var(--oa-text);
+  overflow-wrap: anywhere;
+}
+.org-module-notice--floating {
+  position: fixed;
+  inset-block-start: max(4.5rem, calc(env(safe-area-inset-top) + 3.75rem));
+  inset-inline-end: clamp(0.75rem, 3vw, 1.5rem);
+  width: min(28rem, calc(100vw - 1.5rem));
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.18);
+}
+.org-module-notice--page {
+  width: min(32rem, calc(100% - 1.5rem));
+  margin: clamp(0.75rem, 2vw, 1.5rem);
+}
+.org-module-notice__icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--oa-warning) 14%, var(--oa-panel));
+}
+.org-admin-v2 .org-module-notice h2 {
+  margin-block: 0.28rem 0.15rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.org-module-notice p { margin: 0; color: var(--oa-muted); font-size: 0.84rem; }
+.org-module-notice__contact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--oa-brand-strong);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.org-module-notice__dismiss {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 0.4rem;
+}
+.org-module-notice__dismiss:hover { background: var(--oa-panel-soft); }
+.org-module-notice :is(a, button, h2):focus-visible,
+.org-module-trigger:focus-visible {
+  outline: 2px solid var(--oa-brand-strong);
+  outline-offset: 2px;
+}
+
+@media (min-width: 64rem) {
+  .org-module-notice--floating { inset-block-start: 5.85rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .module-lock-icon[data-pulse] { animation: module-lock-pulse 280ms ease-out both; }
+}
+
+@keyframes module-lock-pulse {
+  25% { transform: rotate(-13deg); }
+  55% { transform: rotate(9deg); }
+  80% { transform: rotate(-4deg); }
+}

@@ -1,0 +1,59 @@
+.member-attendance-summary {
+  display: grid;
+  min-width: 0;
+  gap: .45rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--theme-border);
+  border-radius: .75rem;
+  background: var(--theme-surface-solid);
+  color: var(--theme-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.member-attendance-summary__header,
+.member-attendance-summary__month,
+.member-attendance-summary__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem .6rem;
+}
+
+.member-attendance-summary__header :is(h2, h3) {
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 650;
+}
+
+.member-attendance-summary p {
+  margin: 0;
+  color: var(--theme-text-muted);
+  font-size: .86rem;
+}
+
+.member-attendance-summary strong {
+  color: var(--theme-text);
+}
+
+.member-attendance-summary__month select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 16rem;
+  padding: .25rem .4rem;
+  border: 1px solid var(--theme-border-strong);
+  border-radius: .5rem;
+  font-size: 1rem;
+}
+
+.member-attendance-summary__error button {
+  min-height: 44px;
+  color: var(--theme-brand-strong);
+  text-decoration: underline;
+}
+
+.member-attendance-summary :is(select, button):focus-visible {
+  outline: 2px solid var(--theme-brand);
+  outline-offset: 2px;
+}

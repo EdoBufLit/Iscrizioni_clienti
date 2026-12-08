@@ -1,5 +1,5 @@
 import { prefetchDashboardRoute } from "../../lib/apiPrefetch";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AuthError,
@@ -12,11 +12,22 @@ import {
 import { applySeo } from "../../lib/seo";
 import { orgAdminLoginUrl } from "../../lib/orgAdminNavigation";
 import Skeleton from "../../components/ui/Skeleton";
-import MobileDashboardNav, { type MobileDashboardNavItem } from "../../components/ui/MobileDashboardNav";
+import MobileDashboardNav, { ModuleLockIcon, type MobileDashboardNavItem } from "../../components/ui/MobileDashboardNav";
 import { OnboardingTour, ReviewGuideButton } from "../../components/onboarding";
 import ThemeToggle from "../../components/theme/ThemeToggle";
 import OrgAdminNotificationBell from "./components/OrgAdminNotificationBell";
 import { useStatePlatformCapabilities } from "../../hooks/useStatePlatformCapabilities";
+import "./OrgAdminModules.css";
+
+const moduleLabels = { communications: "Comunicazioni", bookings: "Prenotazioni" };
+type AddOnModule = keyof typeof moduleLabels;
+
+function moduleForPath(pathname: string): AddOnModule | null {
+  const section = pathname.toLowerCase().split("/")[2];
+  if (section === "prenotazioni") return "bookings";
+  if (section === "comunicazioni" || section === "forms") return "communications";
+  return null;
+}
 
 type OrgAdminCtx = {
   admin: OrgAdminProfile | null;
@@ -58,6 +69,7 @@ type NavLeaf = {
 
 type NavGroup = {
   label?: string;
+  module?: AddOnModule;
   items: NavLeaf[];
 };
 
@@ -252,11 +264,41 @@ const OrgAdminLayout = () => {
   const [admin, setAdmin] = useState<OrgAdminProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [ver, setVer] = useState<VersionInfo | null>(null);
+  const [notice, setNotice] = useState<{ module: AddOnModule; pulse: number } | null>(null);
+  const noticePulse = useRef(0);
+  const noticeHeading = useRef<HTMLHeadingElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const currentLocation = useRef(location);
   currentLocation.current = location;
   const { capabilities } = useStatePlatformCapabilities();
+  const modulesLocked = admin?.organization?.communications_enabled === false;
+  const routeModule = moduleForPath(location.pathname);
+  const lockedRoute = modulesLocked ? routeModule : null;
+  const noticeModule = notice?.module ?? lockedRoute;
+
+  const openModuleNotice = useCallback((module: AddOnModule) => {
+    setNotice({ module, pulse: ++noticePulse.current });
+  }, []);
+
+  const closeModuleNotice = useCallback(() => {
+    setNotice(null);
+    returnFocus.current?.focus();
+    returnFocus.current = null;
+  }, []);
+
+  useEffect(() => { setNotice(null); }, [location.key]);
+  useEffect(() => {
+    if (!notice) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement instanceof HTMLElement && document.activeElement !== noticeHeading.current) {
+        returnFocus.current = document.activeElement;
+      }
+      noticeHeading.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [notice]);
 
   useEffect(() => {
     applySeo({ title: "Admin Associazione", description: "Pannello admin associazione ASSO.N.A.M.", noindex: true });
@@ -288,7 +330,8 @@ const OrgAdminLayout = () => {
       { items: [{ to: "/org-admin", label: "Home", end: true, icon: "home" }] },
       { items: [{ to: "/org-admin/comunicazioni-assonam", label: "Comunicazioni ASSONAM", icon: "mail" }] },
       {
-        label: "Comunicazioni",
+        label: moduleLabels.communications,
+        module: "communications",
         items: [
           { to: "/org-admin/comunicazioni?tab=panoramica", label: "Panoramica", icon: "message" },
           { to: "/org-admin/comunicazioni?tab=campagne", label: "Campagne", icon: "send" },
@@ -300,7 +343,8 @@ const OrgAdminLayout = () => {
         ],
       },
       {
-        label: "Prenotazioni",
+        label: moduleLabels.bookings,
+        module: "bookings",
         items: [
           { to: "/org-admin/prenotazioni?section=agenda", label: "Agenda", icon: "calendar" },
           { to: "/org-admin/prenotazioni?section=events", label: "Serate", icon: "calendar" },
@@ -343,16 +387,24 @@ const OrgAdminLayout = () => {
       { key: "overview", label: "Panoramica", to: "/org-admin", exact: true, icon: "home" as const },
       { key: "members", label: "Soci", to: "/org-admin/soci", activeMatch: ["/org-admin/soci"], icon: "users" as const },
       { key: "attendance", label: "Presenze", to: "/org-admin/presenze", activeMatch: ["/org-admin/presenze"], icon: "scan" as const },
-      { key: "bookings", label: "Prenotazioni", to: "/org-admin/prenotazioni", activeMatch: ["/org-admin/prenotazioni"], icon: "book" as const },
+      {
+        key: "bookings", label: moduleLabels.bookings, to: "/org-admin/prenotazioni", icon: "book" as const,
+        locked: modulesLocked, lockPulse: notice?.module === "bookings" ? notice.pulse : undefined,
+        onSelect: () => openModuleNotice("bookings"),
+      },
     ],
-    [],
+    [modulesLocked, notice, openModuleNotice],
   );
 
   const mobileMoreNav = useMemo(() => {
     const items: MobileDashboardNavItem[] = [
       { key: "central-communications", label: "Comunicazioni ASSONAM", to: "/org-admin/comunicazioni-assonam", activeMatch: ["/org-admin/comunicazioni-assonam"], icon: "docs" as const },
       { key: "cards", label: "Tessere", to: "/org-admin/tessere", activeMatch: ["/org-admin/tessere"], icon: "cards" as const },
-      { key: "communications", label: "Comunicazioni", to: "/org-admin/comunicazioni", activeMatch: ["/org-admin/comunicazioni"], icon: "book" as const },
+      {
+        key: "communications", label: moduleLabels.communications, to: "/org-admin/comunicazioni", icon: "book" as const,
+        locked: modulesLocked, lockPulse: notice?.module === "communications" ? notice.pulse : undefined,
+        onSelect: () => openModuleNotice("communications"),
+      },
       { key: "documents", label: "Documenti", to: "/org-admin/documenti", activeMatch: ["/org-admin/documenti"], icon: "docs" as const },
       { key: "invites", label: "Inviti", to: "/org-admin/inviti", activeMatch: ["/org-admin/inviti"], icon: "book" as const },
       { key: "quote", label: "Quote e rinnovi", to: "/org-admin/quote", activeMatch: ["/org-admin/quote"], icon: "chart" as const },
@@ -384,7 +436,7 @@ const OrgAdminLayout = () => {
       { key: "logout", label: "Esci", icon: "logout" as const, tone: "danger" as const, onSelect: handleLogout },
     );
     return items;
-  }, [admin?.organization?.accounting_enabled, capabilities?.stripeConnectDemoEnabled]);
+  }, [admin?.organization?.accounting_enabled, capabilities?.stripeConnectDemoEnabled, modulesLocked, notice, openModuleNotice]);
 
   return (
     <Ctx.Provider value={{ admin, loading }}>
@@ -401,6 +453,21 @@ const OrgAdminLayout = () => {
 
             <nav className="org-admin-sidebar__nav" aria-label="Navigazione area riservata">
               {navGroups.map((group, groupIndex) => {
+                const module = group.module;
+                if (module && loading) return null;
+                if (module && modulesLocked) {
+                  return (
+                    <div className="org-admin-sidebar__group" key={group.label}>
+                      <button type="button" className="org-admin-sidebar__link org-module-trigger"
+                        aria-label={`${moduleLabels[module]}, modulo non attivo`}
+                        onClick={() => openModuleNotice(module)}>
+                        <MiniIcon name={module === "bookings" ? "calendar" : "message"} />
+                        <span>{moduleLabels[module]}</span>
+                        <ModuleLockIcon className="org-module-trigger__lock" pulse={notice?.module === module ? notice.pulse : undefined} />
+                      </button>
+                    </div>
+                  );
+                }
                 const visibleItems = group.items.filter((item) => !item.hidden);
                 if (visibleItems.length === 0) return null;
                 return (
@@ -486,7 +553,29 @@ const OrgAdminLayout = () => {
             </header>
 
             <main className="dashboard-mobile-safe org-admin-content animate-in fade-in duration-500 lg:pb-0">
-              <Outlet />
+              {noticeModule && (
+                <aside className={`org-module-notice ${lockedRoute ? "org-module-notice--page" : "org-module-notice--floating"}`}
+                  aria-labelledby="org-module-notice-title"
+                  onKeyDown={(event) => {
+                    if (notice && event.key === "Escape") closeModuleNotice();
+                  }}>
+                  <span className="org-module-notice__icon"><ModuleLockIcon pulse={notice?.pulse} /></span>
+                  <div className="min-w-0">
+                    <h2 id="org-module-notice-title" ref={noticeHeading} tabIndex={-1}
+                      aria-describedby="org-module-notice-copy">{moduleLabels[noticeModule]}</h2>
+                    <p id="org-module-notice-copy">Modulo aggiuntivo disponibile su richiesta.</p>
+                    <Link to="/contatti" className="org-module-notice__contact">Contatta ASSONAM per l’attivazione</Link>
+                  </div>
+                  {notice && (
+                    <button className="org-module-notice__dismiss" type="button" onClick={closeModuleNotice} aria-label="Chiudi avviso">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18">
+                        <path d="M5 5l10 10M15 5L5 15" />
+                      </svg>
+                    </button>
+                  )}
+                </aside>
+              )}
+              {lockedRoute ? null : loading && routeModule ? <Skeleton className="m-4 h-10 w-44" /> : <Outlet />}
             </main>
           </div>
         </div>

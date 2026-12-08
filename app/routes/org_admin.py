@@ -2802,6 +2802,7 @@ def me(request: Request, db: Session = Depends(get_db)):
             "name": admin.organization.name,
             "slug": admin.organization.slug,
             "accounting_enabled": bool(admin.organization.accounting_enabled),
+            "communications_enabled": bool(admin.organization.communications_enabled),
         }
         if admin.organization
         else None,

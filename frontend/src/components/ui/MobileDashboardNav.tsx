@@ -26,6 +26,8 @@ type MobileDashboardNavItem = {
   activeMatch?: string[];
   exact?: boolean;
   tone?: "default" | "danger";
+  locked?: boolean;
+  lockPulse?: number;
 };
 
 type MobileDashboardNavProps = {
@@ -40,6 +42,7 @@ type MobileDashboardNavProps = {
 const iconClassName = "h-[1.15rem] w-[1.15rem]";
 
 const matchesPath = (pathname: string, item: MobileDashboardNavItem) => {
+  if (item.locked) return false;
   const matchers = item.activeMatch?.length ? item.activeMatch : item.to ? [item.to] : [];
   if (matchers.length === 0) return false;
   return matchers.some((matcher) => {
@@ -48,6 +51,17 @@ const matchesPath = (pathname: string, item: MobileDashboardNavItem) => {
     return pathname === matcher || pathname.startsWith(`${matcher}/`);
   });
 };
+
+export function ModuleLockIcon({ pulse, className = "" }: { pulse?: number; className?: string }) {
+  return (
+    <svg key={pulse} className={`module-lock-icon ${className}`} data-pulse={pulse ? true : undefined}
+      width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
+      <path d="M8.5 10.5V7.2a3.5 3.5 0 0 1 7 0v3.3M12 14.5v1.5" />
+    </svg>
+  );
+}
 
 const NavIcon = ({ icon }: { icon: IconName }) => {
   switch (icon) {
@@ -217,15 +231,16 @@ const MobileDashboardNav = ({
     const content = (
       <>
         <span className={mode === "bar" ? "mobile-dashboard-nav__icon" : "mobile-dashboard-sheet__icon"}>
-          <NavIcon icon={item.icon} />
+          {item.locked && mode === "bar" ? <ModuleLockIcon pulse={item.lockPulse} /> : <NavIcon icon={item.icon} />}
         </span>
         <span className={mode === "bar" ? "mobile-dashboard-nav__label" : "mobile-dashboard-sheet__label"}>
           {item.label}
         </span>
+        {item.locked && mode === "sheet" && <ModuleLockIcon pulse={item.lockPulse} className="mobile-module-lock" />}
       </>
     );
 
-    if (item.to) {
+    if (item.to && !item.locked) {
       return (
         <Link
           key={item.key}
@@ -246,6 +261,7 @@ const MobileDashboardNav = ({
       <button
         key={item.key}
         type="button"
+        aria-label={item.locked ? `${item.label}, modulo non attivo` : undefined}
         onClick={() => {
           setSheetOpen(false);
           void item.onSelect?.();

@@ -28,6 +28,7 @@ import { formatMemberDate } from "../../lib/memberDates";
 import { displayCardNumber } from "../../lib/cardIdentity";
 import { memberLifecycleStatusMeta, memberWorkflowStatusMeta, resolveStatusMeta } from "../../lib/statusLabels";
 import { DetailPanel, KpiCard, SectionPanel, StatusChip } from "./components/OrgAdminPrimitives";
+import MemberAttendanceSummary from "./components/MemberAttendanceSummary";
 import "./OrgAdminMembers.css";
 
 const STATUS_OPTIONS = [
@@ -926,6 +927,7 @@ function MemberQuickProfile({ member, onOpenMember }: { member: OrgAdminMember; 
         {member.search_match === "similar" && <StatusChip tone="warning">Corrispondenza simile</StatusChip>}
       </div>
     </div>
+    {!isDeleted && <MemberAttendanceSummary key={member.id} memberId={member.id} heading="h3" />}
     <dl className="org-admin-members-profile-data">
       <div><dt>Email</dt><dd>{member.email || "Non disponibile"}</dd></div>
       <div><dt>Iscrizione</dt><dd>{formatMemberDate(member.joined_at)}</dd></div>

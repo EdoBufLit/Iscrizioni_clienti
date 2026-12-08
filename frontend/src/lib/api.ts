@@ -864,6 +864,7 @@ export type OrgAdminProfile = {
     name: string;
     slug: string;
     accounting_enabled: boolean;
+    communications_enabled?: boolean;
   } | null;
 };
 
@@ -3953,6 +3954,50 @@ export async function fetchOrgAdminMetrics(): Promise<OrgAdminMetrics> {
       if (!res.ok) throw new Error("Failed to fetch metrics");
       return res.json();
   });
+}
+
+export type MembershipTrendPeriodKey = "day" | "week" | "month";
+
+export type MembershipTrendPeriod = {
+  start: string;
+  end: string;
+  points: { label: string; count: number }[];
+};
+
+export type OrgAdminMembershipTrend = {
+  periods: Record<MembershipTrendPeriodKey, MembershipTrendPeriod>;
+};
+
+export type OrgAdminAttendanceLeaderboard = {
+  enabled: boolean;
+  available_months: string[];
+  entries: { member_id: number; name: string; total: number }[];
+};
+
+export type OrgAdminMemberAttendance = {
+  enabled: boolean;
+  total: number;
+  months: { month: string; total: number }[];
+};
+
+async function fetchOrgAdminAnalytics<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`/api/org-admin/analytics/${path}`, { signal, cache: "no-store" });
+  if (res.status === 401) throw new AuthError("Not authenticated");
+  if (!res.ok) throw new Error("Statistiche non disponibili.");
+  return res.json();
+}
+
+export function fetchOrgAdminMembershipTrend(signal?: AbortSignal) {
+  return fetchOrgAdminAnalytics<OrgAdminMembershipTrend>("membership", signal);
+}
+
+export function fetchOrgAdminAttendanceLeaderboard(month: string, signal?: AbortSignal) {
+  const query = month ? `?${new URLSearchParams({ month })}` : "";
+  return fetchOrgAdminAnalytics<OrgAdminAttendanceLeaderboard>(`attendance${query}`, signal);
+}
+
+export function fetchOrgAdminMemberAttendance(memberId: number, signal?: AbortSignal) {
+  return fetchOrgAdminAnalytics<OrgAdminMemberAttendance>(`attendance/members/${memberId}`, signal);
 }
 
 export type OrgAdminReferralStats = {

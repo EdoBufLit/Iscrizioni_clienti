@@ -64,6 +64,28 @@ def test_email_link_carries_destination_in_new_browser(client, admin_login):
     assert client.get("/api/org-admin/auth/me").json()["id"] == admin_id
 
 
+def test_org_admin_profile_reports_module_entitlement_without_locking_central_inbox(client, admin_login):
+    _admin_id, _email, token = admin_login
+    verified = client.get("/api/org-admin/auth/verify", params={"token": token}, follow_redirects=False)
+    assert verified.status_code == 302, verified.text
+
+    profile = client.get("/api/org-admin/auth/me")
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["organization"]["communications_enabled"] is False
+    assert client.get("/api/org-admin/bookings").status_code == 403
+    assert client.get("/api/org-admin/communications/inbox").status_code == 200
+
+    with SessionLocal() as db:
+        db.get(Organization, profile.json()["org_id"]).communications_enabled = True
+        db.commit()
+
+    updated = client.get("/api/org-admin/auth/me")
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["organization"]["communications_enabled"] is True
+    assert client.get("/api/org-admin/bookings").status_code == 200
+    assert client.get("/api/org-admin/communications/inbox").status_code == 200
+
+
 @pytest.mark.parametrize("destination", [
     "https://example.com", "//example.com", "/\\example.com", "/org-admin/../super-admin",
     "/org-admin/%2e%2e/super-admin", "/org-admin//example.com", "/org-admin/login",

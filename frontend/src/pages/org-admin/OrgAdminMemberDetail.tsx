@@ -21,6 +21,7 @@ import ModalShell from "../../components/ui/ModalShell";
 import MembershipTypeCorrection from "../../components/MembershipTypeCorrection";
 import MemberDetailHeader, { type MemberDetailTab } from "./components/MemberDetailHeader";
 import MemberPaymentsPanel from "./components/MemberPaymentsPanel";
+import MemberAttendanceSummary from "./components/MemberAttendanceSummary";
 import { displayMemberName, documentMeta, formatMemberDate, lifecycleMeta, paymentMeta, paymentMethodLabel as humanPaymentMethod, workflowMeta } from "./components/memberDetailPresentation";
 import { MemberCardPreview } from "../../components/cards/MemberCardPreview";
 import ManualPaymentForm, { type ManualPaymentPayload } from "./components/ManualPaymentForm";
@@ -822,6 +823,8 @@ function MemberDetailContent() {
     <div role="tabpanel" id={`member-panel-${activeTab}`} aria-labelledby={`member-tab-${activeTab}`} tabIndex={0} className="member-detail-content">
       {activeTab === "profile" && <div className="member-detail-profile-grid">
         <div className="member-detail-stack">
+          {!member.deleted_at && member.status?.toUpperCase() !== "DELETED" &&
+            <MemberAttendanceSummary key={member.id} memberId={member.id} />}
           <section className="member-detail-panel">
             <h2>Dati anagrafici</h2>
             <dl className="member-detail-data mt-4">

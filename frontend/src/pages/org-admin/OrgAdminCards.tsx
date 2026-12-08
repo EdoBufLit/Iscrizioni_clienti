@@ -1,21 +1,21 @@
 import { useApiCache } from "../../hooks/useApiCache";
 import { readCachedApi } from "../../lib/swrCache";
-import { quotesCacheKey } from "../../lib/dashboardCacheKeys";
 import { DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
 import { lazy, Suspense, type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AuthError, fetchCardStock, fetchOrgAdminCardReplenishments,
-  fetchOrgAdminMembershipSettings, fetchOrgAdminMetrics, fetchOrgAdminQuotes,
+  fetchOrgAdminMembershipSettings,
   patchOrgAdminMembershipSettings, uploadOrgAdminCardAssets,
   type CardReplenishmentCapability, type CardReplenishmentRequest, type CardStock,
-  type QuoteCenterResponse, type OrgAdminCardStyle, type OrgAdminMembershipSettings, type OrgAdminMetrics,
+  type OrgAdminCardStyle, type OrgAdminMembershipSettings,
 } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
 import { hasAnnualEditionStarted } from "../../themes/annualEdition";
 import { usePublicAnnualEdition } from "../../themes/usePublicAnnualEdition";
 import { useOrgAdmin } from "./OrgAdminLayout";
+import { MembershipTrend } from "./components/OrgAdminAnalytics";
 import CardMembershipRules from "./components/cards/CardMembershipRules";
 import CardReplenishmentSheet from "./components/cards/CardReplenishmentSheet";
 import "./OrgAdminCards.css";
@@ -78,16 +78,9 @@ export default function OrgAdminCards() {
   const [visited, setVisited] = useState<Set<CardsTab>>(() => new Set(["stock"]));
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const cachedStock = useApiCache<CardStock>("org-admin:card-stock");
-  const cachedMetrics = useApiCache<OrgAdminMetrics>("org-admin:metrics");
-  const overviewQuotesKey = quotesCacheKey({ year: currentYear, limit: 1, offset: 0 });
-  const cachedQuotes = useApiCache<QuoteCenterResponse>(overviewQuotesKey);
   const [stock, setStock] = useState<CardStock | null>(() => cachedStock ?? null);
-  const [metrics, setMetrics] = useState<OrgAdminMetrics | null>(() => cachedMetrics ?? null);
-  const [collected, setCollected] = useState<{amount: number; currency: string} | null>(() => cachedQuotes ? { amount: cachedQuotes.kpis.collected_total, currency: cachedQuotes.kpis.currency } : null);
-  const [overviewLoading, setOverviewLoading] = useState(!(cachedStock && cachedMetrics && cachedQuotes));
+  const [overviewLoading, setOverviewLoading] = useState(!cachedStock);
   useEffect(() => { if (cachedStock) setStock(cachedStock); }, [cachedStock]);
-  useEffect(() => { if (cachedMetrics) setMetrics(cachedMetrics); }, [cachedMetrics]);
-  useEffect(() => { if (cachedQuotes) setCollected({amount: cachedQuotes.kpis.collected_total, currency: cachedQuotes.kpis.currency}); }, [cachedQuotes]);
   const [overviewError, setOverviewError] = useState("");
   const overviewSequence = useRef(0);
   const [capability, setCapability] = useState<CardReplenishmentCapability | null>(null);
@@ -127,20 +120,19 @@ export default function OrgAdminCards() {
 
   const loadOverview = useCallback(async () => {
     const sequence = ++overviewSequence.current;
-    setOverviewLoading(!(readCachedApi("org-admin:card-stock") && readCachedApi("org-admin:metrics") && readCachedApi(overviewQuotesKey))); setOverviewError("");
-    const results = await Promise.allSettled([
-      fetchCardStock(), fetchOrgAdminMetrics(), fetchOrgAdminQuotes({year: currentYear, limit: 1, offset: 0}),
-    ]);
-    if (sequence !== overviewSequence.current) return;
-    if (results.some(result => result.status === "rejected" && result.reason instanceof AuthError)) {
-      navigate("/org-admin/login", {replace: true}); return;
+    setOverviewLoading(!readCachedApi("org-admin:card-stock"));
+    setOverviewError("");
+    try {
+      const currentStock = await fetchCardStock();
+      if (sequence === overviewSequence.current) setStock(currentStock);
+    } catch (reason) {
+      if (sequence !== overviewSequence.current) return;
+      if (reason instanceof AuthError) navigate("/org-admin/login", { replace: true });
+      else setOverviewError("Magazzino non disponibile.");
+    } finally {
+      if (sequence === overviewSequence.current) setOverviewLoading(false);
     }
-    if (results[0].status === "fulfilled") setStock(results[0].value);
-    if (results[1].status === "fulfilled") setMetrics(results[1].value);
-    if (results[2].status === "fulfilled") setCollected({amount: results[2].value.kpis.collected_total, currency: results[2].value.kpis.currency});
-    if (results.some(result => result.status === "rejected")) setOverviewError("Alcuni dati non sono aggiornati. Riprova il caricamento.");
-    setOverviewLoading(false);
-  }, [currentYear, navigate, overviewQuotesKey]);
+  }, [navigate]);
 
   const loadCapability = useCallback(async () => {
     setCapabilityLoading(true); setCapabilityError("");
@@ -263,15 +255,28 @@ export default function OrgAdminCards() {
     </div>
     {requestMessage && <div className="cards-feedback" role="status"><p>{requestMessage}</p><button type="button" onClick={() => { setFocusRequest(lastRequest ? {...lastRequest} : undefined); selectTab("history"); }}>Vedi richiesta →</button></div>}
     <section role="tabpanel" id="cards-panel-stock" aria-labelledby="cards-tab-stock" hidden={activeTab !== "stock"} className="cards-tab-content" tabIndex={0}>
-      {overviewError && <div role="alert" className="cards-load-error"><span>{overviewError}</span><button type="button" onClick={() => void loadOverview()}>Riprova dati</button></div>}
-      {overviewLoading && !stock ? <div className="cards-kpis">{[0,1,2,3].map(index => <div className="cards-kpi" key={index}><Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-7 w-24" /></div>)}</div> : <div className="cards-kpis" aria-label={`Riepilogo tessere ${currentYear}`}>
-        <div className="cards-kpi"><span>Attive</span><strong>{metrics?.active_members_count ?? "—"}</strong></div>
-        <div className="cards-kpi"><span>In scadenza</span><strong>{metrics?.expiring_members_count ?? "—"}</strong><small>Entro 30 giorni</small></div>
-        <div className="cards-kpi"><span>Scadute</span><strong>{metrics?.expired_members_count ?? "—"}</strong></div>
-        <div className="cards-kpi cards-kpi-money"><span>Quote annuali incassate</span><strong>{collected ? formatMoney(collected.amount, collected.currency) : "—"}</strong><small>{currentYear}</small></div>
-      </div>}
-      {stock && <section className="cards-panel cards-stock" aria-labelledby="cards-stock-title"><div className="cards-stock-heading"><h2 id="cards-stock-title">Magazzino {currentYear}</h2><span>{remaining < 25 ? "Da rifornire" : "Disponibile"}</span></div><p className="cards-stock-available"><strong>{remaining.toLocaleString("it-IT")}</strong> disponibili <span>su {total.toLocaleString("it-IT")} tessere</span></p><div className="cards-stock-progress" role="progressbar" aria-label="Tessere utilizzate o riservate" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPercent}><span style={{width: `${usedPercent}%`}} /></div><p className="cards-hint">{usedPercent}% utilizzate o riservate</p></section>}
-      <div className="cards-replenishment-action"><button type="button" className="btn-primary w-full justify-center" disabled={capabilityLoading || !capability?.can_auto_allocate} onClick={() => setSheetOpen(true)}>+ Richiedi rifornimento tessere</button>{capability?.blocked_reason && !capability.can_auto_allocate && <p className="cards-hint">{capability.blocked_reason}</p>}{capabilityError && <div className="cards-load-error" role="alert"><span>{capabilityError}</span><button type="button" onClick={() => void loadCapability()}>Riprova rifornimento</button></div>}</div>
+      <div className="org-analytics-grid">
+        {admin && <MembershipTrend key={admin.org_id} />}
+        <section className="cards-panel cards-stock cards-overview-stock" aria-labelledby="cards-stock-title">
+          <div className="cards-stock-heading">
+            <h2 id="cards-stock-title">Magazzino {currentYear}</h2>
+            {stock && <span>{remaining < 25 ? "Da rifornire" : "Disponibile"}</span>}
+          </div>
+          {overviewError && <div role="alert" className="cards-load-error"><span>{overviewError}</span><button type="button" onClick={() => void loadOverview()}>Riprova dati</button></div>}
+          {overviewLoading && !stock ? <div aria-label="Caricamento magazzino" role="status"><Skeleton className="h-6 w-24" /></div> : stock && (
+            <>
+              <p className="cards-stock-available"><strong>{remaining.toLocaleString("it-IT")}</strong> disponibili <span>su {total.toLocaleString("it-IT")} tessere</span></p>
+              <div className="cards-stock-progress" role="progressbar" aria-label="Tessere utilizzate o riservate" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPercent}><span style={{ width: `${usedPercent}%` }} /></div>
+              <p className="cards-hint">{usedPercent}% utilizzate o riservate</p>
+            </>
+          )}
+          <div className="cards-replenishment-action">
+            <button type="button" className="btn-primary w-full justify-center" disabled={capabilityLoading || !capability?.can_auto_allocate} onClick={() => setSheetOpen(true)}>Richiedi rifornimento tessere</button>
+            {capability?.blocked_reason && !capability.can_auto_allocate && <p className="cards-hint">{capability.blocked_reason}</p>}
+            {capabilityError && <div className="cards-load-error" role="alert"><span>{capabilityError}</span><button type="button" onClick={() => void loadCapability()}>Riprova rifornimento</button></div>}
+          </div>
+        </section>
+      </div>
     </section>
     <section role="tabpanel" id="cards-panel-history" aria-labelledby="cards-tab-history" hidden={activeTab !== "history"} className="cards-tab-content" tabIndex={0}>{visited.has("history") && <Suspense fallback={<p role="status">Caricamento ordini…</p>}><CardOrdersPanel currentYear={currentYear} revision={ordersRevision} focusRequest={focusRequest} /></Suspense>}</section>
     <section role="tabpanel" id="cards-panel-design" aria-labelledby="cards-tab-design" hidden={activeTab !== "design"} className="cards-tab-content" tabIndex={0}>{visited.has("design") && <>

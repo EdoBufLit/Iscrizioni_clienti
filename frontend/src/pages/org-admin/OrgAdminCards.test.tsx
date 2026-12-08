@@ -6,7 +6,7 @@ import { ToastProvider } from "../../components/ui/ToastProvider";
 import OrgAdminCards from "./OrgAdminCards";
 
 const mocks = vi.hoisted(() => ({
-  stock: vi.fn(), metrics: vi.fn(), quotes: vi.fn(), replenishments: vi.fn(), settings: vi.fn(),
+  stock: vi.fn(), metrics: vi.fn(), quotes: vi.fn(), trend: vi.fn(), replenishments: vi.fn(), settings: vi.fn(),
   patch: vi.fn(), upload: vi.fn(), create: vi.fn(), movements: vi.fn(), members: vi.fn(),
   publicAnnualEdition: vi.fn(),
   admin: { id: 1, email: "admin@example.test", organization: { name: "Club Collaudo", slug: "club-collaudo" } },
@@ -16,6 +16,7 @@ vi.mock("../../lib/api", async importOriginal => ({
   fetchCardStock: (...args: unknown[]) => mocks.stock(...args),
   fetchOrgAdminMetrics: (...args: unknown[]) => mocks.metrics(...args),
   fetchOrgAdminQuotes: (...args: unknown[]) => mocks.quotes(...args),
+  fetchOrgAdminMembershipTrend: (...args: unknown[]) => mocks.trend(...args),
   fetchOrgAdminCardReplenishments: (...args: unknown[]) => mocks.replenishments(...args),
   fetchOrgAdminMembershipSettings: (...args: unknown[]) => mocks.settings(...args),
   patchOrgAdminMembershipSettings: (...args: unknown[]) => mocks.patch(...args),
@@ -60,8 +61,8 @@ function openRules() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.stock.mockResolvedValue({ total: 53, used: 3, remaining: 47 });
-  mocks.metrics.mockResolvedValue({ members_count: 6, active_members_count: 3, expiring_members_count: 1, expired_members_count: 2 });
-  mocks.quotes.mockResolvedValue({ kpis: { currency: "EUR", collected_total: 9, expected_total: 9999 } });
+  const period = { start: "2026-11-01", end: "2026-11-30", points: [{ label: "01/11", count: 8 }] };
+  mocks.trend.mockResolvedValue({ periods: { day: period, week: period, month: period } });
   mocks.replenishments.mockResolvedValue(orders());
   mocks.settings.mockResolvedValue(settings);
   mocks.publicAnnualEdition.mockReturnValue(false);
@@ -74,16 +75,17 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe("OrgAdminCards workspace", () => {
-  it("opens only the operational overview with actual collections and accurate stock availability", async () => {
+  it("shows actual emissions and accurate stock without loading unrelated metrics", async () => {
     renderPage();
     const progress = await screen.findByRole("progressbar", { name: "Tessere utilizzate o riservate" });
     expect(progress).toHaveAttribute("aria-valuenow", "11");
     expect(screen.getByText("47", { selector: ".cards-stock-available strong" })).toBeInTheDocument();
-    expect(screen.getByText("Quote annuali incassate")).toBeInTheDocument();
-    expect(screen.getByText(/9,00/)).toBeInTheDocument();
-    expect(screen.queryByText(/9\.999,00/)).not.toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Andamento tesseramento" })).toHaveTextContent("8 tessere emesse");
+    expect(screen.queryByText("Quote annuali incassate")).not.toBeInTheDocument();
     expect(mocks.members).not.toHaveBeenCalled();
-    expect(mocks.quotes).toHaveBeenCalledExactlyOnceWith({ year, limit: 1, offset: 0 });
+    expect(mocks.quotes).not.toHaveBeenCalled();
+    expect(mocks.metrics).not.toHaveBeenCalled();
+    expect(mocks.trend).toHaveBeenCalledOnce();
     expect(mocks.settings).not.toHaveBeenCalled();
     expect(mocks.movements).not.toHaveBeenCalled();
     expect(mocks.replenishments).toHaveBeenCalledExactlyOnceWith({ limit: 1, offset: 0 });
@@ -269,7 +271,7 @@ describe("OrgAdminCards workspace", () => {
     await screen.findByText("Nessuna richiesta di rifornimento per quest'anno.");
     expect(mocks.replenishments.mock.calls.filter(([params]) => params?.limit === 20)).toHaveLength(1);
     fireEvent.click(screen.getByRole("tab", { name: "Stato e magazzino" }));
-    const open = screen.getByRole("button", { name: "+ Richiedi rifornimento tessere" });
+    const open = screen.getByRole("button", { name: "Richiedi rifornimento tessere" });
     await waitFor(() => expect(open).toBeEnabled());
     fireEvent.click(open);
     const form = screen.getByRole("form", { name: "Richiesta rifornimento tessere" });
@@ -279,7 +281,7 @@ describe("OrgAdminCards workspace", () => {
     await screen.findByText(new RegExp(`Richiesta #77: 2 tessere per il ${year + 1}`));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rifornimento tessere" })).not.toBeInTheDocument());
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith({ requested_cards: 2, requested_year: year + 1, notes: null }, expect.any(String));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Alcuni dati non sono aggiornati");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Magazzino non disponibile");
     expect(screen.queryByText("Esito non confermato.")).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.replenishments.mock.calls.filter(([params]) => params?.limit === 20)).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole("tab", { name: "Stato e magazzino" })).toHaveFocus());
@@ -289,12 +291,11 @@ describe("OrgAdminCards workspace", () => {
     expect(mocks.create).toHaveBeenCalledOnce();
   });
 
-  it("does not crash or invent a missing balance with legacy currency or partial overview failure", async () => {
-    mocks.quotes.mockResolvedValue({ kpis: { currency: "EURO", collected_total: 9 } });
+  it("keeps the chart available if stock cannot load without inventing a count", async () => {
     mocks.stock.mockRejectedValue(new Error("Magazzino non disponibile"));
     renderPage();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Alcuni dati non sono aggiornati");
-    expect(screen.getByText("9,00 EURO")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Magazzino non disponibile");
+    expect(screen.getByRole("region", { name: "Andamento tesseramento" })).toHaveTextContent("8 tessere emesse");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByText("0 disponibili")).not.toBeInTheDocument();
   });

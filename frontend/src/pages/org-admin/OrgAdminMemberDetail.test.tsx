@@ -15,6 +15,7 @@ const apiMocks = vi.hoisted(() => ({
   sendOnboarding: vi.fn(),
   resendCorrection: vi.fn(),
   correctType: vi.fn(),
+  fetchAttendance: vi.fn(),
 }));
 
 vi.mock("../../lib/api", async original => ({
@@ -22,6 +23,7 @@ vi.mock("../../lib/api", async original => ({
   AuthError: class AuthError extends Error {},
   createManualPayment: (...args: unknown[]) => apiMocks.createManualPayment(...args),
   fetchOrgAdminMemberDetail: (...args: unknown[]) => apiMocks.fetchMember(...args),
+  fetchOrgAdminMemberAttendance: (id: number, signal?: AbortSignal) => apiMocks.fetchAttendance(id, signal),
   fetchOrgAdminMembershipSettings: (...args: unknown[]) =>
     apiMocks.fetchMembershipSettings(...args),
   sendOrgAdminMemberCardEmail: vi.fn(),
@@ -96,8 +98,20 @@ describe("OrgAdminMemberDetail", () => {
       card_style: {},
     });
     apiMocks.fetchMember.mockResolvedValue(makeMember());
+    apiMocks.fetchAttendance.mockReset().mockResolvedValue({ enabled: false, total: 0, months: [] });
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("espone le presenze nella scheda Profilo raggiunta toccando il socio su mobile", async () => {
+    apiMocks.fetchAttendance.mockResolvedValue({
+      enabled: true, total: 8, months: [{ month: "2026-11", total: 8 }],
+    });
+    renderDetail();
+    const summary = await screen.findByRole("region", { name: "Presenze" });
+    expect(within(summary).getByRole("combobox", { name: "Mese delle presenze" })).toHaveValue("2026-11");
+    expect(within(summary).getByText("totali")).toBeVisible();
+    expect(apiMocks.fetchAttendance).toHaveBeenCalledWith(42, expect.any(AbortSignal));
+  });
 
   it("preserva anno2027 e scadenza01/01/2028 nell'anteprima del socio emesso in anticipo", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

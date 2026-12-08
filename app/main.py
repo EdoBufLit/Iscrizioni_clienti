@@ -41,6 +41,7 @@ from app.routes import (
     onboarding,
     org_admin,
     org_admin_accounting,
+    org_admin_analytics,
     org_admin_member_bulk,
     org_admin_attendance,
     public,
@@ -318,6 +319,7 @@ app.include_router(renewals.router)
 # mounted so privileged access has exactly one MFA-protected entry point.
 app.include_router(org_admin.router)
 app.include_router(org_admin_accounting.router)
+app.include_router(org_admin_analytics.router)
 app.include_router(org_admin_member_bulk.router)
 app.include_router(affiliate_communications.org_admin_router)
 app.include_router(affiliate_communications.super_admin_router)

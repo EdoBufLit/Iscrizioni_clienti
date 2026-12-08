@@ -8,6 +8,7 @@ import { ToastProvider } from "../../components/ui/ToastProvider";
 const mocks = vi.hoisted(() => ({
   members: vi.fn(), metrics: vi.fn(), settings: vi.fn(), history: vi.fn(), preview: vi.fn(),
   execute: vi.fn(), retry: vi.fn(), read: vi.fn(), download: vi.fn(),
+  attendance: vi.fn(),
   admin: { id: 3, org_id: 7, organization: { name: "Club Collaudo", slug: "club-collaudo" } },
 }));
 
@@ -16,6 +17,7 @@ vi.mock("../../lib/api", async original => ({
   fetchOrgAdminMembers: (...args: unknown[]) => mocks.members(...args),
   fetchOrgAdminMetrics: (...args: unknown[]) => mocks.metrics(...args),
   fetchOrgAdminMembershipSettings: (...args: unknown[]) => mocks.settings(...args),
+  fetchOrgAdminMemberAttendance: (id: number, signal?: AbortSignal) => mocks.attendance(id, signal),
 }));
 vi.mock("./OrgAdminLayout", () => ({ useOrgAdmin: () => ({ admin: mocks.admin, loading: false }) }));
 vi.mock("./components/CreateMemberModal", () => ({ default: ({ open, onCreated }: { open: boolean; onCreated: (created: { id: number; first_name: string; last_name: string }) => void }) => open
@@ -107,6 +109,7 @@ beforeEach(() => {
     documents_pending_review: 99, members_pending_documents_review_count: 2, members_to_review_count: 4, expiring_members_count: 1 });
   mocks.settings.mockReset().mockResolvedValue(null);
   mocks.history.mockReset().mockResolvedValue({ items: [], total: 0 });
+  mocks.attendance.mockReset().mockResolvedValue({ enabled: false, total: 0, months: [] });
 });
 
 describe("Soci desktop: scorciatoie e profilo contestuale", () => {
@@ -169,6 +172,47 @@ describe("Soci desktop: scorciatoie e profilo contestuale", () => {
     expect(within(drawer).getByText("Scaduto", { selector: ".org-status-chip" })).toBeInTheDocument();
     expect(within(drawer).queryByText(workflow, { exact: true })).not.toBeInTheDocument();
     expect(within(drawer).queryByText("Stato non disponibile", { exact: true })).not.toBeInTheDocument();
+  });
+
+  it("mostra totale e mese nel profilo rapido solo dopo aver aperto il socio", async () => {
+    mocks.attendance.mockResolvedValue({
+      enabled: true,
+      total: 17,
+      months: [{ month: "2026-10", total: 7 }, { month: "2026-11", total: 10 }],
+    });
+    mount();
+    await ready();
+    expect(mocks.attendance).not.toHaveBeenCalled();
+
+    const drawer = await showQuickProfile();
+    const summary = await within(drawer).findByRole("region", { name: "Presenze" });
+    const controls = within(summary);
+    expect(controls.getByText("17", { selector: "strong" })).toBeVisible();
+    expect(controls.getByRole("combobox", { name: "Mese delle presenze" })).toHaveValue("2026-11");
+    expect(controls.getByRole("option", { name: "novembre 2026" })).toBeInTheDocument();
+
+    fireEvent.change(controls.getByRole("combobox"), { target: { value: "2026-10" } });
+    expect(controls.getByText("7", { selector: "strong" })).toBeVisible();
+    expect(mocks.attendance).toHaveBeenCalledTimes(1);
+    expect(mocks.attendance).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+  });
+
+  it("annulla il caricamento del profilo precedente quando si cambia socio", async () => {
+    setViewport(1440);
+    let completeFirst!: (result: { enabled: boolean; total: number; months: [] }) => void;
+    mocks.attendance.mockImplementationOnce(() => new Promise(resolve => { completeFirst = resolve; }))
+      .mockResolvedValueOnce({ enabled: true, total: 0, months: [] });
+    mount();
+    await ready();
+    fireEvent.click(screen.getByTestId("member-row-1"));
+    const previousSignal = mocks.attendance.mock.calls[0][1] as AbortSignal;
+    fireEvent.click(screen.getByTestId("member-row-2"));
+
+    expect(previousSignal.aborted).toBe(true);
+    const summary = await screen.findByRole("region", { name: "Presenze" });
+    expect(within(summary).getByText("Nessuna presenza registrata.")).toBeVisible();
+    await act(async () => completeFirst({ enabled: true, total: 99, months: [] }));
+    expect(within(summary).queryByText("99")).not.toBeInTheDocument();
   });
 
   it.each([
