@@ -1,0 +1,112 @@
+.public-header.public-header--compact {
+  border-color: var(--theme-border);
+  background: var(--theme-surface-solid);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.public-header__row {
+  display: flex;
+  min-block-size: 4rem;
+  align-items: center;
+  gap: clamp(0.5rem, 1.5vw, 1.2rem);
+  padding-block: 0.45rem;
+}
+
+.public-header__brand {
+  display: grid;
+  min-inline-size: 0;
+  margin-inline-end: auto;
+  align-content: center;
+  gap: 0.12rem;
+  color: var(--theme-text);
+  text-decoration: none;
+}
+
+.public-header__wordmark {
+  font-size: 1.1rem;
+  font-weight: 780;
+  letter-spacing: 0.065em;
+  line-height: 1.06;
+  overflow-wrap: anywhere;
+}
+
+.public-header__payoff {
+  max-inline-size: 18rem;
+  color: var(--theme-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.public-header__desktop {
+  display: none;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.public-header__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.public-header__link {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+  padding: 0.35rem clamp(0.65rem, 1vw, 0.95rem);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--theme-text);
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.public-header__link:hover {
+  background: var(--theme-hover);
+  color: var(--theme-text);
+}
+
+.public-header__link[aria-current] {
+  background: var(--theme-brand-soft);
+  color: var(--theme-brand);
+}
+
+.public-header__link--access {
+  border-color: var(--theme-border-strong);
+  border-radius: 0.65rem;
+}
+
+.public-header__desktop .public-header__link--access {
+  margin-inline-start: clamp(0.45rem, 1vw, 0.8rem);
+}
+
+.public-header__mobile {
+  max-block-size: 68dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block-start: 1px solid var(--theme-border);
+}
+
+.public-header__mobile-links {
+  display: grid;
+  gap: 0.2rem;
+  padding-block: 0.55rem 0.7rem;
+}
+
+.public-header__mobile .public-header__link--access {
+  justify-content: center;
+  margin-block-start: 0.4rem;
+}
+
+@media (min-width: 52rem) {
+  .public-header__desktop { display: flex; }
+  .public-header__desktop .public-header__link { text-align: center; }
+  .public-header--compact .public-menu-toggle,
+  .public-header__mobile { display: none; }
+}

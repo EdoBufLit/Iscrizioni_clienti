@@ -4,6 +4,7 @@ type ModalShellProps = {
   open: boolean;
   title: string;
   description?: string;
+  beforeHeader?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   onClose: () => void;
@@ -21,6 +22,7 @@ const ModalShell = ({
   open,
   title,
   description,
+  beforeHeader,
   children,
   footer,
   onClose,
@@ -119,6 +121,7 @@ const ModalShell = ({
         className={`modal-panel modal-shell-panel relative w-full ${sizeClassName} ${contentClassName}`}
         tabIndex={-1}
       >
+        {beforeHeader}
         <div className="modal-shell-header flex items-start justify-between gap-4">
           <div className="pr-10">
             <h3 id={titleId} className="text-lg font-semibold text-neutral-900">{title}</h3>

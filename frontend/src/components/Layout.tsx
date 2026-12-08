@@ -1,33 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { gsap } from "gsap";
 import MotionProvider from "./motion/MotionProvider";
 import { pageVariants } from "./motion/motionPresets";
 import { usePublicMotion } from "./public/usePublicMotion";
-import { PUBLIC_MOTION } from "./public/motionTokens";
 import InstallAppPrompt from "./public/InstallAppPrompt";
-import { useTheme } from "./theme/ThemeProvider";
 import ThemeToggle from "./theme/ThemeToggle";
 import { fetchWhoAmI, type WhoAmIResponse } from "../lib/api";
 import { AFFILIATION_TERMS_PATH } from "../lib/affiliationTerms";
 import { isAnnualAuthPreviewPath, useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
+import { useStatePlatformCapabilities } from "../hooks/useStatePlatformCapabilities";
 import { AnnualAuthLayout } from "./auth/AnnualAuthLayout";
 import { annualPaletteTokens, platformEdition } from "../themes/annualEdition";
 import "../themes/annualPlatform.css";
+import "./PublicHeader.css";
 
 const BRAND_NAME = "ASSO.N.A.M.";
 const BRAND_PAYOFF = "Associazione Nazionale Arti e Mestieri";
 
-const NAV_ITEMS = [
-  { label: "Home", to: "/" },
-  { label: "Affiliazione", to: "/affiliazione" },
-  { label: "Associazioni", to: "/associazioni" },
-  { label: "Contatti", to: "/contatti" },
-];
-
-const publicLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `public-nav-pill shrink-0 whitespace-nowrap${isActive ? " is-active" : ""}`;
+const matchesPublicSection = (pathname: string, route: string) =>
+  pathname === route || pathname.startsWith(`${route}/`);
 
 let dashboardPrefetched = false;
 const prefetchDashboard = () => {
@@ -37,23 +29,13 @@ const prefetchDashboard = () => {
   import("../pages/dashboard/DashboardHome").catch(() => {});
 };
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 const Layout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [publicAuth, setPublicAuth] = useState<WhoAmIResponse>({ authenticated: false });
   const close = () => setMenuOpen(false);
   const location = useLocation();
-  const { resolvedTheme } = useTheme();
-
-  const publicHeaderRef = useRef<HTMLElement>(null);
-  const logoRef = useRef<HTMLImageElement>(null);
-  const payoffRef = useRef<HTMLSpanElement>(null);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const { capabilities } = useStatePlatformCapabilities();
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
-  const headerShrinkRef = useRef(false);
 
   const isDashboardRoute = useMemo(
     () =>
@@ -89,13 +71,21 @@ const Layout = () => {
 
   useEffect(() => {
     if (!menuOpen) return;
+    const desktopMenu = window.matchMedia("(min-width: 52rem)");
+    const closeOnDesktop = () => {
+      if (desktopMenu.matches) setMenuOpen(false);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setMenuOpen(false);
       mobileMenuButtonRef.current?.focus();
     };
+    desktopMenu.addEventListener("change", closeOnDesktop);
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      desktopMenu.removeEventListener("change", closeOnDesktop);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [menuOpen]);
 
   useEffect(() => {
@@ -117,124 +107,37 @@ const Layout = () => {
     };
   }, [isDashboardRoute, location.pathname]);
 
-  useEffect(() => {
-    if (!showPublicChrome) return;
-
-    const headerElement = publicHeaderRef.current;
-    const logoElement = logoRef.current;
-    if (!headerElement || !logoElement) return;
-
-    const animateShrinkState = (shrink: boolean) => {
-      if (headerShrinkRef.current === shrink) return;
-      headerShrinkRef.current = shrink;
-      const rootStyles = window.getComputedStyle(document.documentElement);
-      const surfaceColor = rootStyles.getPropertyValue("--theme-surface").trim() || "rgba(255,255,255,0.84)";
-      const solidSurfaceColor = rootStyles.getPropertyValue("--theme-surface-solid").trim() || "#ffffff";
-      const borderColor = rootStyles.getPropertyValue("--theme-border").trim() || "rgba(17,39,41,0.12)";
-      const compactShadow =
-        resolvedTheme === "dark"
-          ? "0 2px 8px rgba(0, 0, 0, 0.16)"
-          : "0 2px 8px rgba(15, 35, 38, 0.05)";
-
-      gsap.to(headerElement, {
-        backgroundColor: shrink ? solidSurfaceColor : surfaceColor,
-        borderColor,
-        boxShadow: shrink ? compactShadow : "0 0 0 rgba(0,0,0,0)",
-        duration: PUBLIC_MOTION.ui,
-        ease: PUBLIC_MOTION.ease,
-        overwrite: "auto",
-      });
-
-      gsap.to(logoElement, {
-        height: shrink ? "2.25rem" : "2.8rem",
-        duration: PUBLIC_MOTION.ui,
-        ease: PUBLIC_MOTION.ease,
-        overwrite: "auto",
-      });
-    };
-
-    const onScroll = () => {
-      animateShrinkState(window.scrollY > 18);
-    };
-
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      gsap.killTweensOf([headerElement, logoElement]);
-      headerShrinkRef.current = false;
-    };
-  }, [showPublicChrome, resolvedTheme]);
-
-  useEffect(() => {
-    if (!showPublicChrome) return;
-    const logo = logoRef.current;
-    const payoff = payoffRef.current;
-    if (!logo || !payoff) return;
-    if (prefersReducedMotion()) {
-      gsap.set([logo, payoff], { clearProps: "all" });
-      return;
-    }
-
-    const timeline = gsap.timeline();
-    timeline.fromTo(
-      logo,
-      { autoAlpha: 0, scale: 1.03 },
-      { autoAlpha: 1, scale: 1, duration: 0.6, ease: "power2.out" }
-    );
-    timeline.fromTo(
-      payoff,
-      { autoAlpha: 0, y: 6 },
-      { autoAlpha: 1, y: 0, duration: 0.4, ease: "power2.out" },
-      0.24
-    );
-
-    return () => {
-      timeline.kill();
-    };
-  }, [showPublicChrome, location.pathname]);
-
-  useEffect(() => {
-    if (!showPublicChrome) return;
-    const panel = mobileMenuRef.current;
-    if (!panel) return;
-
-    gsap.killTweensOf(panel);
-
-    if (prefersReducedMotion()) {
-      panel.style.display = menuOpen ? "block" : "none";
-      panel.style.height = menuOpen ? "auto" : "0px";
-      panel.style.opacity = menuOpen ? "1" : "0";
-      return;
-    }
-
-    if (menuOpen) {
-      gsap.set(panel, { display: "block", height: 0, autoAlpha: 0 });
-      gsap.to(panel, {
-        height: "auto",
-        autoAlpha: 1,
-        duration: PUBLIC_MOTION.ui,
-        ease: PUBLIC_MOTION.ease,
-      });
-      return;
-    }
-
-    gsap.to(panel, {
-      height: 0,
-      autoAlpha: 0,
-      duration: PUBLIC_MOTION.ui,
-      ease: PUBLIC_MOTION.ease,
-      onComplete: () => {
-        gsap.set(panel, { display: "none" });
-      },
-    });
-  }, [showPublicChrome, menuOpen]);
-
   const publicAccessTarget =
     publicAuth.authenticated && publicAuth.redirect_to
       ? publicAuth.redirect_to
       : "/area-riservata";
   const publicAccessLabel = publicAuth.authenticated ? "Dashboard" : "Area riservata";
+  const publicAccessPages = [publicAccessTarget, "/login", "/recupera-password", "/completa-iscrizione"];
+  const affiliationTarget = capabilities?.affiliazioneEnabled ? "/affiliazione" : "/affiliazione-info";
+  const publicHeaderLinks = [
+    { label: "Home", to: "/", routes: ["/"] },
+    { label: "Per le associazioni", to: affiliationTarget, routes: ["/affiliazione", "/affiliazione-info", AFFILIATION_TERMS_PATH] },
+    { label: "Per i soci", to: "/associazioni", routes: ["/associazioni", "/iscrizione"] },
+    { label: "Contatti", to: "/contatti", routes: ["/contatti"] },
+    { label: publicAccessLabel, to: publicAccessTarget, routes: publicAccessPages, access: true },
+  ];
+  const renderPublicHeaderLinks = () => publicHeaderLinks.map(({ label, to, routes, access }) => {
+    const active = routes.some((route) => matchesPublicSection(location.pathname, route));
+
+    return (
+      <Link
+        key={label}
+        to={to}
+        className={`public-header__link${access ? " public-header__link--access" : ""}`}
+        aria-current={location.pathname === to ? "page" : active ? "location" : undefined}
+        onClick={close}
+        onMouseEnter={access && !publicAuth.authenticated ? prefetchDashboard : undefined}
+        onFocus={access && !publicAuth.authenticated ? prefetchDashboard : undefined}
+      >
+        {label}
+      </Link>
+    );
+  });
 
   if (annualAuthPreview) {
     return (
@@ -261,109 +164,48 @@ const Layout = () => {
             aria-hidden="true"
           />
         ) : showPublicChrome ? (
-          <>
-            <header className="public-header fixed top-0 left-0 right-0 z-50 transition-all" ref={publicHeaderRef}>
-              <div className="container-shell public-header-inner">
-                <NavLink className="public-brand" to="/" aria-label={`${BRAND_NAME} · Home`} onClick={close}>
-                  <img
-                    ref={logoRef}
-                    src={`${import.meta.env.BASE_URL}assonam-logo.svg`}
-                    alt=""
-                    className="h-8 md:h-10 w-auto transition-transform"
-                  />
-                  <span>
-                    <span className="public-brand-name">{BRAND_NAME}</span>
-                    <span ref={payoffRef} className="public-brand-payoff hidden 2xl:block">
-                      {BRAND_PAYOFF}
-                    </span>
+          <header className="public-header public-header--compact">
+            <div className="container-shell public-header__row">
+              <Link className="public-header__brand" to="/" aria-label={`${BRAND_NAME} · Home`} onClick={close}>
+                <span className="public-header__wordmark">{BRAND_NAME}</span>
+                <span className="public-header__payoff">{BRAND_PAYOFF}</span>
+              </Link>
+
+              <nav className="public-header__desktop" aria-label="Navigazione principale">
+                {renderPublicHeaderLinks()}
+              </nav>
+
+              <div className="public-header__controls">
+                <ThemeToggle />
+                <button
+                  ref={mobileMenuButtonRef}
+                  className={`public-menu-toggle${menuOpen ? " is-open" : ""}`}
+                  type="button"
+                  aria-expanded={menuOpen}
+                  aria-controls="mobile-nav-public"
+                  aria-label={menuOpen ? "Chiudi menu" : "Apri menu"}
+                  onClick={() => setMenuOpen((open) => !open)}
+                >
+                  <span className="public-menu-toggle__icon" aria-hidden="true">
+                    <span className="public-menu-toggle__line public-menu-toggle__line--top" />
+                    <span className="public-menu-toggle__line public-menu-toggle__line--middle" />
+                    <span className="public-menu-toggle__line public-menu-toggle__line--bottom" />
                   </span>
-                </NavLink>
-
-                <div className="hidden flex-1 items-center xl:flex">
-                  <nav
-                    className="flex min-w-0 flex-1 items-center justify-center gap-2 xl:gap-3 2xl:gap-4"
-                    aria-label="Navigazione principale"
-                  >
-                    {NAV_ITEMS.map((item) => (
-                      <NavLink
-                        key={item.label}
-                        className={publicLinkClass}
-                        to={item.to}
-                        end={item.to === "/"}
-                      >
-                        {item.label}
-                      </NavLink>
-                    ))}
-                  </nav>
-                  <div className="ml-6 flex shrink-0 items-center gap-3 2xl:gap-4">
-                    <NavLink
-                      className="btn-ghost text-sm"
-                      to={publicAccessTarget}
-                      onMouseEnter={!publicAuth.authenticated ? prefetchDashboard : undefined}
-                      onFocus={!publicAuth.authenticated ? prefetchDashboard : undefined}
-                    >
-                      {publicAccessLabel}
-                    </NavLink>
-                    <ThemeToggle />
-                  </div>
-                </div>
-
-                <div className="ml-auto flex items-center gap-2 xl:hidden">
-                  <ThemeToggle />
-                  <button
-                    ref={mobileMenuButtonRef}
-                    className={`public-menu-toggle${menuOpen ? " is-open" : ""}`}
-                    type="button"
-                    aria-expanded={menuOpen}
-                    aria-controls="mobile-nav-public"
-                    aria-label={menuOpen ? "Chiudi menu" : "Apri menu"}
-                    onClick={() => setMenuOpen((open) => !open)}
-                  >
-                    <span className="public-menu-toggle__icon" aria-hidden="true">
-                      <span className="public-menu-toggle__line public-menu-toggle__line--top" />
-                      <span className="public-menu-toggle__line public-menu-toggle__line--middle" />
-                      <span className="public-menu-toggle__line public-menu-toggle__line--bottom" />
-                    </span>
-                    <span className="sr-only">{menuOpen ? "Chiudi menu" : "Apri menu"}</span>
-                  </button>
-                </div>
+                </button>
               </div>
+            </div>
 
-              <div
-                ref={mobileMenuRef}
-                id="mobile-nav-public"
-                className="public-mobile-panel xl:hidden"
-                style={{ display: "none" }}
-                aria-hidden={!menuOpen}
-              >
-                <nav className="container-shell py-4" aria-label="Navigazione principale mobile">
-                  <div className="public-mobile-links flex flex-col gap-3 px-6 pb-6 pt-2">
-                    {NAV_ITEMS.map((item) => (
-                      <NavLink
-                        key={item.label}
-                        className="public-mobile-link py-2 text-lg font-semibold"
-                        to={item.to}
-                        end={item.to === "/"}
-                        onClick={close}
-                      >
-                        {item.label}
-                      </NavLink>
-                    ))}
-                    
-                    <div className="public-mobile-divider my-2"></div>
-                    
-                    <NavLink
-                      className="public-mobile-access py-2 font-semibold"
-                      to={publicAccessTarget}
-                      onClick={close}
-                    >
-                      {publicAccessLabel} &rarr;
-                    </NavLink>
-                  </div>
-                </nav>
+            <nav
+              id="mobile-nav-public"
+              className="public-header__mobile"
+              aria-label="Navigazione principale mobile"
+              hidden={!menuOpen}
+            >
+              <div className="container-shell public-header__mobile-links">
+                {renderPublicHeaderLinks()}
               </div>
-            </header>
-          </>
+            </nav>
+          </header>
         ) : null}
 
         {isStandaloneAuthRoute ? (

@@ -1,0 +1,130 @@
+.public-contacts {
+  padding-block: clamp(2.25rem, 5vw, 4.5rem) clamp(3rem, 8vw, 7rem);
+  color: var(--theme-text);
+}
+
+.public-contacts__intro {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 46rem;
+  margin-bottom: clamp(1.45rem, 3vw, 2.4rem);
+  overflow-wrap: anywhere;
+}
+
+.public-contacts__intro > :first-child,
+.public-contacts__card h2 {
+  color: var(--theme-brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.public-contacts__intro h1 {
+  font-size: clamp(2rem, 4.6vw, 3.2rem);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.public-contacts__intro > :last-child,
+.public-contacts__enrollment p {
+  color: var(--theme-text-muted);
+  line-height: 1.55;
+}
+
+.public-contacts__grid {
+  display: grid;
+  gap: clamp(0.65rem, 1.35vw, 0.95rem);
+}
+
+.public-contacts__card {
+  min-width: 0;
+  padding: clamp(1rem, 2.25vw, 1.5rem);
+  border: 1px solid var(--theme-border);
+  border-radius: 0.95rem;
+  background: var(--theme-surface-solid);
+  overflow-wrap: anywhere;
+}
+
+.public-contacts__card--primary,
+.public-contacts__action {
+  border-color: transparent;
+  background: var(--theme-brand);
+  color: var(--theme-on-brand);
+}
+
+.public-contacts__card .public-contacts__value {
+  display: block;
+  margin-block: 0.4rem 0.2rem;
+  color: inherit;
+  font-size: clamp(1.1rem, 2.15vw, 1.35rem);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.public-contacts__card address.public-contacts__value { font-size: clamp(1.05rem, 2vw, 1.25rem); }
+
+.public-contacts__card a.public-contacts__value {
+  display: inline-flex;
+  min-height: 44px;
+  max-width: 100%;
+  align-items: center;
+  margin-block: 0;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.18em;
+}
+
+.public-contacts__card a.public-contacts__value:hover,
+.public-contacts__card a.public-contacts__value:focus-visible { text-decoration-color: currentColor; }
+.public-contacts__card--primary a.public-contacts__value:focus-visible { outline-color: currentColor; }
+
+.public-contacts__card > p:not(.public-contacts__value) {
+  color: var(--theme-text-muted);
+  font-size: 0.925rem;
+  line-height: 1.5;
+}
+
+.public-contacts__card--primary h2,
+.public-contacts__card--primary > p:not(.public-contacts__value) { color: inherit; }
+
+.public-contacts__enrollment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(1.25rem, 3.3vw, 2.25rem);
+  padding-top: clamp(1.25rem, 3vw, 2rem);
+  border-top: 1px solid var(--theme-border);
+  overflow-wrap: anywhere;
+}
+
+.public-contacts__enrollment h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.public-contacts__action {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1rem;
+  border-radius: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.public-contacts__action:hover { background: var(--theme-brand-strong); }
+
+@media (min-width: 42rem) {
+  .public-contacts__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 35rem) {
+  .public-contacts__action { width: 100%; }
+}

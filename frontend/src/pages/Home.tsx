@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { gsap } from "gsap";
 import PublicFaqAccordion, {
   type PublicFaqItem,
 } from "../components/public/PublicFaqAccordion";
@@ -8,45 +7,9 @@ import { trackUiEvent } from "../lib/tracking";
 import { applySeo } from "../lib/seo";
 import { fetchPlatformStats, type PlatformStats } from "../lib/api";
 import MemberCardPreview from "../components/cards/MemberCardPreview";
-import ModalShell from "../components/ui/ModalShell";
+import PublicPlatformDemo from "../components/public/PublicPlatformDemo";
 import { useStatePlatformCapabilities } from "../hooks/useStatePlatformCapabilities";
 import "./Home.css";
-
-const PublicHeroThree = lazy(() => import("../components/public/PublicHeroThree.client"));
-
-type HeroEntry = {
-  id: "association" | "member" | "account";
-  title: string;
-  cta: string;
-  microcopy: string;
-  to: string;
-  recommended?: boolean;
-};
-
-const HERO_ENTRIES: HeroEntry[] = [
-  {
-    id: "association",
-    title: "Sono un'associazione",
-    cta: "Affilia la tua associazione",
-    microcopy: "Richiede 10 minuti - Documenti - Pagamento",
-    to: "/affiliazione",
-    recommended: true,
-  },
-  {
-    id: "member",
-    title: "Sono un socio",
-    cta: "Diventa socio",
-    microcopy: "Iscriviti e ricevi la tessera digitale",
-    to: "/associazioni",
-  },
-  {
-    id: "account",
-    title: "Ho già un account",
-    cta: "Area riservata",
-    microcopy: "Accedi come amministratore o socio",
-    to: "/area-riservata",
-  },
-];
 
 const EMPTY_PLATFORM_STATS: PlatformStats = {
   organizations: 0,
@@ -100,96 +63,14 @@ const FAQ_ITEMS: PublicFaqItem[] = [
   },
 ];
 
-const canUseWebGL = () => {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(
-      canvas.getContext("webgl2") ||
-        canvas.getContext("webgl") ||
-        canvas.getContext("experimental-webgl"),
-    );
-  } catch {
-    return false;
-  }
-};
-
-const isLowPowerDevice = () => {
-  if (typeof navigator === "undefined" || typeof window === "undefined") return false;
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const cpuVeryLow = typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 2;
-  const memoryVeryLow = typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2;
-  const smallViewport = window.innerWidth < 768;
-  return smallViewport || cpuVeryLow || memoryVeryLow;
-};
-
-const ENTRY_ICON_CLASS = "h-5 w-5 max-h-6 max-w-6 shrink-0 md:h-6 md:w-6";
-
-const EntryIcon = ({ id }: { id: HeroEntry["id"] }) => {
-  if (id === "association") {
-    return (
-      <svg
-        className={ENTRY_ICON_CLASS}
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <path d="M3.5 20.5h17M5.5 20.5V7.2l6.5-3.7 6.5 3.7v13.3" />
-        <path d="M9 10.3h2.2m-2.2 3h2.2m3.6-3H17m-2.2 3H17M10.2 20.5v-3.4h3.6v3.4" />
-      </svg>
-    );
-  }
-
-  if (id === "member") {
-    return (
-      <svg
-        className={ENTRY_ICON_CLASS}
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <path d="M12 12.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" />
-        <path d="M4.6 20.2a7.4 7.4 0 0 1 14.8 0" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      className={ENTRY_ICON_CLASS}
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      aria-hidden="true"
-    >
-      <path d="M6.2 10.1V7.7A5.8 5.8 0 0 1 12 2a5.8 5.8 0 0 1 5.8 5.7V10" />
-      <rect x="4" y="10" width="16" height="11" rx="2.2" />
-      <path d="M12 14.3v2.8" />
-    </svg>
-  );
-};
-
 const Home = () => {
   const { capabilities, loading: capabilitiesLoading } = useStatePlatformCapabilities();
-  const [useWebGLScene, setUseWebGLScene] = useState(false);
-  const [lowPowerDevice, setLowPowerDevice] = useState(false);
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
+  const closeDemo = useCallback(() => setIsDemoModalOpen(false), []);
   const [platformStats, setPlatformStats] = useState<PlatformStats>(EMPTY_PLATFORM_STATS);
   const [platformStatsLoaded, setPlatformStatsLoaded] = useState(false);
   const [animatedStats, setAnimatedStats] = useState<PlatformStats>(EMPTY_PLATFORM_STATS);
   const [shouldAnimateStats, setShouldAnimateStats] = useState(false);
-  const heroRef = useRef<HTMLElement>(null);
   const socialProofRef = useRef<HTMLElement>(null);
   const hasAnimatedStatsRef = useRef(false);
   const affiliazioneEnabled = capabilities?.affiliazioneEnabled === true;
@@ -221,27 +102,6 @@ const Home = () => {
         },
       ],
     });
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const evaluateScene = () => {
-      const lowPower = isLowPowerDevice() || media.matches;
-      const webglSupported = canUseWebGL();
-      setLowPowerDevice(lowPower);
-      setUseWebGLScene(webglSupported && !lowPower);
-    };
-
-    evaluateScene();
-    window.addEventListener("resize", evaluateScene, { passive: true });
-    media.addEventListener("change", evaluateScene);
-
-    return () => {
-      window.removeEventListener("resize", evaluateScene);
-      media.removeEventListener("change", evaluateScene);
-    };
   }, []);
 
   useEffect(() => {
@@ -309,90 +169,6 @@ const Home = () => {
     return () => window.cancelAnimationFrame(raf);
   }, [platformStats, platformStatsLoaded, shouldAnimateStats]);
 
-  useLayoutEffect(() => {
-    if (typeof window === "undefined") return;
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(
-        [
-          "[data-hero-eyebrow]",
-          "[data-hero-line]",
-          "[data-hero-subtitle]",
-          "[data-hero-card]",
-          "[data-hero-meta]",
-          "[data-hero-logo]",
-        ],
-        { clearProps: "all" },
-      );
-      return;
-    }
-
-    const context = gsap.context(() => {
-      const timeline = gsap.timeline({ defaults: { ease: "power2.out" } });
-
-      timeline.fromTo(
-        "[data-hero-eyebrow]",
-        { autoAlpha: 0, y: 12 },
-        { autoAlpha: 1, y: 0, duration: 0.38 },
-      );
-      timeline.fromTo(
-        "[data-hero-line]",
-        { autoAlpha: 0, y: 22 },
-        { autoAlpha: 1, y: 0, duration: 0.52 },
-        0.1,
-      );
-      timeline.fromTo(
-        "[data-hero-subtitle]",
-        { autoAlpha: 0, y: 14 },
-        { autoAlpha: 1, y: 0, duration: 0.44 },
-        0.22,
-      );
-      timeline.fromTo(
-        "[data-hero-card]",
-        { autoAlpha: 0, y: 18, scale: 0.98 },
-        { autoAlpha: 1, y: 0, scale: 1, duration: 0.45, stagger: 0.08 },
-        0.3,
-      );
-      timeline.fromTo(
-        "[data-hero-meta]",
-        { autoAlpha: 0, y: 10 },
-        { autoAlpha: 1, y: 0, duration: 0.35, stagger: 0.08 },
-        0.44,
-      );
-      timeline.fromTo(
-        "[data-hero-logo]",
-        { autoAlpha: 0, y: 16, scale: 1.05 },
-        { autoAlpha: 1, y: 0, scale: 1, duration: 0.8 },
-        0.2,
-      );
-    }, heroRef);
-
-    return () => context.revert();
-  }, [useWebGLScene]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const frame = window.requestAnimationFrame(() => {
-      const heroEl = heroRef.current;
-      if (!heroEl) return;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const heroSvgs = heroEl.querySelectorAll("svg");
-      heroSvgs.forEach((svg, index) => {
-        const rect = svg.getBoundingClientRect();
-        const isSafeSize = rect.width <= viewportWidth && rect.height <= viewportHeight;
-        console.assert(isSafeSize, "[home-sanity] oversized svg", {
-          index,
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-          viewportWidth,
-          viewportHeight,
-        });
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [useWebGLScene]);
-
   const handleAffiliaHeroClick = (source: string) => {
     trackUiEvent("click_affiliazione_cta_hero", { source });
   };
@@ -402,102 +178,58 @@ const Home = () => {
     { key: "members", label: "Soci registrati", value: animatedStats.members },
     { key: "cities", label: "Città attive", value: animatedStats.cities },
   ] as const;
-  const heroEntries = showAffiliazioneCta
-    ? HERO_ENTRIES
-    : HERO_ENTRIES.filter((entry) => entry.id !== "association");
-
-
   return (
     <div className="public-home text-slate-900">
-      <section className="relative overflow-hidden py-16 md:py-24" id="top" ref={heroRef}>
-        <div className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
-          {!useWebGLScene ? (
-            <div className="absolute inset-0 hidden items-center justify-center opacity-5 mix-blend-multiply md:flex" data-hero-logo>
-              <img src={`${import.meta.env.BASE_URL}assonam-logo.svg`} alt="" className="w-2/3 max-w-2xl" />
-            </div>
-          ) : (
-            <div className="absolute inset-0 opacity-40 mix-blend-multiply">
-               <Suspense fallback={null}>
-                <PublicHeroThree lowPower={lowPowerDevice} />
-               </Suspense>
-            </div>
-          )}
-        </div>
+      <section className="home-hero" id="top" aria-labelledby="home-hero-title">
+        <img
+          className="home-hero__mark"
+          src={`${import.meta.env.BASE_URL}assonam-hero-mark.svg`}
+          width={980}
+          height={764}
+          alt=""
+        />
+        <div className="container-shell home-hero__content">
+          <div className="home-hero__intro">
+            <p className="home-hero__eyebrow">ASSO.N.A.M. · Piattaforma per associazioni e soci</p>
+            <h1 id="home-hero-title">
+              La piattaforma digitale per <span>associazioni e soci</span>
+            </h1>
+            <p className="home-hero__summary">
+              Tessere, iscrizioni, gestione soci e affiliazione, in un unico spazio.
+            </p>
+          </div>
 
-        <div className="container-shell relative z-10">
-          <div className="max-w-4xl mx-auto text-center">
-            <div className="relative">
-              {!useWebGLScene ? (
-                <div
-                  className="pointer-events-none absolute left-1/2 top-[-6.75rem] z-0 flex w-full -translate-x-1/2 justify-center md:hidden"
-                  data-hero-logo
-                  aria-hidden="true"
-                >
-                  <img
-                    src={`${import.meta.env.BASE_URL}assonam-logo.svg`}
-                    alt=""
-                    className="w-[min(82vw,20rem)] opacity-[0.04] blur-[1.2px]"
-                  />
-                </div>
-              ) : null}
-              <div className="relative z-10">
-                <p className="mb-5 text-sm font-semibold text-brand" data-hero-eyebrow>
-                  ASSO.N.A.M. · Accesso rapido
-                </p>
-                <h1 data-hero-line className="text-4xl md:text-5xl lg:text-6xl font-bold text-slate-900 leading-[1.12]">
-                  La piattaforma digitale per <span className="text-brand">associazioni e soci</span>
-                </h1>
-                <p className="mt-6 text-lg md:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed" data-hero-subtitle>
-                  Tessere, iscrizioni, gestione soci e affiliazione, in un unico spazio.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-10 mx-auto flex max-w-md flex-col items-center justify-center gap-4" data-hero-meta>
-              {affiliazioneEnabled ? (
-                <Link
-                  className="home-affiliation-cta w-full"
-                  to="/affiliazione"
-                  onClick={() => handleAffiliaHeroClick("hero_desktop_primary")}
-                >
-                  Affilia la tua associazione
-                  <span className="home-affiliation-cta__arrow" aria-hidden="true">→</span>
-                </Link>
-              ) : null}
-            </div>
-            <div className="mt-4" data-hero-meta>
-               <Link className="text-sm font-semibold text-slate-500 hover:text-brand underline underline-offset-4" to="/area-riservata">
-                Sei già registrato? Accedi all'area riservata
-              </Link>
-            </div>
-
-            <div className={`mt-14 grid grid-cols-1 ${showAffiliazioneCta ? "md:grid-cols-3" : "md:grid-cols-2"} gap-5 text-left`} role="list" aria-label="Scegli il percorso corretto">
-              {heroEntries.map((entry) => (
-                <Link
-                  to={entry.to}
-                  key={entry.id}
-                  role="listitem"
-                  className="surface group p-6 flex flex-col hover:border-brand/50 transition-colors"
-                  onClick={
-                    entry.id === "association"
-                      ? () => handleAffiliaHeroClick("hero_card")
-                      : undefined
-                  }
-                  data-hero-card
-                >
-                  <div className="flex items-center gap-4 mb-4">
-                    <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-brand/10 text-brand">
-                      <EntryIcon id={entry.id} />
-                    </span>
-                    <h2 className="text-lg font-semibold text-slate-900">{entry.title}</h2>
-                  </div>
-                  <p className="text-base text-slate-600 flex-grow leading-relaxed">{entry.microcopy}</p>
-                  <span className="mt-5 text-base font-semibold text-brand flex items-center gap-2">
-                    {entry.cta} <span aria-hidden="true">&rarr;</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
+          <div className="home-hero__paths">
+            <Link
+              className="home-hero__path home-hero__path--affiliation"
+              to={showAffiliazioneCta ? "/affiliazione" : "/affiliazione-info"}
+              aria-labelledby="home-hero-affiliation-action"
+              onClick={showAffiliazioneCta ? () => handleAffiliaHeroClick("hero_card") : undefined}
+            >
+              <p className="home-hero__path-label">Sono un’associazione</p>
+              <h2>Affilia la tua associazione</h2>
+              <p className="home-hero__path-copy">
+                {showAffiliazioneCta
+                  ? "Circa 10 minuti, con i documenti pronti e la quota di affiliazione."
+                  : "Scopri come funziona l’affiliazione e quali documenti servono."}
+              </p>
+              <span className="home-hero__action" id="home-hero-affiliation-action">
+                {showAffiliazioneCta ? "Inizia l’affiliazione" : "Scopri l’affiliazione"}
+                <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+            <Link className="home-hero__path" to="/associazioni" aria-labelledby="home-hero-member-action">
+              <p className="home-hero__path-label">Sono un socio</p>
+              <h2>Iscriviti alla tua associazione</h2>
+              <p className="home-hero__path-copy">
+                {platformStatsLoaded && platformStats.organizations > 1
+                  ? `Trovala tra le ${platformStats.organizations.toLocaleString("it-IT")} affiliate e ricevi la tessera digitale.`
+                  : "Trova la tua associazione e ricevi la tessera digitale."}
+              </p>
+              <span className="home-hero__action" id="home-hero-member-action">
+                Cerca la tua associazione <span aria-hidden="true">→</span>
+              </span>
+            </Link>
           </div>
         </div>
       </section>
@@ -573,6 +305,7 @@ const Home = () => {
                 <button
                   type="button"
                   className="btn-primary px-8"
+                  aria-haspopup="dialog"
                   onClick={() => setIsDemoModalOpen(true)}
                 >
                   Vedi una demo
@@ -671,28 +404,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* MODAL DEMO */}
-      <ModalShell
-        open={isDemoModalOpen}
-        onClose={() => setIsDemoModalOpen(false)}
-        title="Anteprima della tessera"
-        sizeClassName="max-w-md"
-        zIndexClassName="z-[100]"
-      >
-        <p className="text-slate-600 mb-8 leading-relaxed">
-          Questa è un'anteprima visiva. Le associazioni affiliate ad ASSONAM gestiscono le tessere digitali dei soci dalla propria area riservata.
-        </p>
-        <div className="flex flex-col gap-3">
-          {affiliazioneEnabled ? (
-            <Link className="btn-primary w-full" to="/affiliazione" onClick={() => setIsDemoModalOpen(false)}>
-              Affilia l'associazione
-            </Link>
-          ) : null}
-          <Link className="btn-secondary w-full" to="/affiliazione-info" onClick={() => setIsDemoModalOpen(false)}>
-            Scopri di più sul sistema
-          </Link>
-        </div>
-      </ModalShell>
+      {isDemoModalOpen && <PublicPlatformDemo affiliationEnabled={affiliazioneEnabled} onClose={closeDemo} />}
     </div>
   );
 

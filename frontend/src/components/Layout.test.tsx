@@ -1,22 +1,13 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Layout from "./Layout";
 
-const animations = vi.hoisted(() => ({
-  set: vi.fn(), to: vi.fn(), fromTo: vi.fn(), timeline: vi.fn(), kill: vi.fn(), killTweensOf: vi.fn(),
+const platform = vi.hoisted(() => ({ affiliazioneEnabled: true }));
+vi.mock("../hooks/useStatePlatformCapabilities", () => ({
+  useStatePlatformCapabilities: () => ({ capabilities: platform }),
 }));
-function assertMountedTargets(target: unknown) {
-  const nodes = Array.isArray(target) ? target : [target];
-  if (nodes.some(node => !(node instanceof Element))) throw new TypeError("GSAP target is null or missing");
-}
-vi.mock("gsap", () => ({ gsap: {
-  set: (...args: unknown[]) => animations.set(...args),
-  to: (...args: unknown[]) => animations.to(...args),
-  killTweensOf: (...args: unknown[]) => animations.killTweensOf(...args),
-  timeline: () => { animations.timeline(); return { fromTo: animations.fromTo, kill: animations.kill }; },
-} }));
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
   motion: { div: ({ children }: { children: ReactNode }) => <div>{children}</div> },
@@ -42,11 +33,7 @@ function showPage(path: string) {
 
 beforeEach(() => {
   vi.stubEnv("VITE_ANNUAL_PLATFORM_PREVIEW", "false");
-  vi.clearAllMocks();
-  animations.set.mockImplementation(assertMountedTargets);
-  animations.to.mockImplementation(assertMountedTargets);
-  animations.fromTo.mockImplementation(assertMountedTargets);
-  animations.killTweensOf.mockImplementation(assertMountedTargets);
+  platform.affiliazioneEnabled = true;
   Object.defineProperty(window, "matchMedia", { configurable: true, value: vi.fn((query: string) => ({
     matches: query === "(prefers-reduced-motion: reduce)", media: query,
     addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(),
@@ -57,46 +44,25 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("Layout: animazioni soltanto sugli elementi presenti", () => {
-  it.each(["/forms/demo", "/org-admin/login"])("mostra %s con movimento ridotto senza animare header assenti", async path => {
+describe("Layout: visibilità dell’intestazione pubblica", () => {
+  it.each(["/forms/demo", "/org-admin/login"])("mostra %s senza intestazione pubblica", async path => {
     showPage(path);
     expect(await screen.findByLabelText("Pagina corrente")).toHaveTextContent(path);
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
-    expect(animations.set).not.toHaveBeenCalled();
-    expect(animations.to).not.toHaveBeenCalled();
-    expect(animations.timeline).not.toHaveBeenCalled();
-    expect(animations.fromTo).not.toHaveBeenCalled();
   });
 
-  it("su una pagina pubblica con movimento ridotto ripristina solo elementi reali", async () => {
-    showPage("/contatti");
-    expect(await screen.findByRole("banner")).toBeInTheDocument();
-    await waitFor(() => expect(animations.set).toHaveBeenCalled());
-    expect(animations.timeline).not.toHaveBeenCalled();
-    for (const [target] of animations.set.mock.calls) {
-      const nodes = Array.isArray(target) ? target : [target];
-      expect(nodes.length).toBeGreaterThan(0);
-      nodes.forEach(node => expect(node).toBeInTheDocument());
-    }
-  });
-
-  it("passa dal modulo alla pagina pubblica e torna al modulo senza usare ref nulli", async () => {
+  it("mostra l’intestazione passando dal modulo alla pagina pubblica", async () => {
     showPage("/forms/demo");
-    expect(animations.set).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link", { name: "Apri pagina pubblica" }));
     expect(await screen.findByRole("banner")).toBeInTheDocument();
-    await waitFor(() => expect(animations.set).toHaveBeenCalled());
-    const previousCalls = animations.set.mock.calls.length;
     fireEvent.click(screen.getByRole("link", { name: "Apri modulo" }));
     expect(screen.getByLabelText("Pagina corrente")).toHaveTextContent("/forms/demo");
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
-    expect(animations.set).toHaveBeenCalledTimes(previousCalls);
-    expect(animations.timeline).not.toHaveBeenCalled();
   });
 });
 
 describe("Navigazione pubblica ASSO.N.A.M.", () => {
-  it("distingue Affiliazione e Associazioni nella barra, nel menu mobile e nel piè di pagina", async () => {
+  it("distingue i percorsi per associazioni e soci e indica la pagina attiva", async () => {
     showPage("/contatti");
 
     const header = within(await screen.findByRole("banner"));
@@ -108,15 +74,33 @@ describe("Navigazione pubblica ASSO.N.A.M.", () => {
     const mobileMenu = header.getByRole("navigation", { name: "Navigazione principale mobile" });
     const footer = screen.getByRole("contentinfo");
 
-    for (const section of [desktopMenu, mobileMenu, footer]) {
+    for (const section of [desktopMenu, mobileMenu]) {
       const links = within(section);
-      expect(links.getByRole("link", { name: "Affiliazione" })).toHaveAttribute("href", "/affiliazione");
-      expect(links.getByRole("link", { name: "Associazioni" })).toHaveAttribute("href", "/associazioni");
+      expect(links.getByRole("link", { name: "Per le associazioni" })).toHaveAttribute("href", "/affiliazione");
+      expect(links.getByRole("link", { name: "Per i soci" })).toHaveAttribute("href", "/associazioni");
+      expect(links.getByRole("link", { name: "Contatti" })).toHaveAttribute("aria-current", "page");
+      expect(links.getByRole("link", { name: "Area riservata" })).toHaveAttribute("href", "/area-riservata");
       expect(links.queryByRole("link", { name: "Servizi" })).not.toBeInTheDocument();
     }
 
+    expect(within(footer).getByRole("link", { name: "Affiliazione" })).toHaveAttribute("href", "/affiliazione");
+    expect(within(footer).getByRole("link", { name: "Associazioni" })).toHaveAttribute("href", "/associazioni");
     expect(within(footer).getByText("ASSO.N.A.M.")).toBeInTheDocument();
     expect(within(footer).getByText(/Associazione Nazionale Arti e Mestieri/)).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(header.queryByRole("navigation", { name: "Navigazione principale mobile" })).not.toBeInTheDocument();
+    expect(header.getByRole("button", { name: "Apri menu" })).toHaveFocus();
+  });
+
+  it("rimanda alle informazioni per le associazioni quando l’affiliazione online è chiusa", async () => {
+    platform.affiliazioneEnabled = false;
+    showPage("/condizioni-affiliazione");
+
+    const navigation = within(await screen.findByRole("navigation", { name: "Navigazione principale" }));
+    const affiliation = navigation.getByRole("link", { name: "Per le associazioni" });
+    expect(affiliation).toHaveAttribute("href", "/affiliazione-info");
+    expect(affiliation).toHaveAttribute("aria-current", "location");
   });
 });
 
