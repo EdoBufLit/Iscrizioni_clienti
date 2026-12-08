@@ -129,9 +129,9 @@ export default function MemberOnboarding() {
   }
 
   const shell = (children: React.ReactNode) => <section className="auth-page member-onboarding-page"><div className="auth-shell member-onboarding-shell">{children}</div></section>;
-  if (loading) return shell(<><p className="section-title">Completa iscrizione</p><h1 className="auth-title">Verifica dell'invito</h1><p className="auth-copy" role="status">Stiamo aprendo il completamento della tua iscrizione…</p></>);
+  if (loading) return shell(<><p className="section-title annual-auth-legacy-brand">Completa iscrizione</p><h1 className="auth-title">Verifica dell'invito</h1><p className="auth-copy" role="status">Stiamo aprendo il completamento della tua iscrizione…</p></>);
   if (!context) return shell(<>
-    <p className="section-title">Completa iscrizione</p><h1 className="auth-title">Invito non disponibile</h1>
+    <p className="section-title annual-auth-legacy-brand">Completa iscrizione</p><h1 className="auth-title">Invito non disponibile</h1>
     <div className="auth-alert" role="alert">{error || "La sessione è scaduta. Riapri il link ricevuto via email."}</div>
     <p className="auth-copy">Riapri l'invito più recente. Se il link è scaduto o è già stato utilizzato, chiedi alla tua associazione un nuovo invito.</p>
     <button type="button" className="btn-primary" onClick={() => void retrySession()}>Riprova la sessione</button><Link className="auth-link" to="/">Torna al sito</Link>

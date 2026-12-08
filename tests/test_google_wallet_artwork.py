@@ -30,7 +30,7 @@ def _render(organization, url):
         return image.copy()
 
 
-def test_oro_wallet_uses_provider_sizes_palette_and_legacy_fallback():
+def test_oro_wallet_uses_provider_sizes_palette_and_legacy_fallback(oro_diagonale_clock):
     org = _org()
     legacy = google_wallet_image_urls(org, base_url="")
     assert set(legacy) == {"logo"}
@@ -84,7 +84,7 @@ def test_oro_artwork_embosses_the_full_mark_and_keeps_native_field_space():
                 assert image.getpixel((90, 90))[3] == 255
 
 
-def test_upload_precedence_keeps_entire_wide_logo_and_tall_hero(tmp_path, monkeypatch):
+def test_upload_precedence_keeps_entire_wide_logo_and_tall_hero(tmp_path, monkeypatch, oro_diagonale_clock):
     monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
     owned = tmp_path / "org" / "41" / "wallet"
     owned.mkdir(parents=True)
@@ -186,12 +186,18 @@ def test_protected_brand_and_external_overrides_preserve_existing_google_urls():
     }
 
 
-def test_public_wallet_rendition_rejects_stale_urls_and_returns_png_etag(client):
+def test_public_wallet_rendition_rejects_stale_urls_and_returns_png_etag(client, oro_diagonale_clock):
     with SessionLocal() as db:
         org = Organization(name="Wallet artwork", slug=f"wallet-artwork-{uuid4().hex}", is_active=True)
         db.add(org)
         db.commit()
         standard = google_wallet_image_urls(org, base_url="", design_variant=ORO_DIAGONALE_2027)["hero"]
+        oro_diagonale_clock("2026-12-31T22:59:59+00:00")
+        before_launch = client.get(standard)
+        assert before_launch.status_code == 404
+        assert before_launch.headers["cache-control"] == "no-store"
+
+        oro_diagonale_clock("2026-12-31T23:00:00+00:00")
         response = client.get(standard)
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"

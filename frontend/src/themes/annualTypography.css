@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "Annual Cormorant";
+  src: url("/card-art/cormorant-garamond-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Annual Instrument";
+  src: url("/card-art/instrument-sans-semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}

@@ -130,7 +130,7 @@ def test_periodic_refresh_shortens_the_existing_annual_pass_url(wallet_member, m
     )
 
 
-def test_card_design_change_updates_an_existing_google_wallet_pass(wallet_member, monkeypatch):
+def test_card_design_change_updates_an_existing_google_wallet_pass(wallet_member, monkeypatch, oro_diagonale_clock):
     from app.services import google_wallet
     from app.services.card_design import ORO_DIAGONALE_2027
 

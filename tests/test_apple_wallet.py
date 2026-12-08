@@ -290,7 +290,7 @@ def _clear_apple_branding(organization):
     organization.apple_wallet_label_color = None
 
 
-def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signing_config, member):
+def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signing_config, member, oro_diagonale_clock):
     _clear_apple_branding(member.organization)
     member.card_design_variant = ORO_DIAGONALE_2027
     logo_file = Path(settings.UPLOAD_DIR) / "org" / str(member.org_id) / "club.svg"
@@ -351,7 +351,7 @@ def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signi
         )
 
 
-def test_verified_snapshot_controls_oro_eligibility(signing_config, member):
+def test_verified_snapshot_controls_oro_eligibility(signing_config, member, oro_diagonale_clock):
     member.card_design_variant = ORO_DIAGONALE_2027
     snapshot = AnnualMembershipTerm(card_year=2027, card_namespace="digital")
     with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
@@ -359,14 +359,24 @@ def test_verified_snapshot_controls_oro_eligibility(signing_config, member):
 
     member.card_design_variant = None
     snapshot.card_design_variant = ORO_DIAGONALE_2027
+    oro_diagonale_clock("2026-12-31T22:59:59+00:00")
     with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
-        assert "posterGeneric" in json.loads(archive.read("pass.json"))
+        before_launch = json.loads(archive.read("pass.json"))
+        assert "posterGeneric" not in before_launch
+        assert "artwork.png" not in archive.namelist()
+
+    oro_diagonale_clock("2026-12-31T23:00:00+00:00")
+    with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
+        released = json.loads(archive.read("pass.json"))
+        assert "posterGeneric" in released
+        assert released["serialNumber"] == before_launch["serialNumber"]
+        assert released["barcodes"] == before_launch["barcodes"]
 
 
 @pytest.mark.parametrize(
     "changes", [{"card_year": 2026}, {"card_namespace": "paper_exception"}],
 )
-def test_oro_requires_verified_2027_digital_identity(signing_config, member, changes):
+def test_oro_requires_verified_2027_digital_identity(signing_config, member, changes, oro_diagonale_clock):
     member.card_design_variant = ORO_DIAGONALE_2027
     with ZipFile(io.BytesIO(_pass(member, payload={**_CARD, **changes}))) as archive:
         assert "posterGeneric" not in json.loads(archive.read("pass.json"))
@@ -456,7 +466,7 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
 
 @pytest.mark.parametrize("repeat_issuer_as_club_logo", [False, True])
 def test_oro_centers_the_relief_without_an_issuer_header(
-    signing_config, member, monkeypatch, repeat_issuer_as_club_logo,
+    signing_config, member, monkeypatch, repeat_issuer_as_club_logo, oro_diagonale_clock,
 ):
     _clear_apple_branding(member.organization)
     member.card_design_variant = ORO_DIAGONALE_2027

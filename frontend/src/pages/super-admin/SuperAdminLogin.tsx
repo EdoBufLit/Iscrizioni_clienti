@@ -8,6 +8,7 @@ import {
   superAdminLogin,
   verifySuperAdminMfa,
 } from "../../lib/api";
+import { useAnnualPlatformPreviewEnabled } from "../../lib/annualPlatformPreview";
 
 type LoginStep = "credentials" | "setup" | "verify" | "recovery";
 
@@ -23,6 +24,7 @@ const SuperAdminLogin = () => {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const annualPreview = useAnnualPlatformPreviewEnabled();
 
   useEffect(() => {
     fetchWhoAmI()
@@ -107,7 +109,7 @@ const SuperAdminLogin = () => {
       <div className="container-shell w-full">
         <div className="auth-shell mx-auto grid max-w-4xl md:grid-cols-2">
           <div className="auth-panel flex flex-col justify-center px-8 py-12 sm:px-12">
-            <div className="flex items-center gap-3">
+            <div className="annual-auth-legacy-brand flex items-center gap-3">
               <img
                 src={`${import.meta.env.BASE_URL}logo-transparent.png`}
                 alt="ASSO.N.A.M."
@@ -129,7 +131,7 @@ const SuperAdminLogin = () => {
                       ? "Verifica in due passaggi"
                       : "Salva i codici di recupero"}
               </h1>
-              <p className="auth-copy mt-1.5 text-sm leading-6">
+              <p className={`auth-copy mt-1.5 text-sm leading-6${annualPreview && step === "credentials" ? " annual-auth-legacy-brand" : ""}`}>
                 {step === "credentials"
                   ? "Inserisci le credenziali per accedere alla governance della piattaforma."
                   : step === "setup"
@@ -181,7 +183,7 @@ const SuperAdminLogin = () => {
             {step === "setup" || step === "verify" ? (
               <form className="mt-7 space-y-5" onSubmit={handleMfaSubmit}>
                 {step === "setup" ? (
-                  <div className="rounded-2xl border border-neutral-200 bg-white p-4 text-center">
+                  <div className="annual-auth-credential-card rounded-2xl border border-neutral-200 bg-white p-4 text-center">
                     {qrDataUri ? (
                       <div data-card-branding="qr" className="mx-auto inline-block rounded-xl bg-white p-2">
                         <img className="mx-auto h-44 w-44" src={qrDataUri} alt="QR per configurare l'app Authenticator" />
@@ -214,7 +216,7 @@ const SuperAdminLogin = () => {
 
             {step === "recovery" ? (
               <div className="mt-7">
-                <ul className="grid grid-cols-2 gap-2 rounded-2xl border border-neutral-200 bg-white p-4 font-mono text-sm" aria-label="Codici di recupero">
+                <ul className="annual-auth-credential-card grid grid-cols-2 gap-2 rounded-2xl border border-neutral-200 bg-white p-4 font-mono text-sm" aria-label="Codici di recupero">
                   {recoveryCodes.map((recoveryCode) => <li key={recoveryCode}>{recoveryCode}</li>)}
                 </ul>
                 <button className="btn-primary mt-5 w-full py-2.5 text-sm" type="button" onClick={() => navigate("/super-admin/sicurezza", { replace: true })}>
@@ -228,7 +230,7 @@ const SuperAdminLogin = () => {
             </div>
           </div>
 
-          <div className="auth-media hidden md:block">
+          {!annualPreview && <div className="auth-media annual-auth-legacy-decoration hidden md:block">
             <img src={`${import.meta.env.BASE_URL}hero-office.avif`} alt="" className="auth-media__image" aria-hidden="true" />
             <div className="auth-media__overlay" aria-hidden="true" />
             <div className="auth-media__content flex h-full flex-col justify-end p-10">
@@ -236,7 +238,7 @@ const SuperAdminLogin = () => {
               <p className="mt-2 text-lg font-semibold leading-snug text-white">Password, secondo fattore<br />e sessioni revocabili.</p>
               <p className="auth-media__copy mt-3 text-sm leading-6">Le operazioni sensibili richiedono una verifica recente per ridurre il rischio di abuso.</p>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </section>

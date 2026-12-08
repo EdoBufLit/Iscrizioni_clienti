@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { verifyMemberToken, verifyOrgAdminToken } from "../lib/api";
+import { useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
 import { orgAdminLoginUrl, safeOrgAdminNext } from "../lib/orgAdminNavigation";
 
 const resolveSafeNextPath = (raw: string | null): string | null => {
@@ -14,6 +15,7 @@ const resolveSafeNextPath = (raw: string | null): string | null => {
 const MagicLinkVerify = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const annualPreview = useAnnualPlatformPreviewEnabled();
   const [errorMessage, setErrorMessage] = useState("");
   const orgAdminVerification = useRef<{ key: string; promise: ReturnType<typeof verifyOrgAdminToken> } | null>(null);
 
@@ -69,12 +71,12 @@ const MagicLinkVerify = () => {
 
   if (errorMessage) {
     return (
-      <section className="pt-28 pb-16" data-reveal="fade-up">
+      <section className="annual-auth-legacy-wrap pt-28 pb-16" data-reveal="fade-up">
         <div className="container-shell">
-          <div className="surface-strong mx-auto max-w-xl p-6 sm:p-8 text-center md:p-10">
-            <p className="section-title">Accesso</p>
-            <h1 className="section-heading">Link non valido</h1>
-            <p className="mt-4 text-sm leading-7 text-neutral-600" role="alert">{errorMessage}</p>
+          <div className="annual-auth-legacy-wrap surface-strong mx-auto max-w-xl p-6 sm:p-8 text-center md:p-10">
+            <p className="section-title annual-auth-legacy-brand">Accesso</p>
+            <h1 className={annualPreview ? "auth-title" : "section-heading"}>Link non valido</h1>
+            <p className={`mt-4 text-sm leading-7 ${annualPreview ? "auth-copy" : "text-neutral-600"}`} role="alert">{errorMessage}</p>
             <div className="mt-7">
               <Link className="btn-primary px-6 py-2.5" to={searchParams.get("role") === "org_admin" ? orgAdminLoginUrl(safeOrgAdminNext(searchParams.get("next")) || "/org-admin") : "/login"}>
                 Torna al login
@@ -87,12 +89,12 @@ const MagicLinkVerify = () => {
   }
 
   return (
-    <section className="pt-28 pb-16" data-reveal="fade-up">
+    <section className="annual-auth-legacy-wrap pt-28 pb-16" data-reveal="fade-up">
       <div className="container-shell">
-        <div className="surface-strong mx-auto max-w-xl p-6 sm:p-8 text-center md:p-10">
-          <p className="section-title">Accesso</p>
-          <h1 className="section-heading">Verifica in corso</h1>
-          <p className="mt-4 text-sm leading-7 text-neutral-600" role="status">
+        <div className="annual-auth-legacy-wrap surface-strong mx-auto max-w-xl p-6 sm:p-8 text-center md:p-10">
+          <p className="section-title annual-auth-legacy-brand">Accesso</p>
+          <h1 className={annualPreview ? "auth-title" : "section-heading"}>Verifica in corso</h1>
+          <p className={`mt-4 text-sm leading-7 ${annualPreview ? "auth-copy" : "text-neutral-600"}`} role="status">
             Stiamo completando la verifica del link sicuro.
           </p>
         </div>

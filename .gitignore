@@ -28,3 +28,7 @@ pass.pem
 wwdr.pem
 google-wallet*.json
 *.b64
+# Annual artwork is staged privately in the deployment data volume.
+data/annual-artwork/
+frontend/src/themes/editions/2027/*.webp
+frontend/src/pages/org-admin/components/cards/annual/artwork/

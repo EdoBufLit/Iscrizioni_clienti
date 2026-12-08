@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { authorizeMemberEmailChange, confirmMemberContactChange } from "../lib/api";
+import { useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
 import { applySeo } from "../lib/seo";
 
 const MemberContactConfirmation = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
   const isAuthorization = searchParams.get("action") === "authorize";
+  const annualPreview = useAnnualPlatformPreviewEnabled();
+  const Wrapper = annualPreview ? "div" : "main";
   const [status, setStatus] = useState<"ready" | "busy" | "success" | "error">("ready");
   const [message, setMessage] = useState("");
 
@@ -38,22 +41,27 @@ const MemberContactConfirmation = () => {
   };
 
   return (
-    <main className="container-shell flex min-h-[65vh] items-center justify-center py-12">
+    <Wrapper className="annual-auth-legacy-wrap container-shell flex min-h-[65vh] items-center justify-center py-12">
       <section className="surface w-full max-w-xl p-7 text-center" aria-labelledby="contact-confirm-title">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Sicurezza account</p>
-        <h1 id="contact-confirm-title" className="mt-2 text-2xl font-bold text-neutral-950">{isAuthorization ? "Autorizza modifica email" : "Conferma modifica contatto"}</h1>
+        <p className="annual-auth-legacy-brand text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Sicurezza account</p>
+        <h1 id="contact-confirm-title" className={annualPreview ? "auth-title" : "mt-2 text-2xl font-bold text-neutral-950"}>
+          {isAuthorization ? "Autorizza modifica email" : "Conferma modifica contatto"}
+        </h1>
         {status === "success" ? (
-          <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900" role="status">{message}</div>
+          <div className={`mt-6 rounded-xl p-4 text-sm font-medium ${annualPreview ? "auth-note" : "border border-emerald-200 bg-emerald-50 text-emerald-900"}`} role="status">{message}</div>
         ) : (
           <>
-            <p className="mt-3 text-sm leading-6 text-neutral-600">{isAuthorization ? "Questa autorizzazione prova l’accesso al vecchio indirizzo. Per completare servirà anche il link inviato alla nuova email." : "La modifica verrà applicata solo dopo le verifiche richieste. Il link è monouso e non mostra dati personali."}</p>
-            {status === "error" || !token ? <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{message || "Token mancante o non valido."}</div> : null}
-            <button className="btn-primary mt-6 px-6 py-3" type="button" disabled={!token || status === "busy"} onClick={() => void confirm()}>{status === "busy" ? "Verifica in corso…" : isAuthorization ? "Autorizza modifica" : "Conferma modifica"}</button>
+            <p className={`mt-3 text-sm leading-6 ${annualPreview ? "auth-copy" : "text-neutral-600"}`}>
+              {isAuthorization ? "Questa autorizzazione prova l’accesso al vecchio indirizzo. Per completare servirà anche il link inviato alla nuova email." : "La modifica verrà applicata solo dopo le verifiche richieste. Il link è monouso e non mostra dati personali."}
+            </p>
+            {status === "error" || !token ? <div className={`mt-5 rounded-xl p-4 text-sm ${annualPreview ? "auth-alert" : "border border-red-200 bg-red-50 text-red-800"}`} role="alert">{message || "Token mancante o non valido."}</div> : null}
+            <button className="btn-primary mt-6 px-6 py-3" type="button" disabled={!token || status === "busy"} aria-busy={annualPreview && status === "busy" ? true : undefined} onClick={() => void confirm()}>{status === "busy" ? "Verifica in corso…" : isAuthorization ? "Autorizza modifica" : "Conferma modifica"}</button>
+            {annualPreview && status === "busy" && <span className="sr-only" role="status">Verifica in corso…</span>}
           </>
         )}
-        <div className="mt-6"><Link className="text-sm font-semibold text-brand hover:underline" to="/dashboard/profilo">Vai al profilo</Link></div>
+        <div className="mt-6"><Link className={`text-sm font-semibold hover:underline ${annualPreview ? "auth-link" : "text-brand"}`} to="/dashboard/profilo">Vai al profilo</Link></div>
       </section>
-    </main>
+    </Wrapper>
   );
 };
 

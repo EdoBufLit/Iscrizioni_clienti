@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { gsap } from "gsap";
@@ -11,6 +11,10 @@ import { useTheme } from "./theme/ThemeProvider";
 import ThemeToggle from "./theme/ThemeToggle";
 import { fetchWhoAmI, type WhoAmIResponse } from "../lib/api";
 import { AFFILIATION_TERMS_PATH } from "../lib/affiliationTerms";
+import { isAnnualAuthPreviewPath, useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
+import { AnnualAuthLayout } from "./auth/AnnualAuthLayout";
+import { annualPaletteTokens, platformEdition } from "../themes/annualEdition";
+import "../themes/annualPlatform.css";
 
 const NAV_ITEMS = [
   { label: "Home", to: "/" },
@@ -60,18 +64,21 @@ const Layout = () => {
   const isStandaloneAuthRoute =
     location.pathname === "/org-admin/login" ||
     location.pathname === "/super-admin/login";
+  const annualPreview = useAnnualPlatformPreviewEnabled();
+  const annualAuthPreview = annualPreview && isAnnualAuthPreviewPath(location.pathname);
   const isPublicFormRoute = location.pathname.startsWith("/forms/");
+  const annualPlatformPreview = annualPreview && !isPublicFormRoute;
   const isMembershipSignupRoute =
     location.pathname.includes("/iscrizione") ||
     location.pathname.startsWith("/affiliazione");
-  const showPublicChrome = !isDashboardRoute && !isStandaloneAuthRoute && !isPublicFormRoute;
+  const showPublicChrome = !annualAuthPreview && !isDashboardRoute && !isStandaloneAuthRoute && !isPublicFormRoute;
 
   usePublicMotion({ enabled: showPublicChrome, key: location.pathname });
 
   useEffect(() => {
-    document.body.classList.toggle("dashboard-perf-mode", isDashboardRoute);
+    document.body.classList.toggle("dashboard-perf-mode", isDashboardRoute && !annualAuthPreview);
     return () => document.body.classList.remove("dashboard-perf-mode");
-  }, [isDashboardRoute]);
+  }, [isDashboardRoute, annualAuthPreview]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -226,12 +233,24 @@ const Layout = () => {
       : "/area-riservata";
   const publicAccessLabel = publicAuth.authenticated ? "Dashboard" : "Area riservata";
 
+  if (annualAuthPreview) {
+    return (
+      <main>
+        <AnnualAuthLayout wide={location.pathname.replace(/\/+$/, "").toLowerCase() === "/completa-iscrizione"}>
+          <Outlet />
+        </AnnualAuthLayout>
+      </main>
+    );
+  }
+
   return (
     <MotionProvider>
       <div
         className={`relative min-h-screen text-neutral-800${
             isDashboardRoute || isPublicFormRoute ? "" : " public-shell"
-        } ${isDashboardRoute ? "app-shell" : ""}`}
+        } ${isDashboardRoute ? "app-shell" : ""}${annualPlatformPreview ? " annual-platform" : ""}`}
+        data-annual-platform={annualPlatformPreview ? platformEdition.year : undefined}
+        style={annualPlatformPreview ? annualPaletteTokens(platformEdition.palette) as CSSProperties : undefined}
       >
         {isDashboardRoute ? (
           <div

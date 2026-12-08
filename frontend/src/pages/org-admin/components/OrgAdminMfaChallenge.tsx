@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { verifyOrgAdminMfa } from "../../../lib/api";
+import { useAnnualPlatformPreviewEnabled } from "../../../lib/annualPlatformPreview";
 
 type Props = {
   challenge: string;
@@ -8,6 +9,7 @@ type Props = {
 };
 
 const OrgAdminMfaChallenge = ({ challenge, nextPath, onSuccess }: Props) => {
+  const annualPreview = useAnnualPlatformPreviewEnabled();
   const [code, setCode] = useState("");
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -34,15 +36,15 @@ const OrgAdminMfaChallenge = ({ challenge, nextPath, onSuccess }: Props) => {
   };
 
   return (
-    <div className="surface mx-auto max-w-md p-7 sm:p-8">
+    <div className="annual-auth-legacy-wrap surface mx-auto max-w-md p-7 sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">Verifica in due passaggi</p>
-      <h1 className="mt-2 text-xl font-semibold text-neutral-900">Conferma il tuo accesso</h1>
-      <p className="mt-3 text-sm leading-6 text-neutral-600">
+      <h1 className={`mt-2 ${annualPreview ? "auth-title" : "text-xl font-semibold text-neutral-900"}`}>Conferma il tuo accesso</h1>
+      <p className={`mt-3 text-sm leading-6 ${annualPreview ? "auth-copy" : "text-neutral-600"}`}>
         Inserisci il codice dell'app di autenticazione. Il link o il codice email sono già stati
         verificati e non possono essere riutilizzati.
       </p>
       <form className="mt-6" onSubmit={submit}>
-        <label htmlFor="org-admin-mfa-code" className="block text-sm font-medium text-neutral-800">
+        <label htmlFor="org-admin-mfa-code" className={`block text-sm font-medium ${annualPreview ? "auth-label" : "text-neutral-800"}`}>
           {useRecoveryCode ? "Codice di recupero" : "Codice a 6 cifre"}
         </label>
         <input
@@ -57,7 +59,7 @@ const OrgAdminMfaChallenge = ({ challenge, nextPath, onSuccess }: Props) => {
           autoFocus
         />
         {error ? (
-          <p id="org-admin-mfa-error" className="mt-3 text-sm font-semibold text-red-600" role="alert">
+          <p id="org-admin-mfa-error" className={`mt-3 text-sm font-semibold ${annualPreview ? "auth-alert px-3 py-2" : "text-red-600"}`} role="alert">
             {error}
           </p>
         ) : null}

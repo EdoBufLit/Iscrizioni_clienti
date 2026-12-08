@@ -114,6 +114,8 @@ describe("OrgAdminMemberDetail", () => {
   });
 
   it("mostra Oro diagonale dal design assegnato alla tessera del socio", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     apiMocks.fetchMember.mockResolvedValue(makeMember({
       card_year: 2027,
       card_design_variant: "oro-diagonale-2027",

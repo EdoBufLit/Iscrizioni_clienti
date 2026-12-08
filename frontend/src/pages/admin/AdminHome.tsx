@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Skeleton from "../../components/ui/Skeleton";
+import { AnnualEditionBanner } from "../../components/theme/AnnualEditionBanner";
 
 const STAT_CARDS = [
   {
@@ -88,6 +89,8 @@ const AdminHome = () => {
               </div>
             ))}
           </div>
+
+          <AnnualEditionBanner />
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div className="surface overflow-hidden">

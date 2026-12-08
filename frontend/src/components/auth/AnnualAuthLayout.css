@@ -1,0 +1,166 @@
+.annual-auth {
+  --annual-auth-width: 27rem;
+  --annual-auth-gutter: clamp(1.4rem, 4.7vw, 4rem);
+  --theme-page-bg: var(--annual-canvas);
+  --theme-input-bg: #fffefa;
+  --theme-surface-solid: var(--annual-canvas);
+  --theme-panel-bg: var(--annual-canvas);
+  --theme-text: var(--annual-night);
+  --theme-text-muted: #4a6070;
+  --theme-text-soft: #5b6b75;
+  --theme-border: #b7bcb8;
+  --theme-border-strong: #8d999e;
+  --theme-brand: var(--annual-night);
+  --theme-brand-strong: var(--annual-blue);
+  --theme-on-brand: #fffefa;
+  --theme-link: var(--annual-night);
+  --theme-focus: var(--annual-clay);
+  isolation: isolate;
+  display: grid;
+  grid-template: "header art" auto "flow art" 1fr / minmax(0, 45fr) minmax(0, 55fr);
+  min-height: 100svh;
+  color: var(--theme-text);
+  background: var(--theme-page-bg);
+}
+
+:root[data-theme="dark"] .annual-auth {
+  --theme-page-bg: #101c26;
+  --theme-input-bg: #182b3a;
+  --theme-surface-solid: #101c26;
+  --theme-panel-bg: #101c26;
+  --theme-text: #f9f2e4;
+  --theme-text-muted: #c3ced7;
+  --theme-text-soft: #b0bec9;
+  --theme-border: #677f90;
+  --theme-border-strong: #849bab;
+  --theme-brand: #315875;
+  --theme-brand-strong: #406988;
+  --theme-on-brand: #fffaef;
+  --theme-link: #f3e4c5;
+  --theme-focus: #ee9b78;
+}
+
+.annual-auth[data-wide="true"] { --annual-auth-width: 34rem; }
+.annual-auth__header { grid-area: header; padding: clamp(1.2rem, 4.35vh, 3rem) var(--annual-auth-gutter) 0; }
+.annual-auth__inner { width: min(100%, var(--annual-auth-width)); min-width: 0; margin-inline: auto; }
+
+.annual-auth__brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+}
+
+.annual-auth__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.65rem;
+  color: var(--theme-text);
+  font: 600 clamp(1.05rem, 1.65vw, 1.36rem)/1.2 "Annual Instrument", system-ui, sans-serif;
+  letter-spacing: 0.17em;
+  text-decoration: none;
+}
+
+.annual-auth__brand img { display: block; flex-shrink: 0; object-fit: contain; }
+:root[data-theme="dark"] .annual-auth__brand img { border-radius: 50%; background: var(--annual-ivory); padding: 3px; }
+.annual-auth__brand-row .theme-toggle { min-height: 44px; margin-block: -1px; }
+
+.annual-auth__flow {
+  grid-area: flow;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(1.5rem, 5vh, 3.2rem) var(--annual-auth-gutter) clamp(2rem, 10vh, 6.8rem);
+}
+
+.annual-auth__art { position: relative; grid-area: art; min-width: 0; isolation: isolate; overflow: hidden; background: var(--annual-night); color: var(--annual-ivory); }
+.annual-auth__art picture, .annual-auth__art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.annual-auth__art img { object-fit: cover; object-position: var(--annual-login-focus); }
+
+.annual-auth__art::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse 138% 58% at 1% 107%, #081925 12%, rgb(8 25 37 / 0.89) 35%, rgb(8 25 37 / 0.60) 56%, transparent 98%);
+  pointer-events: none;
+}
+
+.annual-auth__art-copy { position: absolute; z-index: 1; inset: auto var(--annual-auth-gutter) clamp(1.8rem, 5.2vh, 4.5rem); }
+.annual-auth__edition { margin: 0 0 0.42rem; color: inherit; font: 600 0.78rem/1.3 "Annual Instrument", system-ui, sans-serif; letter-spacing: 0.27em; text-transform: uppercase; }
+.annual-auth__edition-name { margin: 0; color: inherit; font: 700 clamp(3.1rem, 6.9vw, 7rem)/0.86 "Annual Cormorant", Georgia, serif; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.annual-auth__claim { margin: 0.7rem 0 0; color: inherit; font-size: clamp(1rem, 1.65vw, 1.32rem); line-height: 1.26; }
+
+/* Preserve the forms and strip only the previous page chrome in preview mode. */
+.annual-auth__flow .annual-auth-legacy-brand,
+.annual-auth__flow .annual-auth-legacy-decoration,
+.annual-auth__flow .auth-media { display: none; }
+
+.annual-auth__flow .auth-page,
+.annual-auth__flow > .annual-auth__inner > section,
+.annual-auth__flow .annual-auth-legacy-wrap {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.annual-auth__flow .container-shell { width: 100%; max-width: none; padding: 0; }
+.annual-auth__flow .auth-shell,
+.annual-auth__flow .annual-auth-legacy-wrap .surface,
+.annual-auth__flow .annual-auth-legacy-wrap .surface-strong {
+  display: block;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+}
+
+.annual-auth__flow .auth-panel { padding: 0; background: transparent; }
+.annual-auth__flow .auth-page::before, .annual-auth__flow .auth-shell::after { display: none; }
+.annual-auth__flow .auth-title { margin: 0; color: var(--theme-text); font-size: clamp(2rem, 3.14vw, 3.1rem); font-weight: 720; line-height: 1.03; letter-spacing: -0.025em; }
+.annual-auth__flow .auth-copy { color: var(--theme-text-muted); }
+.annual-auth__flow .auth-label { color: var(--theme-text); font-size: 0.96rem; }
+.annual-auth__flow .auth-input { min-height: 50px; border-radius: 8px; box-shadow: none; }
+.annual-auth__flow .auth-input::placeholder { color: var(--theme-text-soft); -webkit-text-fill-color: var(--theme-text-soft); }
+.annual-auth__flow .btn-primary { min-height: 49px; border-radius: 8px; background: var(--theme-brand); color: var(--theme-on-brand); font-weight: 700; box-shadow: none; }
+.annual-auth__flow .btn-primary:hover:not(:disabled) { background: var(--theme-brand-strong); }
+.annual-auth__flow .btn-primary:disabled { opacity: 1; background: color-mix(in srgb, var(--theme-brand) 82%, var(--theme-input-bg)); color: var(--theme-on-brand); cursor: not-allowed; }
+.annual-auth__flow .auth-link { color: var(--theme-link); }
+.annual-auth__flow .auth-link:hover { color: var(--theme-link); text-decoration: underline; text-underline-offset: 0.2em; }
+.annual-auth__flow .annual-auth-credential-card { color: var(--theme-text); background: var(--theme-input-bg); border-color: var(--theme-border); }
+.annual-auth__flow .annual-auth-credential-card :is(code, p) { color: var(--theme-text); }
+.annual-auth :is(a, button, summary, input):focus-visible { outline: 2px solid var(--theme-focus); outline-offset: 4px; }
+.annual-auth__flow :is(.mt-10, .mt-8):first-child { margin-top: 0; }
+
+.annual-auth__flow .login-description { margin-top: 0.48rem; font-size: 1.05rem; line-height: 1.35; }
+.annual-auth__flow .login-form { margin-top: clamp(1.35rem, 3vh, 2rem); }
+.annual-auth__flow .login-secondary { margin-top: 0.42rem; }
+.annual-auth__flow .login-secondary button { min-height: 44px; font-size: 0.92rem; font-weight: 500; }
+
+.annual-auth__admin-links { margin-top: 0.9rem; padding-top: 0.32rem; border-top: 1px solid var(--theme-border); text-align: center; }
+.annual-auth__admin-links summary { min-height: 44px; padding: 0.6rem 0; color: var(--theme-text-muted); font-size: 0.94rem; cursor: pointer; }
+.annual-auth__admin-links nav { display: flex; justify-content: center; flex-wrap: wrap; column-gap: 1.2rem; }
+.annual-auth__admin-links nav a { display: inline-flex; min-height: 44px; align-items: center; font-size: 0.95rem; }
+
+@media (max-width: 760px) {
+  .annual-auth { --annual-auth-gutter: clamp(1rem, 5.2vw, 1.85rem); grid-template: "header" auto "art" auto "flow" 1fr / minmax(0, 1fr); }
+  .annual-auth__header { padding: max(0.55rem, env(safe-area-inset-top)) var(--annual-auth-gutter) 0.52rem; }
+  .annual-auth__inner { width: min(100%, 33rem); }
+  .annual-auth__art { min-height: clamp(8.7rem, 39vw, 11rem); }
+  .annual-auth__art img { object-position: var(--annual-login-focus-mobile); }
+  .annual-auth__art::after { background: radial-gradient(ellipse 115% 120% at 1% 110%, #081925 14%, rgb(8 25 37 / 0.90) 33%, rgb(8 25 37 / 0.53) 65%, transparent 100%); }
+  .annual-auth__art-copy { bottom: 1.02rem; }
+  .annual-auth__edition { margin-bottom: 0.34rem; font-size: 0.62rem; }
+  .annual-auth__edition-name { font-size: clamp(2.4rem, 10.1vw, 4.2rem); }
+  .annual-auth__claim { margin-top: 0.38rem; font-size: 0.92rem; }
+  .annual-auth__flow { align-items: start; padding: 1.38rem var(--annual-auth-gutter) max(1.15rem, env(safe-area-inset-bottom)); }
+  .annual-auth__flow .auth-title { font-size: clamp(1.95rem, 8.3vw, 2.45rem); }
+  .annual-auth__flow .login-description { font-size: 1rem; }
+  .annual-auth__flow .login-form { margin-top: 1.17rem; }
+}

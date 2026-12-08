@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardReplenishmentRequest, OrgAdminMembershipSettings } from "../../lib/api";
 import { ToastProvider } from "../../components/ui/ToastProvider";
 import OrgAdminCards from "./OrgAdminCards";
@@ -8,6 +8,7 @@ import OrgAdminCards from "./OrgAdminCards";
 const mocks = vi.hoisted(() => ({
   stock: vi.fn(), metrics: vi.fn(), quotes: vi.fn(), replenishments: vi.fn(), settings: vi.fn(),
   patch: vi.fn(), upload: vi.fn(), create: vi.fn(), movements: vi.fn(), members: vi.fn(),
+  publicAnnualEdition: vi.fn(),
   admin: { id: 1, email: "admin@example.test", organization: { name: "Club Collaudo", slug: "club-collaudo" } },
 }));
 vi.mock("../../lib/api", async importOriginal => ({
@@ -24,6 +25,7 @@ vi.mock("../../lib/api", async importOriginal => ({
   fetchOrgAdminMembers: (...args: unknown[]) => mocks.members(...args),
 }));
 vi.mock("./OrgAdminLayout", () => ({ useOrgAdmin: () => ({ admin: mocks.admin, loading: false }) }));
+vi.mock("../../themes/usePublicAnnualEdition", () => ({ usePublicAnnualEdition: () => mocks.publicAnnualEdition() }));
 
 const year = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Rome", year: "numeric" }).format(new Date()));
 const capability = { can_auto_allocate: true, numbering_mode: "shared", blocked_reason: null, unit_price_cents: 100, currency: "EUR", min_quantity: 1, max_quantity: 5000, default_year: year, allowed_years: [year, year + 1] };
@@ -62,11 +64,14 @@ beforeEach(() => {
   mocks.quotes.mockResolvedValue({ kpis: { currency: "EUR", collected_total: 9, expected_total: 9999 } });
   mocks.replenishments.mockResolvedValue(orders());
   mocks.settings.mockResolvedValue(settings);
+  mocks.publicAnnualEdition.mockReturnValue(false);
   mocks.patch.mockImplementation(async payload => ({ ok: true, settings: { ...settings, ...payload } }));
   mocks.create.mockResolvedValue({ ok: true, created: true, item: createdRequest });
   mocks.movements.mockResolvedValue({ items: [], total: 0, current_year: year, selected_year: year, available_years: [year], lot_options: [] });
   mocks.members.mockResolvedValue({ summary: { total_theoretical_membership_fees: 9999 } });
 });
+
+afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe("OrgAdminCards workspace", () => {
   it("opens only the operational overview with actual collections and accurate stock availability", async () => {
@@ -120,6 +125,8 @@ describe("OrgAdminCards workspace", () => {
   });
 
   it("mostra l’anteprima standard Oro diagonale finché la personalizzazione non viene modificata", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "oro-diagonale-2027" });
     const { container } = renderPage();
     await openDesign();
@@ -135,6 +142,79 @@ describe("OrgAdminCards workspace", () => {
     expect(approvedFront()).toBeInTheDocument();
     expect(save).toBeDisabled();
     expect(mocks.patch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the annual experiment hidden unless explicitly enabled", async () => {
+    vi.stubEnv("VITE_ANNUAL_CARD_DESIGN_PREVIEW", "false");
+    renderPage();
+    await openDesign();
+    expect(screen.queryByRole("button", { name: "Anteprime sperimentali" })).not.toBeInTheDocument();
+  });
+
+  it.each([["2026-12-31T22:59:59Z", false], ["2026-12-31T23:00:00Z", true]])(
+    "apre le anteprime in produzione a partire dalla mezzanotte di Roma (%s)", async (instant, expected) => {
+      vi.stubEnv("VITE_ANNUAL_CARD_DESIGN_PREVIEW", "true");
+      vi.stubEnv("DEV", false);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(instant));
+      mocks.publicAnnualEdition.mockReturnValue(expected);
+      mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "oro-diagonale-2027" });
+      const { container } = renderPage();
+      await openDesign();
+      expect(Boolean(screen.queryByRole("button", { name: "Anteprime sperimentali" }))).toBe(expected);
+      expect(Boolean(container.querySelector('[data-card-design-variant="oro-diagonale-2027"]'))).toBe(expected);
+    },
+  );
+
+  it("compares the four annual variants and reads the association draft without saving it", async () => {
+    vi.stubEnv("VITE_ANNUAL_CARD_DESIGN_PREVIEW", "true");
+    vi.stubEnv("DEV", true);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T22:59:59Z"));
+    mocks.settings.mockResolvedValue({ ...settings, card_logo_url: "/demo-club.png", standard_card_design_variant: "oro-diagonale-2027" });
+    renderPage();
+    await openDesign();
+    expect(screen.queryByRole("region", { name: "Connessioni" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Anteprime sperimentali" }));
+    const lab = within(await screen.findByRole("region", { name: "Connessioni" }));
+    expect(lab.getAllByRole("article")).toHaveLength(4);
+    expect(lab.getAllByText("Giulia Bianchi")).toHaveLength(12);
+    expect(lab.getAllByText("Circolo Culturale San Lorenzo")).toHaveLength(12);
+    expect(lab.getAllByRole("link", { name: /verifica dimostrativa tessera 027314/i })).toHaveLength(8);
+    const fullArt = lab.getByRole("article", { name: "Connessioni Full Art" });
+    const appleFullArt = within(fullArt).getByText("Apple Wallet", { selector: "figcaption" }).closest("figure")!;
+    const googleFullArt = within(fullArt).getByText("Google Wallet", { selector: "figcaption" }).closest("figure")!;
+    expect(appleFullArt.querySelector('[data-overlay="true"] [data-native-asset="artwork.png"]')).toBeInTheDocument();
+    expect(appleFullArt.querySelector(".annual-card__watermark")).toBeInTheDocument();
+    expect(within(googleFullArt).getByText("027314 · 2027")).toBeInTheDocument();
+    expect(googleFullArt.querySelector('[data-native-asset="heroImage"]')).toBeInTheDocument();
+
+    fireEvent.change(lab.getByLabelText("Variante"), { target: { value: "immersiva" } });
+    expect(lab.getAllByRole("article")).toHaveLength(1);
+    const immersive = lab.getByRole("article", { name: "Connessioni — Immersiva" });
+    expect(immersive.querySelector(".annual-card__inscription")).toHaveTextContent("Giulia Bianchi");
+    expect(immersive.querySelector(".annual-card__panel, .annual-card__watermark, .annual-surface-edge")).not.toBeInTheDocument();
+    expect(immersive.querySelectorAll('.annual-official-mark img[alt="ASSO.N.A.M."]')).toHaveLength(3);
+    expect(immersive.querySelector('[data-shape="immersive"][data-overlay="true"] [data-native-asset="artwork.png"]')).toBeInTheDocument();
+    expect(immersive.querySelector('.annual-google[data-shape="immersive"] [data-native-asset="heroImage"]')).toBeInTheDocument();
+    expect(within(immersive).getAllByRole("link", { name: /verifica dimostrativa tessera 027314/i })).toHaveLength(2);
+
+    fireEvent.change(lab.getByLabelText("Variante"), { target: { value: "organica" } });
+    expect(lab.getAllByRole("article")).toHaveLength(1);
+    const organic = lab.getByRole("article", { name: "Connessioni Organica" });
+    fireEvent.change(lab.getByLabelText("Layout Apple Wallet"), { target: { value: "generic" } });
+    expect(organic.querySelector('[data-native-asset="thumbnail.png"]')).toBeInTheDocument();
+    expect(organic.querySelector('[data-native-asset="artwork.png"]')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Sfondo"), { target: { value: "#123456" } });
+    fireEvent.change(screen.getByLabelText("Uso logo"), { target: { value: "visible" } });
+    fireEvent.click(lab.getByLabelText("Usa il branding dell’associazione"));
+    expect(lab.getAllByText("Club Collaudo")).toHaveLength(3);
+    expect(lab.getByRole("img", { name: "Logo dell’associazione" })).toHaveAttribute("src", "/demo-club.png");
+    expect(organic.querySelector(".annual-card")).toHaveStyle("--annual-panel: #123456");
+    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(mocks.upload).not.toHaveBeenCalled();
   });
 
   it("preserves a disabled cash-only setting in a rules save and keeps its disclosure open", async () => {

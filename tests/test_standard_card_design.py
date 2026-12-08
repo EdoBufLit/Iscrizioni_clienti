@@ -24,14 +24,14 @@ from app.services import integration_issuer
         {"slug": "oasi-2"},
     ],
 )
-def test_customized_organizations_keep_their_design(customization):
+def test_customized_organizations_keep_their_design(customization, oro_diagonale_clock):
     org = SimpleNamespace(**({"slug": "test", "card_style_json": None, "card_logo_url": None} | customization))
     assert standard_card_design_variant(org, 2027) is None
     stamped_card = SimpleNamespace(card_year=2027, card_design_variant=ORO_DIAGONALE_2027)
     assert resolve_card_design_variant(stamped_card, org) is None
 
 
-def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy(client, monkeypatch):
+def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy(client, monkeypatch, oro_diagonale_clock):
     class IssuanceClock(datetime):
         @classmethod
         def utcnow(cls):
@@ -55,6 +55,7 @@ def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy
         db.commit()
         historical_token = build_card_verification_token(existing.id, organization.id, 27314, 2027)
 
+        oro_diagonale_clock("2026-12-31T22:59:59+00:00")
         result = integration_issuer.issue_member_from_integration(db, integration_issuer.IssueMemberCommand(
             org_id=organization.id, external_customer_id=f"new-{suffix}", email=f"new-{suffix}@example.test",
             first_name="Giulia", last_name="Bianchi", send_email=False,
@@ -66,11 +67,20 @@ def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy
         assert db.get(Member, existing.id).card_design_variant is None
 
         request = Request({"type": "http", "scheme": "https", "server": ("example.test", 443), "headers": []})
+        new_path = f"/api/cards/{result.card_verification_token}"
+        assert standard_card_design_variant(organization, 2027) is None
+        assert _serialize_member_profile(request, issued)["card_design_variant"] is None
+        before_launch = client.get(new_path + "/image.png")
+        with Image.open(BytesIO(before_launch.content)) as image:
+            assert image.size == (856, 540)
+        assert new_path + "/image.png" not in client.get(new_path + "/download").text
+
+        oro_diagonale_clock("2026-12-31T23:00:00+00:00")
+        assert standard_card_design_variant(organization, 2027) == ORO_DIAGONALE_2027
         profile = _serialize_member_profile(request, issued)
         assert profile["card_design_variant"] == profile["card"]["card_design_variant"] == ORO_DIAGONALE_2027
         assert _serialize_member_profile(request, existing)["card_design_variant"] is None
 
-        new_path = f"/api/cards/{result.card_verification_token}"
         old_path = f"/api/cards/{historical_token}"
         new_front = client.get(new_path + "/image.png")
         old_front = client.get(old_path + "/image.png")

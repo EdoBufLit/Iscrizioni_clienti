@@ -3,6 +3,7 @@ import { ASSONAM_LOGO_SRC, getCurrentCardYearLabel } from "../../lib/brand";
 import { DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
 import { buildMemberCardQrImageUrl } from "../../lib/memberCardQr";
 import { formatMemberDate } from "../../lib/memberDates";
+import { hasAnnualEditionStarted } from "../../themes/annualEdition";
 import { DedicatedAssociationCardBack, DedicatedAssociationCardFront } from "./DedicatedAssociationCardArtwork";
 import { GoldenAgeCardBack, GoldenAgeCardFront } from "./GoldenAgeCardArtwork";
 import { OroDiagonaleCardFront } from "./OroDiagonaleCardArtwork";
@@ -134,7 +135,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
   const organizationLogoUrl = toSafeText(cardData.organizationLogoUrl);
   const isDedicated = cardData.cardDesignVariant === DEDICATED_ASSOCIATION;
   const isOasi2Card = !isDedicated && ["oasi-2", "golden-age-club"].includes(organizationSlug);
-  const isOroDiagonale = !isOasi2Card && cardData.cardDesignVariant === ORO_DIAGONALE_2027;
+  const isOroDiagonale = !isOasi2Card && cardData.cardDesignVariant === ORO_DIAGONALE_2027 && hasAnnualEditionStarted();
   const organizationLabel = clubDisplayName !== EMPTY ? clubDisplayName : organizationName;
   const cardNumber = toDisplayCardNumber(cardData.cardNumber);
   const cardYear = toDisplayYear(cardData.cardYear) || getCurrentCardYearLabel();

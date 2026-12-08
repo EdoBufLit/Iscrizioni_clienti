@@ -29,7 +29,13 @@ from app.services.accounting import (
     resolve_accounting_share_link,
 )
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
-from app.services.card_design import DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, organization_card_style, resolve_card_design_variant
+from app.services.card_design import (
+    DEDICATED_ASSOCIATION,
+    ORO_DIAGONALE_2027,
+    is_2027_card_edition_active,
+    organization_card_style,
+    resolve_card_design_variant,
+)
 from app.services.card_verification import (
     SHORT_CARD_VERIFICATION_PATH,
     CardVerificationPayload,
@@ -111,6 +117,15 @@ def _display_card_number(number, payload):
     return format_card_number_label(number, namespace) if namespace == PAPER_CARD_NAMESPACE else number
 _PLATFORM_STATS_CACHE_TTL_SECONDS = 60.0
 _platform_stats_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
+_ANNUAL_EDITION_YEAR = 2027
+_ANNUAL_EDITION_ARTWORK_FILENAMES = frozenset({
+    "artwork.webp",
+    "login.webp",
+    "login-mobile.webp",
+    "banner.webp",
+    "pattern.webp",
+})
+_ANNUAL_EDITION_CACHE_HEADERS = {"Cache-Control": "no-store"}
 _TITLE_TAG_RE = re.compile(r"<title>.*?</title>", flags=re.IGNORECASE | re.DOTALL)
 _CHARSET_META_RE = re.compile(
     r"<meta[^>]+charset=[\"']?[^\"'>\s]+[\"']?[^>]*>",
@@ -462,6 +477,41 @@ def api_capabilities():
         "affiliationVideoEnabled": bool(settings.AFFILIATION_VIDEO_ENABLED),
         "videoWorkerEnabled": raw_worker.strip().lower() in {"1", "true", "yes", "on"},
     }
+
+
+def _published_annual_edition_artwork_dir() -> Path | None:
+    if not is_2027_card_edition_active():
+        return None
+    artwork_dir = Path(settings.APP_DATA_DIR) / "annual-artwork" / str(_ANNUAL_EDITION_YEAR)
+    if all((artwork_dir / filename).is_file() for filename in _ANNUAL_EDITION_ARTWORK_FILENAMES):
+        return artwork_dir
+    return None
+
+
+@router.get("/api/public/annual-edition")
+def api_public_annual_edition(response: Response):
+    response.headers.update(_ANNUAL_EDITION_CACHE_HEADERS)
+    return {
+        "year": _ANNUAL_EDITION_YEAR,
+        "active": _published_annual_edition_artwork_dir() is not None,
+    }
+
+
+@router.api_route("/api/public/annual-edition/artwork/{filename}", methods=["GET", "HEAD"])
+def api_public_annual_edition_artwork(filename: str):
+    if filename in _ANNUAL_EDITION_ARTWORK_FILENAMES:
+        artwork_dir = _published_annual_edition_artwork_dir()
+        if artwork_dir is not None:
+            return FileResponse(
+                artwork_dir / filename,
+                media_type="image/webp",
+                headers=_ANNUAL_EDITION_CACHE_HEADERS,
+            )
+    raise HTTPException(
+        status_code=404,
+        detail="Annual edition artwork not found",
+        headers=_ANNUAL_EDITION_CACHE_HEADERS,
+    )
 
 
 @router.get("/api/municipalities")

@@ -2,6 +2,7 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchOrganizations, type OrganizationListItem } from "../lib/api";
 import { applySeo } from "../lib/seo";
+import { AnnualEditionPattern } from "../components/theme/AnnualEditionBanner";
 
 const DEBOUNCE_MS = 280;
 
@@ -46,16 +47,19 @@ const Associazioni = () => {
         <div className="surface-strong overflow-hidden">
           
           <div className="p-6 md:p-10 border-b border-slate-200">
-            <div className="max-w-3xl">
-              <div className="associations-hero-icon inline-flex items-center justify-center w-12 h-12 rounded-lg bg-brand/10 text-brand mb-5">
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
+            <div className="associations-annual-header">
+              <div className="max-w-3xl">
+                <div className="associations-hero-icon inline-flex items-center justify-center w-12 h-12 rounded-lg bg-brand/10 text-brand mb-5">
+                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                  </svg>
+                </div>
+                <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Trova la tua associazione</h1>
+                <p className="text-lg text-slate-600 max-w-2xl leading-relaxed">
+                  Cerca l'associazione a cui vuoi iscriverti, consulta i dettagli e procedi con il tesseramento in modo semplice e veloce.
+                </p>
               </div>
-              <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Trova la tua associazione</h1>
-              <p className="text-lg text-slate-600 max-w-2xl leading-relaxed">
-                Cerca l'associazione a cui vuoi iscriverti, consulta i dettagli e procedi con il tesseramento in modo semplice e veloce.
-              </p>
+              <AnnualEditionPattern />
             </div>
 
             <div className="mt-10 max-w-2xl relative">

@@ -13,6 +13,8 @@ import {
 } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
+import { hasAnnualEditionStarted } from "../../themes/annualEdition";
+import { usePublicAnnualEdition } from "../../themes/usePublicAnnualEdition";
 import { useOrgAdmin } from "./OrgAdminLayout";
 import CardMembershipRules from "./components/cards/CardMembershipRules";
 import CardReplenishmentSheet from "./components/cards/CardReplenishmentSheet";
@@ -20,6 +22,7 @@ import "./OrgAdminCards.css";
 
 const CardDesignEditor = lazy(() => import("./components/cards/CardDesignEditor"));
 const CardOrdersPanel = lazy(() => import("./components/cards/CardOrdersPanel"));
+const AnnualCardDesignLab = /* @__PURE__ */ lazy(() => import("./components/cards/annual/AnnualCardDesignLab"));
 type CardsTab = "stock" | "history" | "design";
 const tabs: Array<{id: CardsTab; label: string; short: string}> = [
   {id: "stock", label: "Stato e magazzino", short: "Magazzino"},
@@ -104,11 +107,16 @@ export default function OrgAdminCards() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [rulesSaving, setRulesSaving] = useState(false);
   const [designSaving, setDesignSaving] = useState(false);
+  const [showAnnualPreviews, setShowAnnualPreviews] = useState(false);
   const rulesLock = useRef(false);
   const designLock = useRef(false);
   const [rulesError, setRulesError] = useState("");
   const [designError, setDesignError] = useState("");
-  const standard2027Preview = settings?.standard_card_design_variant === ORO_DIAGONALE_2027
+  const annualEditionStarted = hasAnnualEditionStarted();
+  const publicAnnualEdition = usePublicAnnualEdition();
+  const annualPreviewsAvailable = publicAnnualEdition
+    || (import.meta.env.DEV && import.meta.env.VITE_ANNUAL_CARD_DESIGN_PREVIEW === "true");
+  const standard2027Preview = annualEditionStarted && settings?.standard_card_design_variant === ORO_DIAGONALE_2027
     && !logoFile
     && cardStylesMatch(styleDraft, normalizeCardStyle(settings.card_style));
 
@@ -269,6 +277,15 @@ export default function OrgAdminCards() {
     <section role="tabpanel" id="cards-panel-design" aria-labelledby="cards-tab-design" hidden={activeTab !== "design"} className="cards-tab-content" tabIndex={0}>{visited.has("design") && <>
       {settingsLoading && !settings && <p role="status">Caricamento configurazione…</p>}
       {settingsLoadError && <div role="alert" className="cards-load-error"><span>{settingsLoadError}</span><button type="button" onClick={() => void loadSettings()}>Riprova configurazione</button></div>}
+      {settings && annualPreviewsAvailable && <div>
+        <button type="button" className="btn-ghost" aria-expanded={showAnnualPreviews} aria-controls="annual-card-design-previews"
+          onClick={() => setShowAnnualPreviews(value => !value)}>Anteprime sperimentali</button>
+        <div id="annual-card-design-previews" hidden={!showAnnualPreviews} className="mt-3">
+          {showAnnualPreviews && <Suspense fallback={<p role="status">Caricamento anteprime…</p>}>
+            <AnnualCardDesignLab style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} />
+          </Suspense>}
+        </div>
+      </div>}
       {settings && <><Suspense fallback={<p role="status">Caricamento anteprima…</p>}><CardDesignEditor style={styleDraft} logoUrl={logoPreview} orgName={admin?.organization?.name} orgSlug={admin?.organization?.slug} locked={Boolean(settings.card_style_locked)} standard2027Preview={standard2027Preview} dedicated={settings.standard_card_design_variant === DEDICATED_ASSOCIATION} saving={designSaving || rulesSaving} error={designError} onChange={(key, value) => setStyleDraft(current => ({...current, [key]: value}))} onLogoFileChange={setLogoFile} onSubmit={handleDesignSubmit} /></Suspense><CardMembershipRules settings={settings} saving={rulesSaving || designSaving} error={rulesError} onSubmit={handleRulesSubmit} /></>}
     </>}</section>
     <CardReplenishmentSheet open={sheetOpen} capability={capability} loading={capabilityLoading} onClose={closeSheet} onCreated={onReplenishmentCreated} />

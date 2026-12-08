@@ -349,7 +349,7 @@ def test_google_wallet_barcode_and_verify_action_share_a_compact_card_url(db, mo
     assert len(barcode["value"]) < len(legacy_url)
 
 
-def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, monkeypatch):
+def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, monkeypatch, oro_diagonale_clock):
     from app.services.card_design import ORO_DIAGONALE_2027
     from app.services.card_verification import parse_card_verification_token
     from app.services.google_wallet_sync import snapshot_wallet_member
@@ -360,7 +360,14 @@ def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, mon
     member.card_design_variant = ORO_DIAGONALE_2027
     db.commit()
     options = dict(class_id="issuer.members", object_id="issuer.demo")
+    oro_diagonale_clock("2026-12-31T22:59:59+00:00")
+    before_launch = _build_generic_object_payload(member=snapshot_wallet_member(db, member), **options)
+    assert before_launch["hexBackgroundColor"] == "#0B3C75"
+    assert "/legacy-logo/" in before_launch["logo"]["sourceUri"]["uri"]
+
+    oro_diagonale_clock("2026-12-31T23:00:00+00:00")
     standard = _build_generic_object_payload(member=snapshot_wallet_member(db, member), **options)
+    assert standard["barcode"] == before_launch["barcode"]
     assert standard["hexBackgroundColor"] == "#F7ECDB"
     assert standard["logo"] is None
     assert "/oro-hero/" in standard["heroImage"]["sourceUri"]["uri"]
@@ -390,7 +397,7 @@ def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, mon
     assert custom["barcode"] == standard["barcode"]
 
 
-def test_wallet_admin_preview_and_google_asset_reset_use_the_inherited_design(client, db):
+def test_wallet_admin_preview_and_google_asset_reset_use_the_inherited_design(client, db, oro_diagonale_clock):
     from datetime import timedelta
 
     from app.models import AdminRole, AdminUser, OrgAdminToken

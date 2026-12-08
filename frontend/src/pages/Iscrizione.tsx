@@ -34,6 +34,7 @@ import { publicUploadHint, validatePublicDocumentUpload } from "../lib/uploadVal
 import Skeleton from "../components/ui/Skeleton";
 import AppleWalletButton, { appleWalletDownloadPath } from "../components/cards/AppleWalletButton";
 import { useUnsavedChangesGuard } from "../components/ui/UnsavedChangesProvider";
+import { AnnualEditionPattern } from "../components/theme/AnnualEditionBanner";
 import PublicRenewal from "./PublicRenewal";
 
 const MEMBER_PASSWORD_MIN_LENGTH = 8;
@@ -1236,6 +1237,7 @@ const Iscrizione = () => {
             <p className="mx-auto mt-4 max-w-3xl text-base leading-7 text-[var(--theme-text-muted)] sm:mt-5 sm:text-lg">
               Compila i dati, aggiungi i documenti e controlla il riepilogo prima di inviare.
             </p>
+            <AnnualEditionPattern className="signup-annual-pattern" />
             {step === 1 && renewalLaunchAvailable() ? (
               <button type="button" className="btn-secondary mt-4" onClick={() => setRenewalMode(true)}>
                 Già socio? Rinnova la tessera

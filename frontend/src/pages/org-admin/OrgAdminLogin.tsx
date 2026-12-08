@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { requestOrgAdminMagicLink, fetchWhoAmI, verifyOrgAdminCode } from "../../lib/api";
+import { useAnnualPlatformPreviewEnabled } from "../../lib/annualPlatformPreview";
 import OrgAdminMfaChallenge from "./components/OrgAdminMfaChallenge";
 import { safeOrgAdminNext } from "../../lib/orgAdminNavigation";
 
@@ -68,8 +69,8 @@ const OrgAdminLogin = () => {
     }
   };
 
-  const imagePanel = (
-    <div className="auth-media hidden md:block">
+  const imagePanel = useAnnualPlatformPreviewEnabled() ? null : (
+    <div className="auth-media annual-auth-legacy-decoration hidden md:block">
       <img
         src={`${import.meta.env.BASE_URL}studio-commercialista_800x504.jpg`}
         alt=""
@@ -99,7 +100,7 @@ const OrgAdminLogin = () => {
       <section className="auth-page auth-page--standalone">
         <div className="container-shell w-full">
           <div className="auth-shell mx-auto grid max-w-4xl md:grid-cols-2">
-            <div className="flex items-center px-6 py-10 sm:px-10">
+            <div className="annual-auth-legacy-wrap flex items-center px-6 py-10 sm:px-10">
               <OrgAdminMfaChallenge
                 challenge={mfaChallenge}
                 nextPath={nextPath ?? undefined}
@@ -119,7 +120,7 @@ const OrgAdminLogin = () => {
         <div className="container-shell w-full">
           <div className="auth-shell mx-auto grid max-w-4xl md:grid-cols-2">
             <div className="auth-panel flex flex-col justify-center px-8 py-12 sm:px-12">
-              <div className="flex items-center gap-3">
+              <div className="annual-auth-legacy-brand flex items-center gap-3">
                 <img
                   src={`${import.meta.env.BASE_URL}logo-transparent.png`}
                   alt="ASSO.N.A.M."
@@ -132,13 +133,14 @@ const OrgAdminLogin = () => {
               </div>
               <div className="mt-10">
                 <svg
-                  className="h-10 w-10 text-brand/80"
+                  className="annual-auth-legacy-decoration h-10 w-10 text-brand/80"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.5}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  aria-hidden="true"
                 >
                   <path d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
                 </svg>
@@ -201,7 +203,7 @@ const OrgAdminLogin = () => {
       <div className="container-shell w-full">
         <div className="auth-shell mx-auto grid max-w-4xl md:grid-cols-2">
           <div className="auth-panel flex flex-col justify-center px-8 py-12 sm:px-12">
-            <div className="flex items-center gap-3">
+            <div className="annual-auth-legacy-brand flex items-center gap-3">
               <img
                 src={`${import.meta.env.BASE_URL}logo-transparent.png`}
                 alt="ASSO.N.A.M."

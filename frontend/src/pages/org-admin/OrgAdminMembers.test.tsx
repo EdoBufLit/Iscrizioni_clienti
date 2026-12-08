@@ -179,7 +179,10 @@ describe("OrgAdminMembers search", () => {
       ...member(42 + index, index === 0 ? "Cristian Collaudo" : `Richiesta Numero ${index}`, "exact"),
       status: "PENDING", workflow_status: workflow, is_active: false, card_no: null, card_number: null,
     }));
-    mocks.fetchMetrics.mockResolvedValue({ members_count: 3, active_members_count: 0, pending_requests_count: 3 });
+    mocks.fetchMetrics.mockResolvedValue({
+      members_count: 3, active_members_count: 0, pending_requests_count: 3,
+      cards_remaining: 0, cards_used: 3, cards_total: 3,
+    });
     mocks.fetchMembers.mockImplementation(async ({ status }) => response(...pendingMembers.filter(item => status === "pending" || item.workflow_status === status)));
     render(<MemoryRouter initialEntries={["/org-admin"]}><Routes>
       <Route path="/org-admin" element={<OrgAdminDashboard />} />
@@ -187,6 +190,18 @@ describe("OrgAdminMembers search", () => {
     </Routes></MemoryRouter>);
     const requests = await screen.findByRole("link", { name: /Richieste in verifica/ });
     expect(within(requests).getByText("3")).toBeInTheDocument();
+    const indicators = within(screen.getByRole("group", { name: "Indicatori operativi" }));
+    expect(indicators.getByText("Nessuna tessera disponibile.")).toBeInTheDocument();
+    expect(indicators.getByText("3 usate / 3 totali")).toBeInTheDocument();
+    expect(indicators.queryByRole("link", { name: /Soci attivi/ })).not.toBeInTheDocument();
+    expect(indicators.getByRole("link", { name: /Documenti da rivedere/ })).toHaveAttribute(
+      "href", "/org-admin/soci?status=review&docs=pending&review=documents",
+    );
+    const check = screen.getByRole("checkbox", { name: "Configurazione associazione" });
+    expect(check).toHaveAccessibleDescription(/statuto/);
+    fireEvent.click(check);
+    expect(check).toBeChecked();
+    expect(screen.getByText("1 di 4 completati")).toBeInTheDocument();
     fireEvent.click(requests);
     expect(await screen.findByRole("row", { name: /Cristian Collaudo/ })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Richiesta Numero 1/ })).toBeInTheDocument();

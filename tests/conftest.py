@@ -4,6 +4,7 @@ Sets DATABASE_URL to a local test file *before* any app module is imported,
 so that the SQLAlchemy engine connects to the right database.
 """
 
+from datetime import datetime
 import os
 from pathlib import Path
 import tempfile
@@ -76,6 +77,25 @@ def drain_email_outbox():
         return drain_outbox_for_tests()
 
     return _drain
+
+
+@pytest.fixture
+def oro_diagonale_clock(monkeypatch):
+    from app.services import card_design
+
+    now = datetime.fromisoformat("2026-12-31T23:00:00+00:00")
+
+    class CardDesignClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    def set_time(value):
+        nonlocal now
+        now = datetime.fromisoformat(value)
+
+    monkeypatch.setattr(card_design, "datetime", CardDesignClock)
+    return set_time
 
 
 @pytest.fixture(autouse=True)

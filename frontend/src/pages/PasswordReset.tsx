@@ -75,7 +75,7 @@ const PasswordReset = () => {
       <section className="auth-page" data-reveal="fade-up">
         <div className="container-shell w-full">
           <div className="auth-shell mx-auto max-w-3xl p-8 md:p-10">
-            <p className="section-title">Area riservata</p>
+            <p className="section-title annual-auth-legacy-brand">Area riservata</p>
             <h1 className="auth-title text-3xl font-semibold tracking-tight">
               {completed ? "Password aggiornata" : "Controlla la tua email"}
             </h1>
@@ -108,7 +108,7 @@ const PasswordReset = () => {
     <section className="auth-page" data-reveal="fade-up">
       <div className="container-shell w-full">
         <div className="auth-shell mx-auto max-w-3xl p-8 md:p-10">
-          <p className="section-title">Area riservata</p>
+          <p className="section-title annual-auth-legacy-brand">Area riservata</p>
           <h1 className="auth-title text-3xl font-semibold tracking-tight">
             {isConfirmMode ? "Scegli una nuova password" : "Recupera password"}
           </h1>

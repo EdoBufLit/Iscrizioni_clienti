@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemberCardPreview } from "./MemberCardPreview";
 
 const cardData = {
@@ -11,8 +11,12 @@ const cardData = {
 };
 const approvedFront = '[data-card-design-variant="oro-diagonale-2027"]';
 
+afterEach(() => vi.useRealTimers());
+
 describe("Anteprima tessera socio", () => {
   it("usa il fronte approvato con i dati assegnati e conserva il QR sul retro", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     const { container } = render(<MemberCardPreview cardData={{ ...cardData, cardDesignVariant: "oro-diagonale-2027" }} />);
     const front = container.querySelector(approvedFront);
     expect(front?.querySelector("image")).toHaveAttribute("href", "/card-art/oro-diagonale-2027.png");
@@ -22,6 +26,14 @@ describe("Anteprima tessera socio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));
     expect(screen.getByRole("button", { name: "Mostra il fronte della tessera" })).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector(".member-card-face-back img")).toHaveAttribute("src", "/api/cards/signed-token/qr.png");
+  });
+
+  it("mostra il fronte precedente se il dispositivo ha già ricevuto la variante prima del lancio", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T22:59:59Z"));
+    const { container } = render(<MemberCardPreview cardData={{ ...cardData, cardDesignVariant: "oro-diagonale-2027" }} />);
+    expect(container.querySelector(approvedFront)).not.toBeInTheDocument();
+    expect(container.querySelector(".member-card-face-front")).toHaveTextContent("Giulia Bianchi");
   });
 
   it("mantiene il fronte esistente per le tessere senza variante anche nell’annualità 2027", () => {

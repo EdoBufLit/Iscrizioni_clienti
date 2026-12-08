@@ -2,9 +2,11 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchWhoAmI, loginWithPassword, requestMagicLink } from "../lib/api";
 import { applySeo } from "../lib/seo";
+import { useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
 
 const Login = () => {
   const navigate = useNavigate();
+  const annualPreview = useAnnualPlatformPreviewEnabled();
   const [searchParams] = useSearchParams();
   const personalLogin = searchParams.get("personal") === "1";
   const [email, setEmail] = useState("");
@@ -84,7 +86,7 @@ const Login = () => {
       <section className="auth-page" data-reveal="fade-up">
         <div className="container-shell w-full">
           <div className="auth-shell mx-auto max-w-3xl p-8 md:p-10">
-            <p className="section-title">Area riservata</p>
+            {!annualPreview && <p className="section-title">Area riservata</p>}
             <h1 ref={sentHeadingRef} className="auth-title text-3xl font-semibold tracking-tight" tabIndex={-1}>Controlla la tua email</h1>
             <p className="auth-copy mt-5 max-w-2xl text-sm leading-7" role="status">
               Se l'indirizzo è associato a un account, riceverai un link di accesso sicuro entro
@@ -113,17 +115,21 @@ const Login = () => {
       <div className="container-shell w-full">
         <div className="auth-shell mx-auto grid max-w-5xl md:grid-cols-2">
           <div className="auth-panel p-8 md:p-10">
-            <p className="section-title">Area riservata</p>
-            <h1 className="auth-title text-3xl font-semibold tracking-tight">Accedi al portale soci</h1>
-            <p className="auth-copy mt-4 text-sm leading-7">
-              Inserisci le credenziali oppure richiedi un link di accesso via email.
+            {!annualPreview && <p className="section-title">Area riservata</p>}
+            <h1 className="auth-title text-3xl font-semibold tracking-tight">
+              {annualPreview ? (mode === "password" ? "Bentornato." : "Accedi senza password") : "Accedi al portale soci"}
+            </h1>
+            <p className="auth-copy login-description mt-4 text-sm leading-7">
+              {annualPreview
+                ? (mode === "password" ? "Accedi alla tua area riservata." : "Ricevi un link di accesso al tuo indirizzo email.")
+                : "Inserisci le credenziali oppure richiedi un link di accesso via email."}
             </p>
 
             {error ? (
               <div id="login-error" className="auth-alert mt-6 px-4 py-3 text-sm" role="alert">{error}</div>
             ) : null}
 
-            <form className="mt-7 space-y-4" onSubmit={handleSubmit} aria-describedby={error ? "login-error" : undefined}>
+            <form className="login-form mt-7 space-y-4" onSubmit={handleSubmit} aria-describedby={error ? "login-error" : undefined}>
               <div>
                 <label htmlFor="login-email" className="auth-label text-sm font-semibold">
                   Email
@@ -173,13 +179,13 @@ const Login = () => {
               </button>
             </form>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="login-secondary mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
               <button
                 className="auth-link inline-flex min-h-11 items-center text-sm font-semibold"
                 type="button"
                 onClick={() => setMode(mode === "password" ? "magic" : "password")}
               >
-                {mode === "password" ? "Usa link via email" : "Usa password"}
+                {annualPreview && mode === "password" ? "Accedi senza password" : mode === "password" ? "Usa link via email" : "Usa password"}
               </button>
               {mode === "password" ? (
                 <button
@@ -197,7 +203,13 @@ const Login = () => {
               ) : null}
             </div>
 
-            <div className="auth-divider auth-copy mt-6 border-t pt-4 text-xs">
+            {annualPreview ? <details className="annual-auth__admin-links">
+              <summary>Accesso amministratori</summary>
+              <nav aria-label="Accessi amministrativi">
+                <Link className="auth-link" to="/org-admin/login">Admin Associazione</Link>
+                <Link className="auth-link" to="/super-admin/login">Super Admin</Link>
+              </nav>
+            </details> : <div className="auth-divider auth-copy mt-6 border-t pt-4 text-xs">
               Accessi amministrativi:{" "}
               <Link className="auth-link font-semibold" to="/super-admin/login">
                 Super Admin
@@ -206,10 +218,10 @@ const Login = () => {
               <Link className="auth-link font-semibold" to="/org-admin/login">
                 Admin Associazione
               </Link>
-            </div>
+            </div>}
           </div>
 
-          <div className="auth-media hidden min-h-[24rem] md:block">
+          {!annualPreview && <div className="auth-media hidden min-h-[24rem] md:block">
             <img
               src={`${import.meta.env.BASE_URL}studio-commercialista_800x504.jpg`}
               alt=""
@@ -226,7 +238,7 @@ const Login = () => {
                 Stato pratica, documenti e tessera disponibili in un ambiente unico.
               </p>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </section>

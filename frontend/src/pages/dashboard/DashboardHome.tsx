@@ -8,6 +8,7 @@ import {
 } from "../../components/cards/MemberCardPreview";
 import { readCachedApi, subscribeApiCache } from "../../lib/swrCache";
 import Skeleton from "../../components/ui/Skeleton";
+import { AnnualEditionBanner } from "../../components/theme/AnnualEditionBanner";
 import AppleWalletButton, { MEMBER_APPLE_WALLET_PATH } from "../../components/cards/AppleWalletButton";
 import MemberOnboardingTimeline from "./MemberOnboardingTimeline";
 import TemporaryMembershipPanel from "./TemporaryMembershipPanel";
@@ -342,6 +343,8 @@ const DashboardHome = () => {
           {!offline && renewalError ? <p className="member-home__error" role="alert">{renewalError}</p> : null}
           {["pending_docs", "pending_verification", "pending_cards"].includes(user.status) ? <MemberOnboardingTimeline user={user} /> : null}
           {!offline && !validCard ? <TemporaryMembershipPanel onIssued={reloadProfile} /> : null}
+
+          {!offline && <AnnualEditionBanner />}
 
           {!offline && notifications.length ? (
             <section className="surface member-home__notifications" aria-labelledby="member-notifications-title">

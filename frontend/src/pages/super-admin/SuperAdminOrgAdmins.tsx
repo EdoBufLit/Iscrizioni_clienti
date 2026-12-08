@@ -13,6 +13,7 @@ import {
   type SuperAdminProfile,
 } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
+import { AnnualEditionBanner } from "../../components/theme/AnnualEditionBanner";
 import CreateOrgAdminForm from "./components/CreateOrgAdminForm";
 import {
   SuperAdminActionButton,
@@ -205,6 +206,8 @@ const SuperAdminOrgAdmins = () => {
       </section>
 
       <CreateOrgAdminForm orgs={orgs} onCreate={handleCreate} />
+
+      <AnnualEditionBanner />
 
       <SuperAdminToolbar>
         <div className="sa-toolbar__row">

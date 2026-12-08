@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Layout from "./Layout";
 
 const animations = vi.hoisted(() => ({
@@ -41,6 +41,7 @@ function showPage(path: string) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("VITE_ANNUAL_PLATFORM_PREVIEW", "false");
   vi.clearAllMocks();
   animations.set.mockImplementation(assertMountedTargets);
   animations.to.mockImplementation(assertMountedTargets);
@@ -50,6 +51,10 @@ beforeEach(() => {
     matches: query === "(prefers-reduced-motion: reduce)", media: query,
     addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(),
   })) });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("Layout: animazioni soltanto sugli elementi presenti", () => {
@@ -87,5 +92,34 @@ describe("Layout: animazioni soltanto sugli elementi presenti", () => {
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(animations.set).toHaveBeenCalledTimes(previousCalls);
     expect(animations.timeline).not.toHaveBeenCalled();
+  });
+});
+
+describe("Identità annuale nelle schermate di accesso", () => {
+  it("con flag spento mantiene la pagina di accesso nel layout pubblico", async () => {
+    showPage("/login");
+
+    expect(await screen.findByRole("banner")).toHaveClass("public-header");
+    expect(screen.queryByRole("complementary", { name: "Edizione 2027" })).not.toBeInTheDocument();
+  });
+
+  it("usa la cornice con artwork sul recupero e torna al layout pubblico su Contatti", async () => {
+    vi.stubEnv("VITE_ANNUAL_PLATFORM_PREVIEW", "true");
+    showPage("/recupera-password");
+
+    const header = within(await screen.findByRole("banner"));
+    expect(header.getByRole("link", { name: "ASSO.N.A.M. · Home" })).toHaveAttribute("href", "/");
+    expect(header.getByRole("button", { name: "Cambia tema" })).toBeVisible();
+    const artwork = screen.getByRole("complementary", { name: "Edizione 2027" });
+    expect(within(artwork).getByText("Connessioni.")).toBeVisible();
+    expect(within(artwork).getByText("Strade diverse. Un futuro comune.")).toBeVisible();
+    expect(artwork.querySelector("picture img")).toHaveAttribute("src", expect.stringContaining("login.webp"));
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Apri pagina pubblica" }));
+    expect(await screen.findByRole("banner")).toHaveClass("public-header");
+    expect(screen.getByLabelText("Pagina corrente")).toHaveTextContent("/contatti");
+    expect(screen.queryByRole("complementary", { name: "Edizione 2027" })).not.toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 });

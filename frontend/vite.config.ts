@@ -153,6 +153,10 @@ export default defineConfig(({ mode }) => ({
         target: "http://localhost:8000",
         changeOrigin: true,
       },
+      "/q/": {
+        target: "http://localhost:8000",
+        changeOrigin: true,
+      },
       "/member": {
         target: "http://localhost:8000",
         changeOrigin: true,
