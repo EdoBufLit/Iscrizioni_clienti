@@ -1054,7 +1054,7 @@ def get_organization_statute(slug: str, db: Session = Depends(get_db)):
 
 _STATIC_PAGES = [
     ("/", "1.0", "weekly"),
-    ("/servizi", "0.8", "monthly"),
+    ("/affiliazione", "0.8", "monthly"),
     ("/associazioni", "0.9", "weekly"),
     ("/contatti", "0.7", "monthly"),
     ("/privacy", "0.3", "yearly"),
@@ -1069,6 +1069,8 @@ def sitemap_xml(db: Session = Depends(get_db)):
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ]
     for path, priority, freq in _STATIC_PAGES:
+        if path == "/affiliazione" and not settings.AFFILIAZIONE_ENABLED:
+            continue
         lines.append(
             f"  <url><loc>{base}{path}</loc>"
             f"<priority>{priority}</priority>"

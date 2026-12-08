@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reservePublicRouteReload } from "../lib/publicRouteRecovery";
 
 type Props = { children: ReactNode };
 type State = { hasError: boolean; error: Error | null; resetKey: number };
@@ -11,6 +12,11 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    if (import.meta.env.PROD && reservePublicRouteReload(error)) {
+      window.location.reload();
+      return;
+    }
+
     console.error(
       "[ErrorBoundary]",
       error.name,

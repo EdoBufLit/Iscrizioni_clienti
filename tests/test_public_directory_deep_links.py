@@ -1,5 +1,7 @@
 from datetime import datetime
+from urllib.parse import urlparse
 from uuid import uuid4
+from xml.etree import ElementTree
 
 import pytest
 from app.db import SessionLocal
@@ -29,3 +31,17 @@ def test_organization_deep_link_serves_spa_only_for_public_clubs(client, monkeyp
         assert 'location' not in response.headers
     else:
         assert response.status_code == 307 and response.headers['location'] == '/associazioni'
+
+
+@pytest.mark.parametrize("affiliation_enabled", [False, True])
+def test_sitemap_lists_affiliation_only_when_available(client, monkeypatch, affiliation_enabled):
+    monkeypatch.setattr(public.settings, "AFFILIAZIONE_ENABLED", affiliation_enabled)
+
+    response = client.get("/sitemap.xml")
+
+    assert response.status_code == 200
+    nodes = ElementTree.fromstring(response.content).findall(".//{*}loc")
+    paths = {urlparse(node.text).path for node in nodes}
+    assert "/associazioni" in paths
+    assert ("/affiliazione" in paths) is affiliation_enabled
+    assert "/servizi" not in paths

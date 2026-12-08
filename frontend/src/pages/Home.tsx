@@ -10,6 +10,7 @@ import { fetchPlatformStats, type PlatformStats } from "../lib/api";
 import MemberCardPreview from "../components/cards/MemberCardPreview";
 import ModalShell from "../components/ui/ModalShell";
 import { useStatePlatformCapabilities } from "../hooks/useStatePlatformCapabilities";
+import "./Home.css";
 
 const PublicHeroThree = lazy(() => import("../components/public/PublicHeroThree.client"));
 
@@ -183,7 +184,6 @@ const Home = () => {
   const { capabilities, loading: capabilitiesLoading } = useStatePlatformCapabilities();
   const [useWebGLScene, setUseWebGLScene] = useState(false);
   const [lowPowerDevice, setLowPowerDevice] = useState(false);
-  const [showStickyAffilia, setShowStickyAffilia] = useState(false);
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
   const [platformStats, setPlatformStats] = useState<PlatformStats>(EMPTY_PLATFORM_STATS);
   const [platformStatsLoaded, setPlatformStatsLoaded] = useState(false);
@@ -197,7 +197,7 @@ const Home = () => {
 
   useEffect(() => {
     applySeo({
-      title: "ASSONAM",
+      title: "ASSO.N.A.M.",
       description:
         "Piattaforma ASSONAM per affiliazione associazioni, iscrizioni soci e gestione area riservata.",
       canonicalPath: "/",
@@ -205,7 +205,7 @@ const Home = () => {
         {
           "@context": "https://schema.org",
           "@type": "Organization",
-          name: "ASSONAM - Associazione Nazionale Arti e Mestieri",
+          name: "ASSO.N.A.M. - Associazione Nazionale Arti e Mestieri",
           url: "https://assonam.it",
           logo: "https://assonam.it/logo.jpg",
           address: {
@@ -242,18 +242,6 @@ const Home = () => {
       window.removeEventListener("resize", evaluateScene);
       media.removeEventListener("change", evaluateScene);
     };
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const onScroll = () => {
-      setShowStickyAffilia(window.scrollY > 300);
-    };
-
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -409,10 +397,6 @@ const Home = () => {
     trackUiEvent("click_affiliazione_cta_hero", { source });
   };
 
-  const handleAffiliaStickyClick = () => {
-    trackUiEvent("click_affiliazione_cta_sticky", { source: "sticky_home" });
-  };
-
   const platformStatCards = [
     { key: "organizations", label: "Associazioni affiliate", value: animatedStats.organizations },
     { key: "members", label: "Soci registrati", value: animatedStats.members },
@@ -458,7 +442,7 @@ const Home = () => {
               ) : null}
               <div className="relative z-10">
                 <p className="mb-5 text-sm font-semibold text-brand" data-hero-eyebrow>
-                  ASSONAM · Accesso rapido
+                  ASSO.N.A.M. · Accesso rapido
                 </p>
                 <h1 data-hero-line className="text-4xl md:text-5xl lg:text-6xl font-bold text-slate-900 leading-[1.12]">
                   La piattaforma digitale per <span className="text-brand">associazioni e soci</span>
@@ -472,11 +456,12 @@ const Home = () => {
             <div className="mt-10 mx-auto flex max-w-md flex-col items-center justify-center gap-4" data-hero-meta>
               {affiliazioneEnabled ? (
                 <Link
-                  className="btn-primary w-full px-8"
+                  className="home-affiliation-cta w-full"
                   to="/affiliazione"
                   onClick={() => handleAffiliaHeroClick("hero_desktop_primary")}
                 >
                   Affilia la tua associazione
+                  <span className="home-affiliation-cta__arrow" aria-hidden="true">→</span>
                 </Link>
               ) : null}
             </div>
@@ -671,21 +656,20 @@ const Home = () => {
           <div>
             <PublicFaqAccordion items={FAQ_ITEMS} />
           </div>
+          {showAffiliazioneCta && (
+            <div className="home-affiliation-closeout">
+              <Link
+                className="home-affiliation-cta"
+                to="/affiliazione"
+                onClick={() => trackUiEvent("click_affiliazione_cta_home_end")}
+              >
+                Affilia la tua associazione
+                <span className="home-affiliation-cta__arrow" aria-hidden="true">→</span>
+              </Link>
+            </div>
+          )}
         </div>
       </section>
-
-      {/* STICKY CTA */}
-      {showAffiliazioneCta && showStickyAffilia ? (
-        <div className="fixed bottom-6 left-4 right-4 z-40 flex justify-center pointer-events-none">
-          <Link
-            className="btn-primary pointer-events-auto px-6"
-            to="/affiliazione"
-            onClick={handleAffiliaStickyClick}
-          >
-            Affilia la tua associazione
-          </Link>
-        </div>
-      ) : null}
 
       {/* MODAL DEMO */}
       <ModalShell

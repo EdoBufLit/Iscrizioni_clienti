@@ -16,10 +16,13 @@ import { AnnualAuthLayout } from "./auth/AnnualAuthLayout";
 import { annualPaletteTokens, platformEdition } from "../themes/annualEdition";
 import "../themes/annualPlatform.css";
 
+const BRAND_NAME = "ASSO.N.A.M.";
+const BRAND_PAYOFF = "Associazione Nazionale Arti e Mestieri";
+
 const NAV_ITEMS = [
   { label: "Home", to: "/" },
-  { label: "Servizi", to: "/servizi" },
-  { label: "Affiliazioni", to: "/associazioni" },
+  { label: "Affiliazione", to: "/affiliazione" },
+  { label: "Associazioni", to: "/associazioni" },
   { label: "Contatti", to: "/contatti" },
 ];
 
@@ -47,7 +50,7 @@ const Layout = () => {
 
   const publicHeaderRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLImageElement>(null);
-  const payoffRef = useRef<HTMLParagraphElement>(null);
+  const payoffRef = useRef<HTMLSpanElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const headerShrinkRef = useRef(false);
@@ -261,18 +264,18 @@ const Layout = () => {
           <>
             <header className="public-header fixed top-0 left-0 right-0 z-50 transition-all" ref={publicHeaderRef}>
               <div className="container-shell public-header-inner">
-                <NavLink className="public-brand" to="/" onClick={close}>
+                <NavLink className="public-brand" to="/" aria-label={`${BRAND_NAME} · Home`} onClick={close}>
                   <img
                     ref={logoRef}
                     src={`${import.meta.env.BASE_URL}assonam-logo.svg`}
-                    alt="ASSONAM"
+                    alt=""
                     className="h-8 md:h-10 w-auto transition-transform"
                   />
                   <span>
-                    <span className="public-brand-name">ASSONAM</span>
-                    <p ref={payoffRef} className="public-brand-payoff hidden 2xl:block">
-                      Associazioni Arti e Mestieri
-                    </p>
+                    <span className="public-brand-name">{BRAND_NAME}</span>
+                    <span ref={payoffRef} className="public-brand-payoff hidden 2xl:block">
+                      {BRAND_PAYOFF}
+                    </span>
                   </span>
                 </NavLink>
 
@@ -396,9 +399,9 @@ const Layout = () => {
           <footer className="border-t border-[var(--theme-border)] bg-[var(--theme-surface-solid)] py-8">
             <div className="container-shell flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-sm font-semibold text-neutral-700">ASSO.N.A.M.</p>
+                <p className="text-sm font-semibold text-neutral-700">{BRAND_NAME}</p>
                 <p className="text-xs text-neutral-400">
-                  Associazione Nazionale Arti e Mestieri · © {new Date().getFullYear()}{" "}
+                  {BRAND_PAYOFF} · © {new Date().getFullYear()}{" "}
                   Tutti i diritti riservati.
                 </p>
               </div>
@@ -417,16 +420,16 @@ const Layout = () => {
           <footer className="public-footer">
             <div className="container-shell public-footer-grid">
               <div>
-                <p className="public-footer-brand">ASSONAM</p>
+                <p className="public-footer-brand">{BRAND_NAME}</p>
                 <p className="public-footer-copy">
-                  Associazioni Arti e Mestieri · © {new Date().getFullYear()} Tutti i
+                  {BRAND_PAYOFF} · © {new Date().getFullYear()} Tutti i
                   diritti riservati.
                 </p>
               </div>
               <div className="public-footer-links">
-                <Link to="/associazioni">Affiliazioni</Link>
+                <Link to="/affiliazione">Affiliazione</Link>
+                <Link to="/associazioni">Associazioni</Link>
                 <Link to={AFFILIATION_TERMS_PATH}>Condizioni di affiliazione</Link>
-                <Link to="/servizi">Servizi</Link>
                 <Link to="/contatti">Contatti</Link>
                 <Link to="/privacy">Privacy</Link>
               </div>

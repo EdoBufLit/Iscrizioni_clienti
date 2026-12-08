@@ -7,9 +7,14 @@ import "./index.css";
 import "./theme.css";
 import { ThemeProvider } from "./components/theme/ThemeProvider";
 import { isPerfEnabled } from "./lib/perfConfig";
+import { trackPublicRoutePreloadFailure } from "./lib/publicRouteRecovery";
 
 const router = createBrowserRouter([{ path: "*", element: <App /> }]);
 const isPublicFormRoute = window.location.pathname.startsWith("/forms/");
+
+if (import.meta.env.PROD) {
+  window.addEventListener("vite:preloadError", trackPublicRoutePreloadFailure);
+}
 
 async function releasePublicFormFromPwaCache(): Promise<boolean> {
   if (!isPublicFormRoute || !("serviceWorker" in navigator)) return false;

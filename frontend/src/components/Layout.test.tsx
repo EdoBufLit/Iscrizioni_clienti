@@ -95,6 +95,31 @@ describe("Layout: animazioni soltanto sugli elementi presenti", () => {
   });
 });
 
+describe("Navigazione pubblica ASSO.N.A.M.", () => {
+  it("distingue Affiliazione e Associazioni nella barra, nel menu mobile e nel piè di pagina", async () => {
+    showPage("/contatti");
+
+    const header = within(await screen.findByRole("banner"));
+    expect(header.getByRole("link", { name: "ASSO.N.A.M. · Home" })).toHaveTextContent("ASSO.N.A.M.");
+    expect(header.getByText("Associazione Nazionale Arti e Mestieri")).toBeInTheDocument();
+
+    const desktopMenu = header.getByRole("navigation", { name: "Navigazione principale" });
+    fireEvent.click(header.getByRole("button", { name: "Apri menu" }));
+    const mobileMenu = header.getByRole("navigation", { name: "Navigazione principale mobile" });
+    const footer = screen.getByRole("contentinfo");
+
+    for (const section of [desktopMenu, mobileMenu, footer]) {
+      const links = within(section);
+      expect(links.getByRole("link", { name: "Affiliazione" })).toHaveAttribute("href", "/affiliazione");
+      expect(links.getByRole("link", { name: "Associazioni" })).toHaveAttribute("href", "/associazioni");
+      expect(links.queryByRole("link", { name: "Servizi" })).not.toBeInTheDocument();
+    }
+
+    expect(within(footer).getByText("ASSO.N.A.M.")).toBeInTheDocument();
+    expect(within(footer).getByText(/Associazione Nazionale Arti e Mestieri/)).toBeInTheDocument();
+  });
+});
+
 describe("Identità annuale nelle schermate di accesso", () => {
   it("con flag spento mantiene la pagina di accesso nel layout pubblico", async () => {
     showPage("/login");

@@ -10,7 +10,6 @@ import { AFFILIATION_TERMS_PATH } from "./lib/affiliationTerms";
 const Layout = lazy(() => import("./components/Layout"));
 const Home = lazy(() => import("./pages/Home"));
 const Associazioni = lazy(() => import("./pages/Associazioni"));
-const Servizi = lazy(() => import("./pages/Servizi"));
 const Affiliazione = lazy(() => import("./pages/Affiliazione"));
 const AffiliazioneInfo = lazy(() => import("./pages/AffiliazioneInfo"));
 const CondizioniAffiliazione = lazy(() => import("./pages/CondizioniAffiliazione"));
@@ -110,7 +109,7 @@ const App = () => {
               />
             <Route element={<Layout />}>
               <Route index element={<Home />} />
-              <Route path="servizi" element={<Servizi />} />
+              <Route path="servizi" element={<Navigate to="/affiliazione" replace />} />
               <Route
                 path="affiliazione"
                 element={
