@@ -52,6 +52,13 @@
 
 .public-platform-demo .modal-shell-body { margin-top: 0.3rem; }
 
+.public-demo-playback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .public-demo-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -66,20 +73,40 @@
   border-radius: 0.4rem;
 }
 
-.public-demo-tabs button::before {
+.public-demo-track {
+  display: block;
   width: 100%;
   height: 0.24rem;
   border-radius: 1rem;
   background: var(--demo-track);
-  content: "";
+  overflow: hidden;
 }
 
-.public-demo-tabs button[data-completed="true"]::before { background: var(--demo-ink); }
-.public-demo-tabs button[aria-selected="true"]::before {
-  background: linear-gradient(90deg, var(--demo-ink) 56%, var(--demo-track) 56%);
+.public-demo-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--demo-ink);
+  transform-origin: left center;
 }
 
-:root .public-platform-demo :is(button, a, [role="tabpanel"]):focus-visible {
+.public-demo-tabs button[aria-selected="true"] .public-demo-fill {
+  animation: public-demo-progress 8s linear both;
+  animation-play-state: var(--demo-play-state, running);
+}
+
+.public-demo-playback[data-paused="true"] { --demo-play-state: paused; }
+
+@media (hover: hover) {
+  .public-platform-demo:has(.public-demo-slide:hover) { --demo-play-state: paused; }
+}
+
+@keyframes public-demo-progress {
+  from { transform: scaleX(0.06); }
+  to { transform: scaleX(1); }
+}
+
+:root .public-platform-demo :is(button, a, [role="tabpanel"], .public-demo-viewer-stage):focus-visible {
   outline: 2px solid var(--demo-ink) !important;
   outline-offset: 3px;
 }
@@ -189,6 +216,12 @@
 }
 
 .public-demo-icon svg { width: 1.18rem; max-width: 60%; }
+.public-demo-icon.public-demo-play {
+  width: 44px;
+  background: transparent;
+  border-color: transparent;
+}
+.public-demo-icon.public-demo-play:hover { background: #ffffff20; }
 .public-demo-icon:hover, .public-platform-demo .modal-close:hover {
   background: #ffffff20;
   color: var(--demo-ink);
@@ -224,6 +257,51 @@
   color: var(--demo-muted);
   font-size: 0.84rem;
   text-align: center;
+}
+
+:root .modal-panel.public-platform-demo--zoomed { padding-top: 0.65rem; }
+
+.public-demo-viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.public-demo-viewer-actions button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.4rem 0.78rem;
+  border: 1px solid var(--demo-line);
+  border-radius: 0.7rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.public-demo-viewer-actions button:is(:hover, [aria-pressed="true"]) {
+  color: #12392e;
+  background: var(--demo-ink);
+}
+
+.public-demo-viewer-stage {
+  max-height: 70dvh;
+  overflow: auto;
+  border-radius: 0.7rem;
+  background: var(--demo-deep);
+}
+
+.public-demo-viewer-stage img {
+  margin-inline: auto;
+  width: auto;
+  max-width: 100%;
+  max-height: 70dvh;
+}
+
+.public-demo-viewer-stage[data-actual-size="true"] img {
+  margin-inline: 0;
+  max-width: none;
+  max-height: none;
 }
 
 @media (pointer: coarse) {

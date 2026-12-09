@@ -1,4 +1,5 @@
 import { startVisiblePolling } from "../lib/visiblePolling";
+import { AFFILIATION_DOCUMENTS } from "../lib/affiliationDocuments";
 import { AFFILIATION_TERMS_PATH, AFFILIATION_TERMS_VERSION } from "../lib/affiliationTerms";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -55,15 +56,6 @@ type FormState = {
   manual_contact: string;
 };
 
-const DOC_ITEMS = [
-  { type: "statuto", label: "Statuto firmato" },
-  { type: "atto_costitutivo", label: "Atto costitutivo" },
-  { type: "documento_presidente", label: "Documento presidente" },
-  { type: "codice_fiscale_presidente", label: "Codice fiscale presidente" },
-  { type: "documento_vicepresidente", label: "Documento vice presidente" },
-  { type: "documento_segretario_tesoriere", label: "Documento segretario/tesoriere" },
-] as const;
-
 const ROLE_ITEMS = [
   { role: "presidente", label: "Presidente" },
   { role: "segretario", label: "Segretario" },
@@ -81,16 +73,6 @@ const WIZARD_PROGRESS_STEPS = [
 const FIRST_WIZARD_STEP = 1;
 const LAST_WIZARD_STEP = 5;
 const SUBMITTED_WIZARD_STEP = 6;
-
-const INTRO_CHECKLIST_ITEMS = [
-  "Statuto firmato (PDF o immagine)",
-  "Atto costitutivo (PDF o immagine)",
-  "Documento d'identità Presidente",
-  "Codice fiscale Presidente",
-  "Documento Vicepresidente",
-  "Documento Segretario/Tesoriere",
-] as const;
-
 
 const buildEmptyForm = (): FormState => ({
   organization_name: "",
@@ -617,7 +599,7 @@ const Affiliazione = () => {
       }
     });
 
-    DOC_ITEMS.forEach((doc) => {
+    AFFILIATION_DOCUMENTS.forEach((doc) => {
       if (!docsByType.get(doc.type)) {
         addError(3, `Carica il documento obbligatorio: ${doc.label}.`);
       }
@@ -1094,10 +1076,10 @@ const Affiliazione = () => {
               <div className="bg-[var(--theme-surface-2)] rounded-2xl p-5 sm:p-8 border border-[var(--theme-border)] relative z-10">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--theme-text-soft)] mb-5">Checklist necessaria</h3>
                 <ul className="grid sm:grid-cols-2 gap-4">
-                  {INTRO_CHECKLIST_ITEMS.map((item) => (
-                    <li key={item} className="flex items-start gap-3 text-sm text-[var(--theme-text)] font-medium">
+                  {AFFILIATION_DOCUMENTS.map(({ type, label }) => (
+                    <li key={type} className="flex items-start gap-3 text-sm text-[var(--theme-text)] font-medium">
                       <svg className="w-5 h-5 text-[var(--theme-brand)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                      <span className="leading-snug">{item}</span>
+                      <span className="leading-snug">{label}</span>
                     </li>
                   ))}
                 </ul>
@@ -1238,7 +1220,7 @@ const Affiliazione = () => {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                {DOC_ITEMS.map((doc) => {
+                {AFFILIATION_DOCUMENTS.map((doc) => {
                   const docData = docsByType.get(doc.type);
                   const isUploaded = !!docData;
                   const isDraftUpload =

@@ -1,15 +1,9 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { AFFILIATION_DOCUMENTS } from "../lib/affiliationDocuments";
 import { AFFILIATION_TERMS_PATH } from "../lib/affiliationTerms";
 import { applySeo } from "../lib/seo";
-
-const REQUIRED_DOCS = [
-  "Atto costitutivo o documento equivalente",
-  "Statuto aggiornato",
-  "Documento del legale rappresentante",
-  "Codice fiscale o partita IVA dell'associazione",
-  "Riferimenti email e telefono per segreteria",
-] as const;
+import { publicUploadHint } from "../lib/uploadValidation";
 
 const AffiliazioneInfo = () => {
   useEffect(() => {
@@ -43,14 +37,22 @@ const AffiliazioneInfo = () => {
         </div>
       </section>
 
-      <section data-reveal="fade-up">
+      <section id="documenti" className="scroll-mt-24" aria-labelledby="affiliation-documents-heading">
         <div className="container-shell">
           <div className="surface-strong landing-panel">
-            <p className="section-title">Checklist Documenti</p>
-            <h2 className="section-heading">Prepara questi documenti prima di iniziare</h2>
-            <ul className="landing-support-list mt-8">
-              {REQUIRED_DOCS.map((doc) => (
-                <li key={doc}>{doc}</li>
+            <h2 id="affiliation-documents-heading" className="section-heading">Documenti da preparare</h2>
+            <p className="section-subtitle mt-3">
+              Carica questi file al passaggio Documenti della richiesta di affiliazione. {publicUploadHint}.
+            </p>
+            <ul role="list" className="mt-5 grid gap-2 sm:grid-cols-2">
+              {AFFILIATION_DOCUMENTS.map(({ type, label }) => (
+                <li
+                  key={type}
+                  className="flex min-w-0 items-start gap-3 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] px-4 py-3 font-semibold leading-snug text-[var(--theme-text)]"
+                >
+                  <span className="shrink-0 text-[var(--theme-brand)]" aria-hidden="true">✓</span>
+                  <span className="min-w-0 break-words">{label}</span>
+                </li>
               ))}
             </ul>
           </div>

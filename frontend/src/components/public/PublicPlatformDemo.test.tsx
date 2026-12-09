@@ -20,7 +20,6 @@ it("mostra una schermata alla volta e permette di cambiare percorso da tastiera"
   expect(dialog.getByRole("img")).toHaveAttribute("src", "/demo/iscrizione-mobile.jpg");
   fireEvent.click(dialog.getByRole("button", { name: "Avanti" }));
   expect(dialog.getByRole("img")).toHaveAttribute("src", "/demo/tessera-socio.jpg");
-  expect(dialog.getByRole("link", { name: /Ingrandisci schermata/ })).toHaveAttribute("target", "_blank");
   expect(dialog.getByRole("link", { name: "Affilia la tua associazione" })).toHaveAttribute("href", "/affiliazione");
   fireEvent.keyDown(window, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
@@ -39,6 +38,36 @@ it("cambia tappa con uno swipe orizzontale e lascia scorrere in verticale", () =
   expect(dialog.getByRole("tab", { name: "Iscrizione" })).toHaveAttribute("aria-selected", "true");
   fireEvent.click(dialog.getByRole("button", { name: "Indietro" }));
   expect(dialog.getByRole("tab", { name: "Org Admin" })).toHaveAttribute("aria-selected", "true");
+});
+
+it("ingrandisce la tappa senza cambiare pagina e ritorna allo stesso punto", () => {
+  render(<MemoryRouter><PublicPlatformDemo affiliationEnabled onClose={vi.fn()} /></MemoryRouter>);
+  const demo = within(screen.getByRole("dialog", { name: /Demo del gestionale/ }));
+  fireEvent.click(demo.getByRole("tab", { name: "Iscrizione" }));
+  fireEvent.click(demo.getByRole("button", { name: "Ingrandisci schermata" }));
+  const viewer = within(screen.getByRole("dialog", { name: "Schermata ingrandita · Iscrizione" }));
+  expect(viewer.getByRole("img")).toHaveAttribute("src", "/demo/iscrizione-mobile.jpg");
+  const actualSize = viewer.getByRole("button", { name: "Dimensione originale" });
+  fireEvent.click(actualSize);
+  expect(actualSize).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(viewer.getByRole("button", { name: "Torna alla demo" }));
+  expect(demo.getByRole("tab", { name: "Iscrizione" })).toHaveAttribute("aria-selected", "true");
+  expect(demo.getByRole("button", { name: "Ingrandisci schermata" })).toHaveFocus();
+});
+
+it("permette di sospendere e riprendere l’avanzamento", () => {
+  const visibility = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  try {
+    render(<MemoryRouter><PublicPlatformDemo affiliationEnabled onClose={vi.fn()} /></MemoryRouter>);
+    const demo = within(screen.getByRole("dialog", { name: /Demo del gestionale/ }));
+    const playback = demo.getByRole("tablist").parentElement;
+    fireEvent.click(demo.getByRole("button", { name: "Metti in pausa la demo" }));
+    expect(playback).toHaveAttribute("data-paused", "true");
+    fireEvent.click(demo.getByRole("button", { name: "Riproduci la demo" }));
+    expect(playback).toHaveAttribute("data-paused", "false");
+  } finally {
+    visibility.mockRestore();
+  }
 });
 
 it("lascia un collegamento informativo quando l’affiliazione online è chiusa", () => {

@@ -95,6 +95,7 @@ export default defineConfig(({ mode }) => ({
           /^\/q(?:\/|$)/,
           /^\/member(?:\/|$)/,
           /^\/forms(?:\/|$)/,
+          /^\/demo(?:[/?]|$)/,
           /^\/b(?:\/|$)/,
           /^\/health$/,
           /^\/version$/,
