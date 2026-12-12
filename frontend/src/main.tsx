@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
+import "./fonts/source-sans-3.css";
+import "./fonts/source-serif-4.css";
 import "./index.css";
 import "./theme.css";
 import { ThemeProvider } from "./components/theme/ThemeProvider";

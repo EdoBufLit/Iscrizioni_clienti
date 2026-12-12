@@ -127,17 +127,17 @@ describe("OrgAdminMemberDetail", () => {
     expect(container.querySelector(".member-card-face-back")).toHaveTextContent("01/01/2028");
   });
 
-  it("mostra Oro diagonale dal design assegnato alla tessera del socio", async () => {
+  it("mostra Connessioni dal design assegnato alla tessera del socio", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     apiMocks.fetchMember.mockResolvedValue(makeMember({
       card_year: 2027,
-      card_design_variant: "oro-diagonale-2027",
+      card_design_variant: "connessioni-2027",
       card_verification_url: "/api/cards/verify/signed-token",
     }));
     const { container } = renderDetail();
     await screen.findByRole("heading", { name: /Tizia Caia/ });
-    const front = container.querySelector('[data-card-design-variant="oro-diagonale-2027"]');
+    const front = container.querySelector('[data-card-design-variant="connessioni-2027"]');
     expect(front).toHaveTextContent("tizia caia");
     expect(front).toHaveTextContent("Club Futura");
     fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));

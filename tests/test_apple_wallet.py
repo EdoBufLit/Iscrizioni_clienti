@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization.pkcs7 import load_der_pkcs7_certificates
 from cryptography.x509.oid import NameOID, ObjectIdentifier
-from PIL import Image, ImageChops
+from PIL import Image
 
 from app.config import settings
 from app.models import AnnualMembershipTerm, Member, Organization
@@ -24,7 +24,7 @@ from app.services.card_verification import (
     build_wallet_verification_url,
     parse_card_verification_token,
 )
-from app.services.wallet_oro_artwork import render_oro_wallet_artwork
+from app.services.wallet_connessioni_artwork import connessioni_wallet_png
 
 _PASS_TYPE = "pass.it.assonam.tessere"
 _TEAM_ID = "7XP2552ZN7"
@@ -290,7 +290,7 @@ def _clear_apple_branding(organization):
     organization.apple_wallet_label_color = None
 
 
-def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signing_config, member, oro_diagonale_clock):
+def test_connessioni_uses_native_poster_and_generic_with_clean_artwork(signing_config, member, oro_diagonale_clock):
     _clear_apple_branding(member.organization)
     member.card_design_variant = ORO_DIAGONALE_2027
     logo_file = Path(settings.UPLOAD_DIR) / "org" / str(member.org_id) / "club.svg"
@@ -328,11 +328,11 @@ def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signi
         original_artwork = archive.read("artwork@3x.png")
 
     assert "logoText" not in data
-    title = {"key": "passTitle", "label": "ANNO 2027", "value": "Tessera associativa"}
+    title = {"key": "passTitle", "label": "ANNO 2027", "value": "Connessioni"}
     assert data["generic"]["headerFields"] == [title]
-    assert data["backgroundColor"] == "rgb(247, 236, 219)"
-    assert data["foregroundColor"] == "rgb(52, 33, 25)"
-    assert data["labelColor"] == "rgb(114, 67, 40)"
+    assert data["backgroundColor"] == "rgb(16, 38, 53)"
+    assert data["foregroundColor"] == "rgb(255, 244, 224)"
+    assert data["labelColor"] == "rgb(255, 244, 224)"
     assert data["generic"]["primaryFields"][0]["value"] == "Nicolò D'Amico"
     poster = data["posterGeneric"]
     assert poster["headerFields"] == [title]
@@ -351,11 +351,11 @@ def test_marked_oro_card_uses_native_poster_and_generic_with_clean_artwork(signi
         )
 
 
-def test_verified_snapshot_controls_oro_eligibility(signing_config, member, oro_diagonale_clock):
+def test_verified_snapshot_controls_connessioni_eligibility(signing_config, member, oro_diagonale_clock):
     member.card_design_variant = ORO_DIAGONALE_2027
     snapshot = AnnualMembershipTerm(card_year=2027, card_namespace="digital")
     with ZipFile(io.BytesIO(_pass(member, snapshot=snapshot))) as archive:
-        assert "posterGeneric" not in json.loads(archive.read("pass.json"))
+        assert "posterGeneric" in json.loads(archive.read("pass.json"))
 
     member.card_design_variant = None
     snapshot.card_design_variant = ORO_DIAGONALE_2027
@@ -465,7 +465,7 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
 
 
 @pytest.mark.parametrize("repeat_issuer_as_club_logo", [False, True])
-def test_oro_centers_the_relief_without_an_issuer_header(
+def test_connessioni_uses_both_marks_in_the_artwork_without_an_issuer_header(
     signing_config, member, monkeypatch, repeat_issuer_as_club_logo, oro_diagonale_clock,
 ):
     _clear_apple_branding(member.organization)
@@ -483,11 +483,7 @@ def test_oro_centers_the_relief_without_an_issuer_header(
 
         for name, layout in (("artwork", "poster"), ("thumbnail", "thumbnail")):
             with Image.open(io.BytesIO(archive.read(f"{name}.png"))) as artwork:
-                plain = render_oro_wallet_artwork(None, artwork.size, layout=layout)
-                difference = ImageChops.difference(artwork.convert("RGB"), plain.convert("RGB"))
-                left, top, right, bottom = difference.getbbox()
-                assert 0 < left < artwork.width // 2 < right < artwork.width
-                assert 0 < top < bottom < artwork.height
+                assert archive.read(f"{name}.png") == connessioni_wallet_png(artwork.size, layout=layout)
 
 
 def test_serial_uses_existing_identity_and_is_stable_across_downloads(signing_config, member):

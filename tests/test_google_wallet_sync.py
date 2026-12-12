@@ -143,7 +143,7 @@ def test_card_design_change_updates_an_existing_google_wallet_pass(wallet_member
         member.card_design_variant = ORO_DIAGONALE_2027
         db.commit()
     sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
-    assert "/oro-hero/" in deliveries[-1]["payload"]["heroImage"]["sourceUri"]["uri"]
+    assert "/connessioni-hero/" in deliveries[-1]["payload"]["heroImage"]["sourceUri"]["uri"]
 
     with SessionLocal() as db:
         db.get(Member, member_id).organization.card_style_json = '{"primary_color":"#324942"}'

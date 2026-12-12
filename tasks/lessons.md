@@ -456,3 +456,15 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 
 
 - 2 dicembre 2026: il collaudo ottico dei Wallet deve usare un QR della stessa densità del link di verifica reale. Un QR dimostrativo breve non valuta la leggibilità del formato in produzione. Distinguere la decodifica simulata dal collaudo con il lettore fisico.
+
+- 7 dicembre 2026: nell'edizione Connessioni tenere la dicitura piccola, in grafia naturale e senza fondino. Al centro dell'opera usare la sagoma ufficiale con un bordo in luce e uno in ombra per riprendere il rilievo di Oro diagonale. Verificare l'effetto con l'artwork visibile e sullo schermo piccolo.
+- 7 dicembre 2026: una cattura ritagliata della pagina può includere la barra di navigazione fissa. Prima di pubblicare l'anteprima di una tessera, controllare la singola immagine finale e verificarla anche dalla pagina che la serve.
+- 8 dicembre 2026: per un elemento che deve essere riconoscibile entrando nella dashboard, controllare la prima schermata reale con il ruolo richiesto. Verificare che su mobile resti spazio anche per la prima metrica e acquisire un'anteprima per quel ruolo.
+- 8 dicembre 2026: per la Panoramica Org Admin mettere i numeri e i filtri più usati nella prima schermata. Tenere il testo di supporto breve e usare un dettaglio apribile per le tabelle complete.
+- 8 dicembre 2026: mantenere soci attivi e tessere disponibili come indicatori operativi compatti nella Panoramica, insieme ad andamento e classifica.
+- 8 dicembre 2026: verificare i CTA pubblici a fine pagina su smartphone, controllando separazione dal piè di pagina, tastiera e movimento ridotto. Se il CTA resta nel contenuto, collaudare la sua visibilità in chiaro e scuro.
+- 8 dicembre 2026: per le nuove modali verificare il flusso su telefono compatto, in orizzontale e con testo al 200%. Controllare che titoli e pulsanti vadano a capo e che lo scorrimento resti disponibile.
+- 8 dicembre 2026: per la demo pubblica usare il riferimento visivo dell’utente per dare priorità alla schermata, alle barre di avanzamento e a un testo breve. Adattare l’inquadratura in verticale all’interfaccia originale.
+- 8 dicembre 2026: nella navbar pubblica usare il simbolo ASSO.N.A.M. da solo nella vista compatta e accanto al nome su desktop. Verificare che il link Home abbia un nome accessibile anche senza testo visibile.
+- 8 dicembre 2026: per le immagini apribili dalla demo verificare anche la navigazione con service worker attivo. Un GET diretto può restituire il JPEG mentre una navigazione dello stesso indirizzo riceve l’HTML dell’app.
+- 12 dicembre 2026: per la tessera standard 2027 usare il riferimento approvato Connessioni con ASSO.N.A.M. e Turisport Europe. Trattare Oro diagonale come grafica storica e verificare le personalizzazioni prima di assegnare il nuovo standard.

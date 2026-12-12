@@ -1,8 +1,10 @@
 import base64
 import json
 from datetime import datetime
+from io import BytesIO
 import uuid
 
+from PIL import Image
 import pytest
 
 from app.db import SessionLocal
@@ -15,6 +17,7 @@ from app.services.google_wallet import (
     ensure_google_wallet_generic_object,
     load_google_wallet_service_account_info,
 )
+from app.services.google_wallet_artwork import render_google_wallet_artwork
 
 
 def _create_advanced_initial_wallet_member(db):
@@ -368,9 +371,13 @@ def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, mon
     oro_diagonale_clock("2026-12-31T23:00:00+00:00")
     standard = _build_generic_object_payload(member=snapshot_wallet_member(db, member), **options)
     assert standard["barcode"] == before_launch["barcode"]
-    assert standard["hexBackgroundColor"] == "#F7ECDB"
+    assert standard["hexBackgroundColor"] == "#102635"
     assert standard["logo"] is None
-    assert "/oro-hero/" in standard["heroImage"]["sourceUri"]["uri"]
+    hero_uri = standard["heroImage"]["sourceUri"]["uri"]
+    assert "/connessioni-hero/" in hero_uri
+    version = hero_uri.rsplit("/", 1)[-1].removesuffix(".png")
+    with Image.open(BytesIO(render_google_wallet_artwork(member.organization, "connessioni-hero", version))) as artwork:
+        assert artwork.size == (1032, 812)
     assert standard["header"]["defaultValue"]["value"] == "Wallet Member"
     assert standard["cardTitle"]["defaultValue"]["value"] == member.organization.name
     assert standard["barcode"]["alternateText"] == f"Tessera n. {member.card_no} · 2027"
@@ -379,14 +386,14 @@ def test_google_wallet_uses_issued_2027_design_and_reacts_to_club_design(db, mon
 
     member.organization.wallet_hero_image_url = "https://assets.example.test/custom-opening.png"
     dedicated_hero = _build_generic_object_payload(member=member, **options)
-    assert "/oro-logo/" in dedicated_hero["logo"]["sourceUri"]["uri"]
+    assert dedicated_hero["logo"]["sourceUri"]["uri"].endswith("/logo-transparent.png")
     assert dedicated_hero["heroImage"]["sourceUri"]["uri"] == member.organization.wallet_hero_image_url
     member.organization.wallet_hero_image_url = None
 
     member.card_design_variant = None
-    historic = _build_generic_object_payload(member=member, **options)
-    assert historic["hexBackgroundColor"] == "#0B3C75"
-    assert "/legacy-logo/" in historic["logo"]["sourceUri"]["uri"]
+    historical_2027 = _build_generic_object_payload(member=member, **options)
+    assert historical_2027["hexBackgroundColor"] == standard["hexBackgroundColor"]
+    assert historical_2027["heroImage"] == standard["heroImage"]
 
     member.card_design_variant = ORO_DIAGONALE_2027
     member.organization.card_style_json = '{"primary_color":"#245A74","surface_pattern":"none"}'
@@ -423,8 +430,8 @@ def test_wallet_admin_preview_and_google_asset_reset_use_the_inherited_design(cl
     route = "/api/org-admin/organization"
     details = client.get(route).json()
     preview = details["wallet_branding_preview"]
-    assert preview["source"] == "oro-diagonale-2027"
-    assert preview["google"]["background_color"] == preview["apple"]["background_color"] == "#F7ECDB"
+    assert preview["source"] == "connessioni-2027"
+    assert preview["google"]["background_color"] == preview["apple"]["background_color"] == "#102635"
     assert preview["google"]["logo_url"] is None
     assert details["wallet_effective_bg_color"] == "#123456"
     assert details["wallet_effective_logo_url"] == org.wallet_logo_url

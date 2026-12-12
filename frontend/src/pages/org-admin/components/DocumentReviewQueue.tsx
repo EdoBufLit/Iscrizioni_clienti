@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ModalShell from "../../../components/ui/ModalShell";
+import ProtectedDocumentPreview from "../../../components/ui/ProtectedDocumentPreview";
 import { apiFetch, invalidateSwrCache, fetchOrgAdminMembers, fetchOrgAdminMemberDetail, type OrgAdminMemberDetail, type OrgAdminMemberDocument } from "../../../lib/api";
 import RejectDocumentModal from "./RejectDocumentModal";
 import { useToast } from "../../../components/ui/ToastProvider";
@@ -72,8 +73,7 @@ export default function DocumentReviewQueue({ onClose, onChanged }: { onClose: (
       {error && <div role="alert" className="document-review-error">{error} {(!member || !doc) && <button type="button" onClick={() => void loadNext()}>Riprova</button>}</div>}
       {loading ? <p role="status">Caricamento documento…</p> : !doc || !member ? <p role="status">{error ? "Coda non aggiornata. Riprova il caricamento." : "Nessun documento in attesa di revisione."}</p> : <div className="document-review-grid">
         <div className="document-review-preview">
-          {["image/jpeg", "image/png", "image/webp", "image/gif"].includes(doc.mime_type || "") ? <img key={doc.id} src={`/api/org-admin/documents/${doc.id}?preview=true`} alt={`Documento di ${member.first_name} ${member.last_name}`} /> : doc.mime_type === "application/pdf" ? <iframe key={doc.id} title={`Anteprima ${doc.filename}`} src={`/api/org-admin/documents/${doc.id}?preview=true`} /> : <p>Apri il documento per consultare il file.</p>}
-          <a href={doc.download_url || `/api/org-admin/documents/${doc.id}`} target="_blank" rel="noopener noreferrer">Apri documento in una nuova scheda</a>
+          <ProtectedDocumentPreview key={doc.id} path={`/api/org-admin/documents/${doc.id}`} filename={doc.filename} mimeType={doc.mime_type} />
         </div>
         <div className="document-review-actions">
           <p aria-live="polite">{remaining} soci in coda</p>

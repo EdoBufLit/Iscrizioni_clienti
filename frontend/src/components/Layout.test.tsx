@@ -79,7 +79,7 @@ describe("Navigazione pubblica ASSO.N.A.M.", () => {
       expect(links.getByRole("link", { name: "Per le associazioni" })).toHaveAttribute("href", "/affiliazione");
       expect(links.getByRole("link", { name: "Per i soci" })).toHaveAttribute("href", "/associazioni");
       expect(links.getByRole("link", { name: "Contatti" })).toHaveAttribute("aria-current", "page");
-      expect(links.getByRole("link", { name: "Area riservata" })).toHaveAttribute("href", "/area-riservata");
+      expect(links.getByRole("link", { name: "Area riservata" })).toHaveAttribute("href", "/login");
       expect(links.queryByRole("link", { name: "Servizi" })).not.toBeInTheDocument();
     }
 

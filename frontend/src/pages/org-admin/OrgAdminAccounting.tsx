@@ -455,9 +455,6 @@ const OrgAdminAccounting = () => {
         open={previewDocument !== null}
         onClose={() => setPreviewDocument(null)}
         onDownload={(document) => handleDownload(document)}
-        onOpenInNewTab={(document) => {
-          window.open(document.open_url, "_blank", "noopener,noreferrer");
-        }}
       />
 
       <ModalShell

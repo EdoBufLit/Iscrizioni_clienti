@@ -18,6 +18,16 @@ type ModalShellProps = {
   placement?: "center" | "bottom";
 };
 
+const dialogStack: HTMLDivElement[] = [];
+let previousBodyOverflow = "";
+const focusableSelector = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+function dialogControls(panel: HTMLDivElement) {
+  return Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+    (node) => !node.hasAttribute("disabled") && node.tabIndex !== -1 && !node.closest("[hidden], [inert]"),
+  );
+}
+
 const ModalShell = ({
   open,
   title,
@@ -38,39 +48,34 @@ const ModalShell = ({
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const keyboardOptions = useRef({ onClose, closeOnEscape });
+  useEffect(() => { keyboardOptions.current = { onClose, closeOnEscape }; }, [onClose, closeOnEscape]);
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const panel = panelRef.current;
-    const focusableSelector =
-      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
-    window.requestAnimationFrame(() => {
-      const focusable = Array.from(panel?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
-        .filter((node) => !node.hasAttribute("disabled") && node.tabIndex !== -1);
-      (initialFocusRef?.current ?? focusable[0] ?? panel)?.focus();
+    if (!open || !panel) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (dialogStack.length === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    dialogStack.push(panel);
+
+    const isTop = () => dialogStack[dialogStack.length - 1] === panel;
+    const focusFrame = window.requestAnimationFrame(() => {
+      if (isTop()) (initialFocusRef?.current ?? dialogControls(panel)[0] ?? panel).focus();
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && closeOnEscape) {
-        onClose();
+      if (!isTop() || event.defaultPrevented) return;
+      if (event.key === "Escape" && keyboardOptions.current.closeOnEscape) {
+        event.preventDefault();
+        keyboardOptions.current.onClose();
         return;
       }
 
-      if (event.key !== "Tab" || !panel) {
-        return;
-      }
-
-      const nodes = Array.from(panel.querySelectorAll<HTMLElement>(focusableSelector)).filter(
-        (node) => !node.hasAttribute("disabled") && node.tabIndex !== -1,
-      );
+      if (event.key !== "Tab") return;
+      const nodes = dialogControls(panel);
       if (nodes.length === 0) {
         event.preventDefault();
         panel.focus();
@@ -79,7 +84,10 @@ const ModalShell = ({
 
       const first = nodes[0];
       const last = nodes[nodes.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -90,14 +98,18 @@ const ModalShell = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      window.cancelAnimationFrame(focusFrame);
       window.removeEventListener("keydown", handleKeyDown);
-      if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
-        previousFocusRef.current.focus();
+      const wasTop = isTop();
+      dialogStack.splice(dialogStack.indexOf(panel), 1);
+      const next = dialogStack[dialogStack.length - 1];
+      if (!next) document.body.style.overflow = previousBodyOverflow;
+      if (wasTop) {
+        if (previousFocus?.isConnected && (!next || next.contains(previousFocus))) previousFocus.focus();
+        else if (next) (dialogControls(next)[0] ?? next).focus();
       }
-      previousFocusRef.current = null;
     };
-  }, [closeOnEscape, initialFocusRef, onClose, open]);
+  }, [initialFocusRef, open]);
 
   if (!open) {
     return null;

@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { MemberCardPreview } from "../../../../components/cards/MemberCardPreview";
-import { OroDiagonaleCardFront } from "../../../../components/cards/OroDiagonaleCardArtwork";
+import { CONNESSIONI_CARD_RATIO, ConnessioniCardFront } from "../../../../components/cards/ConnessioniCardArtwork";
 import type { OrgAdminCardStyle } from "../../../../lib/api";
 import { DEDICATED_ASSOCIATION } from "../../../../lib/cardIdentity";
 import "./CardDesignEditor.css";
@@ -65,14 +65,14 @@ export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, loc
   };
   return <form className="card-design-editor" aria-label="Design tessera" onSubmit={handleSubmit}>
     {locked && <p className="card-design-editor__notice">Il design dedicato di questa associazione è gestito da ASSONAM.</p>}
-    {standard2027Preview && !locked && <p className="text-sm text-[var(--theme-text-muted)]">Oro diagonale è il design standard per le nuove tessere 2027.</p>}
+    {standard2027Preview && !locked && <p className="text-sm text-[var(--theme-text-muted)]">Connessioni è la grafica standard delle tessere 2027.</p>}
     <div className="card-design-editor__preview">
       {locked ? <MemberCardPreview flipped={flipped} onFlippedChange={setFlipped} cardData={{ fullName: "Mario Rossi", organizationName: orgName, organizationSlug: orgSlug, organizationLogoUrl: logoUrl, cardNumber: "12345", cardYear: year, cardStatus: "attiva", membershipTypeLabel: "Annuale", cardDesignVariant: dedicated ? DEDICATED_ASSOCIATION : undefined }} /> :
-        <div id={`${id}-preview`} className="card-design-editor__flip" role="img" aria-label={`Anteprima tessera: ${flipped ? "retro" : "fronte"}`}>
+        <div id={`${id}-preview`} className="card-design-editor__flip" style={standard2027Preview ? { aspectRatio: CONNESSIONI_CARD_RATIO } : undefined} role="img" aria-label={`Anteprima tessera: ${flipped ? "retro" : "fronte"}`}>
           <div className="card-design-editor__stage" data-flipped={flipped}>
             <div className="card-design-editor__face" aria-hidden={flipped}>
               {standard2027Preview
-                ? <OroDiagonaleCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" />
+                ? <ConnessioniCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" />
                 : <CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} dedicated={dedicated} />}
             </div>
             <div className="card-design-editor__face card-design-editor__face--back" aria-hidden={!flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="back" year={year} dedicated={dedicated} /></div>

@@ -126,13 +126,13 @@ describe("OrgAdminCards workspace", () => {
     expect(mocks.patch).not.toHaveBeenCalled();
   });
 
-  it("mostra l’anteprima standard Oro diagonale finché la personalizzazione non viene modificata", async () => {
+  it("mostra l’anteprima standard Connessioni finché la personalizzazione non viene modificata", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
-    mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "oro-diagonale-2027" });
+    mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "connessioni-2027" });
     const { container } = renderPage();
     await openDesign();
-    const approvedFront = () => container.querySelector('[data-card-design-variant="oro-diagonale-2027"]');
+    const approvedFront = () => container.querySelector('[data-card-design-variant="connessioni-2027"]');
     expect(approvedFront()).toHaveTextContent("Club Collaudo");
     const save = screen.getByRole("button", { name: "Salva design tessera" });
     expect(save).toBeDisabled();
@@ -160,11 +160,11 @@ describe("OrgAdminCards workspace", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(instant));
       mocks.publicAnnualEdition.mockReturnValue(expected);
-      mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "oro-diagonale-2027" });
+      mocks.settings.mockResolvedValue({ ...settings, standard_card_design_variant: "connessioni-2027" });
       const { container } = renderPage();
       await openDesign();
       expect(Boolean(screen.queryByRole("button", { name: "Anteprime sperimentali" }))).toBe(expected);
-      expect(Boolean(container.querySelector('[data-card-design-variant="oro-diagonale-2027"]'))).toBe(expected);
+      expect(Boolean(container.querySelector('[data-card-design-variant="connessioni-2027"]'))).toBe(expected);
     },
   );
 
@@ -173,7 +173,7 @@ describe("OrgAdminCards workspace", () => {
     vi.stubEnv("DEV", true);
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-31T22:59:59Z"));
-    mocks.settings.mockResolvedValue({ ...settings, card_logo_url: "/demo-club.png", standard_card_design_variant: "oro-diagonale-2027" });
+    mocks.settings.mockResolvedValue({ ...settings, card_logo_url: "/demo-club.png", standard_card_design_variant: "connessioni-2027" });
     renderPage();
     await openDesign();
     expect(screen.queryByRole("region", { name: "Connessioni" })).not.toBeInTheDocument();

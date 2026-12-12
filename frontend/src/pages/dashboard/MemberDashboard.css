@@ -57,7 +57,7 @@
 .member-documents__badge.is-rejected { border-color: color-mix(in srgb, var(--theme-danger) 34%, var(--theme-border)); background: color-mix(in srgb, var(--theme-danger) 12%, var(--theme-surface-solid)); color: var(--theme-danger); }
 .member-documents__file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-width: 0; font-size: 13px; }
 .member-documents__file > span { min-width: 0; overflow-wrap: anywhere; }
-.member-documents__file a { display: inline-flex; align-items: center; min-height: 44px; color: var(--theme-brand); font-weight: 600; }
+.member-documents__file :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; color: var(--theme-brand); font-weight: 600; }
 .member-documents__rejection { padding: 14px; border: 1px solid var(--theme-border); border-radius: 10px; color: var(--theme-danger); font-size: 13px; }
 .member-documents__rejection p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .member-documents__upload { display: grid; min-width: 0; gap: 10px; padding-top: 8px; }

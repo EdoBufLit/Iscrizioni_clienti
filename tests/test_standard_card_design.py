@@ -10,7 +10,8 @@ from starlette.requests import Request
 from app.db import SessionLocal
 from app.models import AnnualMembershipTerm, CardBatch, Member, Organization
 from app.routes.member import _serialize_member_profile
-from app.services.card_design import ORO_DIAGONALE_2027, resolve_card_design_variant, standard_card_design_variant
+from app.services.card_connessioni import CONNESSIONI_CARD_SIZE
+from app.services.card_design import CONNESSIONI_2027, ORO_DIAGONALE_2027, resolve_card_design_variant, standard_card_design_variant
 from app.services.card_verification import build_card_verification_token
 from app.services import integration_issuer
 
@@ -31,7 +32,7 @@ def test_customized_organizations_keep_their_design(customization, oro_diagonale
     assert resolve_card_design_variant(stamped_card, org) is None
 
 
-def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy(client, monkeypatch, oro_diagonale_clock):
+def test_existing_and_new_2027_cards_use_the_approved_design_from_launch(client, monkeypatch, oro_diagonale_clock):
     class IssuanceClock(datetime):
         @classmethod
         def utcnow(cls):
@@ -63,7 +64,7 @@ def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy
         issued = db.get(Member, result.member_id)
         term = db.query(AnnualMembershipTerm).filter_by(member_id=issued.id, membership_year=2027).one()
         assert issued.card_year == term.card_year == 2027
-        assert issued.card_design_variant == term.card_design_variant == ORO_DIAGONALE_2027
+        assert issued.card_design_variant == term.card_design_variant == CONNESSIONI_2027
         assert db.get(Member, existing.id).card_design_variant is None
 
         request = Request({"type": "http", "scheme": "https", "server": ("example.test", 443), "headers": []})
@@ -76,21 +77,22 @@ def test_issued_2027_card_uses_approved_design_and_preexisting_card_keeps_legacy
         assert new_path + "/image.png" not in client.get(new_path + "/download").text
 
         oro_diagonale_clock("2026-12-31T23:00:00+00:00")
-        assert standard_card_design_variant(organization, 2027) == ORO_DIAGONALE_2027
+        assert standard_card_design_variant(organization, 2027) == CONNESSIONI_2027
         profile = _serialize_member_profile(request, issued)
-        assert profile["card_design_variant"] == profile["card"]["card_design_variant"] == ORO_DIAGONALE_2027
-        assert _serialize_member_profile(request, existing)["card_design_variant"] is None
+        assert profile["card_design_variant"] == profile["card"]["card_design_variant"] == CONNESSIONI_2027
+        assert _serialize_member_profile(request, existing)["card_design_variant"] == CONNESSIONI_2027
+        assert resolve_card_design_variant(SimpleNamespace(card_year=2026, card_design_variant=ORO_DIAGONALE_2027), organization) is None
 
         old_path = f"/api/cards/{historical_token}"
         new_front = client.get(new_path + "/image.png")
         old_front = client.get(old_path + "/image.png")
         assert new_front.status_code == old_front.status_code == 200
         with Image.open(BytesIO(new_front.content)) as image:
-            assert image.size == (1712, 1080)
+            assert image.size == CONNESSIONI_CARD_SIZE
         with Image.open(BytesIO(old_front.content)) as image:
-            assert image.size == (856, 540)
+            assert image.size == CONNESSIONI_CARD_SIZE
         assert new_path + "/image.png" in client.get(new_path + "/download").text
-        assert old_path + "/image.png" not in client.get(old_path + "/download").text
+        assert old_path + "/image.png" in client.get(old_path + "/download").text
 
         organization.card_style_json = '{"primary_color":"#104040"}'
         db.commit()

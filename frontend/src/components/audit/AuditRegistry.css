@@ -1,0 +1,90 @@
+.audit-registry {
+  container-type: inline-size;
+  min-width: 0;
+  color: var(--theme-text);
+  overflow-wrap: anywhere;
+}
+
+.audit-registry__header, .audit-registry__results-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.audit-registry__header h1 { font-size: clamp(1.6rem, 3.8cqi, 2.35rem); font-weight: 720; line-height: 1.15; }
+.audit-registry__header p, .audit-registry__results-header p { color: var(--theme-text-muted); font-size: 0.9rem; }
+.audit-registry__header p { margin-top: 0.28rem; }
+.audit-registry button { min-height: 44px; }
+
+.audit-registry__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.65rem;
+}
+.audit-registry__filters > div { min-width: 0; }
+.audit-registry__search { grid-column: 1 / -1; }
+.audit-registry__search-row { display: flex; gap: 0.4rem; }
+.audit-registry__search-row button { flex: none; }
+.audit-registry__reset { grid-column: 1 / -1; justify-self: start; }
+.audit-registry__filters label { display: block; margin-bottom: 0.25rem; font-size: 0.81rem; font-weight: 650; }
+.audit-registry__filters :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.42rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.5rem;
+  color: var(--theme-text);
+  background: var(--theme-surface-solid);
+  font-size: 0.875rem;
+}
+
+@media (pointer: coarse) {
+  .audit-registry__filters :is(input, select) { font-size: max(16px, 0.875rem); }
+}
+
+.audit-registry__results { min-width: 0; overflow: hidden; }
+.audit-registry__results-header { padding: 0.8rem 1rem; border-bottom: 1px solid var(--theme-border); }
+.audit-registry__results-header h2 { font-size: 1.1rem; font-weight: 700; }
+.audit-registry__events { margin: 0; padding: 0; list-style: none; }
+.audit-registry__events > li + li { border-top: 1px solid var(--theme-border); }
+.audit-registry__message, .audit-registry__more { padding: 1rem; text-align: center; color: var(--theme-text-muted); }
+.audit-registry__more { border-top: 1px solid var(--theme-border); }
+.audit-registry__error { display: grid; justify-items: start; gap: 0.35rem; padding: 0.8rem 1rem; color: var(--theme-danger); }
+
+.audit-event { display: grid; min-width: 0; gap: 0.46rem; padding: 0.7rem 1rem; }
+.audit-event__header { display: flex; flex-direction: column; gap: 0.28rem 0.9rem; }
+.audit-event__header h3 { font-size: 0.98rem; font-weight: 690; line-height: 1.25; }
+.audit-event__category { color: var(--theme-text-muted); font-size: 0.72rem; }
+.audit-event__time { display: flex; flex-wrap: wrap; align-items: center; gap: 0.18rem 0.5rem; color: var(--theme-text-muted); font-size: 0.76rem; }
+.audit-event__outcome {
+  --audit-outcome: var(--theme-text);
+  width: fit-content;
+  padding: 0.14em 0.52em;
+  border-radius: 1rem;
+  color: var(--audit-outcome);
+  background: color-mix(in srgb, var(--audit-outcome) 12%, var(--theme-surface-solid));
+  font-weight: 680;
+}
+.audit-event__outcome[data-outcome="success"] { --audit-outcome: var(--theme-success); }
+.audit-event__outcome[data-outcome="failure"] { --audit-outcome: var(--theme-danger); }
+.audit-event__outcome:is([data-outcome="blocked"], [data-outcome="warning"]) { --audit-outcome: var(--theme-warning); }
+.audit-event__context { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0; font-size: 0.8rem; }
+.audit-event__context > div { min-width: 0; }
+.audit-event__context dt, .audit-event__context dd { display: inline; margin: 0; }
+.audit-event__context dt { margin-inline-end: 0.3rem; color: var(--theme-text-muted); }
+.audit-event__context dd { font-weight: 600; }
+.audit-event__technical { color: var(--theme-text-muted); }
+.audit-event__technical summary { width: fit-content; min-height: 44px; padding-block: 0.65rem; cursor: pointer; font-size: 0.77rem; }
+.audit-event__technical dl { padding-bottom: 0.45rem; }
+.audit-event__technical code { font-size: 0.72rem; }
+
+@container (min-width: 43rem) {
+  .audit-registry__filters { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(6.6rem, 1fr)); }
+  .audit-registry__search { grid-column: auto; }
+  .audit-event__header { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+  .audit-event__time { justify-content: flex-end; }
+}

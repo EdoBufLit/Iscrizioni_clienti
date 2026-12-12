@@ -1,6 +1,6 @@
 import { useApiCache } from "../../hooks/useApiCache";
 import { readCachedApi } from "../../lib/swrCache";
-import { DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
+import { DEDICATED_ASSOCIATION, isStandard2027CardDesign } from "../../lib/cardIdentity";
 import { lazy, Suspense, type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -109,7 +109,7 @@ export default function OrgAdminCards() {
   const publicAnnualEdition = usePublicAnnualEdition();
   const annualPreviewsAvailable = publicAnnualEdition
     || (import.meta.env.DEV && import.meta.env.VITE_ANNUAL_CARD_DESIGN_PREVIEW === "true");
-  const standard2027Preview = annualEditionStarted && settings?.standard_card_design_variant === ORO_DIAGONALE_2027
+  const standard2027Preview = annualEditionStarted && settings != null && isStandard2027CardDesign(settings.standard_card_design_variant)
     && !logoFile
     && cardStylesMatch(styleDraft, normalizeCardStyle(settings.card_style));
 

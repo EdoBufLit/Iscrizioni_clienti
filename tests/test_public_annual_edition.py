@@ -1,4 +1,5 @@
 import pytest
+from io import BytesIO
 from PIL import Image
 
 from app.config import settings
@@ -79,3 +80,19 @@ def test_annual_edition_artwork_uses_exact_filenames(
         response = client.get(f"{ARTWORK_URL}/{filename}")
         assert response.status_code == 404
         assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("name, size, mime", [
+    ("connessioni-card-2027.webp", (1000, 640), "image/webp"),
+    ("connessioni-wallet-poster.png", (358, 448), "image/png"),
+])
+def test_approved_artwork_becomes_available_at_launch(client, oro_diagonale_clock, name, size, mime):
+    path = f"{ARTWORK_URL}/{name}"
+    oro_diagonale_clock("2026-12-31T22:59:59+00:00")
+    assert client.get(path).status_code == client.head(path).status_code == 404
+    oro_diagonale_clock("2026-12-31T23:00:00+00:00")
+    response = client.get(path)
+    assert response.status_code == client.head(path).status_code == 200
+    assert response.headers["content-type"] == mime
+    with Image.open(BytesIO(response.content)) as image:
+        assert image.size == size

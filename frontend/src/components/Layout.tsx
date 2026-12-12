@@ -21,14 +21,6 @@ const BRAND_PAYOFF = "Associazione Nazionale Arti e Mestieri";
 const matchesPublicSection = (pathname: string, route: string) =>
   pathname === route || pathname.startsWith(`${route}/`);
 
-let dashboardPrefetched = false;
-const prefetchDashboard = () => {
-  if (dashboardPrefetched) return;
-  dashboardPrefetched = true;
-  import("../pages/dashboard/DashboardLayout").catch(() => {});
-  import("../pages/dashboard/DashboardHome").catch(() => {});
-};
-
 const Layout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [publicAuth, setPublicAuth] = useState<WhoAmIResponse>({ authenticated: false });
@@ -50,7 +42,8 @@ const Layout = () => {
     location.pathname === "/org-admin/login" ||
     location.pathname === "/super-admin/login";
   const annualPreview = useAnnualPlatformPreviewEnabled();
-  const annualAuthPreview = annualPreview && isAnnualAuthPreviewPath(location.pathname);
+  const isAuthRoute = isAnnualAuthPreviewPath(location.pathname);
+  const annualAuthPreview = annualPreview && isAuthRoute;
   const isPublicFormRoute = location.pathname.startsWith("/forms/");
   const annualPlatformPreview = annualPreview && !isPublicFormRoute;
   const isMembershipSignupRoute =
@@ -58,7 +51,7 @@ const Layout = () => {
     location.pathname.startsWith("/affiliazione");
   const showPublicChrome = !annualAuthPreview && !isDashboardRoute && !isStandaloneAuthRoute && !isPublicFormRoute;
 
-  usePublicMotion({ enabled: showPublicChrome, key: location.pathname });
+  usePublicMotion({ enabled: showPublicChrome && !isAuthRoute, key: location.pathname });
 
   useEffect(() => {
     document.body.classList.toggle("dashboard-perf-mode", isDashboardRoute && !annualAuthPreview);
@@ -110,9 +103,9 @@ const Layout = () => {
   const publicAccessTarget =
     publicAuth.authenticated && publicAuth.redirect_to
       ? publicAuth.redirect_to
-      : "/area-riservata";
+      : "/login";
   const publicAccessLabel = publicAuth.authenticated ? "Dashboard" : "Area riservata";
-  const publicAccessPages = [publicAccessTarget, "/login", "/recupera-password", "/completa-iscrizione"];
+  const publicAccessPages = [publicAccessTarget, "/login", "/area-riservata", "/recupera-password", "/completa-iscrizione"];
   const affiliationTarget = capabilities?.affiliazioneEnabled ? "/affiliazione" : "/affiliazione-info";
   const publicHeaderLinks = [
     { label: "Home", to: "/", routes: ["/"] },
@@ -131,8 +124,6 @@ const Layout = () => {
         className={`public-header__link${access ? " public-header__link--access" : ""}`}
         aria-current={location.pathname === to ? "page" : active ? "location" : undefined}
         onClick={close}
-        onMouseEnter={access && !publicAuth.authenticated ? prefetchDashboard : undefined}
-        onFocus={access && !publicAuth.authenticated ? prefetchDashboard : undefined}
       >
         {label}
       </Link>
@@ -236,7 +227,7 @@ const Layout = () => {
               <motion.div
                 key={location.pathname}
                 variants={pageVariants}
-                initial="initial"
+                initial={isAuthRoute ? false : "initial"}
                 animate="animate"
                 exit="exit"
               >

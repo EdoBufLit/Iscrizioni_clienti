@@ -7,7 +7,8 @@ import logging
 import os
 import re
 
-from app.services.card_design import DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, card_artwork_style
+from app.services.card_connessioni import render_connessioni
+from app.services.card_design import CONNESSIONI_2027, DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, card_artwork_style
 from app.services.card_oro_diagonale import render_oro_diagonale
 
 # Palette (RGB)
@@ -513,13 +514,14 @@ def generate_card_image_bytes(
     association_label = club_display_name or organization_name
 
     if (
-        design_variant == ORO_DIAGONALE_2027
+        design_variant in {CONNESSIONI_2027, ORO_DIAGONALE_2027}
         and card_year == 2027
         and not is_oasi2
         and not card_style
     ):
         try:
-            front = render_oro_diagonale(
+            renderer = render_connessioni if design_variant == CONNESSIONI_2027 else render_oro_diagonale
+            front = renderer(
                 member_full_name=member_full_name,
                 association_name=association_label,
                 card_number=card_number,
@@ -530,7 +532,7 @@ def generate_card_image_bytes(
                 front, preserve_alpha=True, optimize=False,
             )
         except (OSError, ValueError):
-            logger.warning("Oro diagonale card artwork unavailable; using standard renderer.")
+            logger.warning("Card artwork %s unavailable; using standard renderer.", design_variant)
 
     dedicated = design_variant == DEDICATED_ASSOCIATION
     if dedicated or not is_oasi2:

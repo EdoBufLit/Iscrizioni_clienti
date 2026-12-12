@@ -1,5 +1,10 @@
 export const ORO_DIAGONALE_2027 = "oro-diagonale-2027";
+export const CONNESSIONI_2027 = "connessioni-2027";
 export const DEDICATED_ASSOCIATION = "dedicated-association";
+
+export function isStandard2027CardDesign(variant?: string | null) {
+  return variant === CONNESSIONI_2027 || variant === ORO_DIAGONALE_2027;
+}
 
 type CardIdentity = {
   card_no?: number | null;

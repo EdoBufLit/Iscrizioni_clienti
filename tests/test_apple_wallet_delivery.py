@@ -114,8 +114,8 @@ def test_member_can_download_only_selected_card_and_qr_cannot_authorize(
     assert client.head(_MEMBER_PASS_PATH).status_code == 503
 
 
-def test_member_apple_download_uses_saved_design_on_authoritative_annual_term(
-    client, db, signing_config, monkeypatch,
+def test_member_apple_download_uses_connessioni_on_the_authoritative_annual_term_from_launch(
+    client, db, signing_config, monkeypatch, oro_diagonale_clock,
 ):
     class WalletClock(datetime):
         @classmethod
@@ -141,6 +141,7 @@ def test_member_apple_download_uses_saved_design_on_authoritative_annual_term(
     client.cookies.clear()
     assert client.post("/api/auth/login", data={"email": member.email, "password": _PASSWORD}).status_code == 200
 
+    oro_diagonale_clock("2026-12-31T22:59:59+00:00")
     before = client.get(_MEMBER_PASS_PATH)
     assert before.status_code == 200
     with ZipFile(BytesIO(before.content)) as archive:
@@ -150,6 +151,7 @@ def test_member_apple_download_uses_saved_design_on_authoritative_annual_term(
     term.card_design_variant = ORO_DIAGONALE_2027
     member.card_design_variant = None
     db.commit()
+    oro_diagonale_clock("2026-12-31T23:00:00+00:00")
     after = client.get(_MEMBER_PASS_PATH)
     assert after.status_code == 200
     with ZipFile(BytesIO(after.content)) as archive:

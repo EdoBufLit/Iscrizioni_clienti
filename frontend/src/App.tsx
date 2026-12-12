@@ -26,7 +26,6 @@ const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
 const MemberContactConfirmation = lazy(() => import("./pages/MemberContactConfirmation"));
 const BookingReminderResponsePage = lazy(() => import("./pages/BookingReminderResponsePage"));
 const WalletGoogleAdd = lazy(() => import("./pages/WalletGoogleAdd"));
-const ReservedAreaRedirect = lazy(() => import("./pages/ReservedAreaRedirect"));
 const InvitoAffiliazioneRedirect = lazy(() => import("./pages/InvitoAffiliazioneRedirect"));
 const PienissimoThankYouPage = lazy(() => import("./pages/PienissimoThankYouPage"));
 const PublicFormPage = lazy(() => import("./pages/PublicFormPage"));
@@ -146,7 +145,7 @@ const App = () => {
               <Route path="login" element={<Login />} />
               <Route path="recupera-password" element={<PasswordReset />} />
               <Route path="completa-iscrizione" element={<MemberOnboarding />} />
-              <Route path="area-riservata" element={<ReservedAreaRedirect />} />
+              <Route path="area-riservata" element={<Navigate to="/login" replace />} />
               <Route path="pienissimo/thank-you/:orgSlug" element={<PienissimoThankYouPage />} />
               <Route path="forms/:orgSlug/:slug" element={<PublicFormPage />} />
               <Route path="forms/:slug" element={<PublicFormPage />} />

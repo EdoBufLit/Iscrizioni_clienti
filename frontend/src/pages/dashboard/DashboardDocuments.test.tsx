@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import DashboardDocuments from "./DashboardDocuments";
 
-vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), fetchMemberDocuments: vi.fn(), fetchMemberOrganizationStatute: vi.fn(), uploadMemberDocument: vi.fn(), downloadMemberOrganizationStatute: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), fetchMemberDocuments: vi.fn(), fetchMemberOrganizationStatute: vi.fn(), uploadMemberDocument: vi.fn(), downloadMemberOrganizationStatute: vi.fn(), downloadMemberDocument: vi.fn() }));
 vi.mock("../../components/ui/ToastProvider", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 const item: api.MemberDocumentItem = { id: 4, type: "identity", filename: "identita.pdf", status: "rejected", rejection_note: "Il retro non è leggibile.", uploaded_at: "2026-10-29T10:00:00Z", mime_type: "application/pdf", size_bytes: 1024, download_url: "/documenti/4" };
 const missing: api.MemberDocumentsResponse = { required_types: ["identity"], allowed_types: ["identity", "fiscal_code"], uploadable_types: ["identity", "fiscal_code"], items: [] };
@@ -109,5 +109,14 @@ describe("Documentazione socio", () => {
   it("richiede un nuovo accesso se la sessione è scaduta", async () => {
     vi.mocked(api.fetchMemberDocuments).mockRejectedValue(new api.AuthError("Sessione scaduta"));
     mount(); expect(await screen.findByText("Accesso socio")).toBeVisible();
+  });
+  it("scarica il documento personale senza navigare su errori e rimanda al login se scaduta", async () => {
+    vi.mocked(api.fetchMemberDocuments).mockResolvedValue({ ...missing, uploadable_types: ["fiscal_code"], items: [{ ...item, status: "approved" }] });
+    vi.mocked(api.downloadMemberDocument).mockRejectedValueOnce(new api.AuthError("Not authenticated"));
+    mount();
+    const button = await screen.findByRole("button", { name: "Scarica Documento di identità" });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.downloadMemberDocument).toHaveBeenCalledWith({ url: "/documenti/4", filename: "identita.pdf" }));
+    expect(await screen.findByText("Accesso socio")).toBeVisible();
   });
 });

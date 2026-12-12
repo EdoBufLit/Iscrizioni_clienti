@@ -624,7 +624,7 @@ async function downloadAuthenticatedFile(
   fallbackFilename: string,
   fallbackError: string,
 ): Promise<void> {
-  const res = await fetch(url, { method: "GET" });
+  const res = await fetch(url, { method: "GET", credentials: "same-origin", cache: "no-store" });
   if (res.status === 401) throw new AuthError("Not authenticated");
   if (!res.ok) {
     const payload = await res.json().catch(() => null);
@@ -632,6 +632,9 @@ async function downloadAuthenticatedFile(
   }
 
   const blob = await res.blob();
+  if (!blob.size || /^(?:text\/html|application\/(?:problem\+)?json)$/.test(blob.type)) {
+    throw new Error(fallbackError);
+  }
   const objectUrl = window.URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;
@@ -640,6 +643,21 @@ async function downloadAuthenticatedFile(
   link.click();
   link.remove();
   window.URL.revokeObjectURL(objectUrl);
+}
+
+export async function downloadMemberDocument(input: {
+  url: string;
+  filename?: string | null;
+}): Promise<void> {
+  const parsed = new URL(input.url, window.location.origin);
+  if (parsed.origin !== window.location.origin) {
+    throw new Error("Indirizzo del documento non valido.");
+  }
+  await downloadAuthenticatedFile(
+    `${parsed.pathname}${parsed.search}`,
+    input.filename?.trim() || "documento",
+    "Impossibile scaricare il documento",
+  );
 }
 
 export async function resubmitMemberDocument(
@@ -1099,7 +1117,7 @@ export async function orgAdminLogout(): Promise<void> {
 }
 
 export type OrgAdminWalletBrandingPreview = {
-  source: "oro-diagonale-2027" | "organization" | "legacy";
+  source: "connessioni-2027" | "oro-diagonale-2027" | "dedicated-association" | "organization" | "legacy";
   apple: {
     background_color: string;
     foreground_color: string;

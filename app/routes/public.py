@@ -29,7 +29,9 @@ from app.services.accounting import (
     resolve_accounting_share_link,
 )
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
+from app.services.card_connessioni import CONNESSIONI_CARD_PATH, CONNESSIONI_CARD_SIZE
 from app.services.card_design import (
+    CONNESSIONI_2027,
     DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
     is_2027_card_edition_active,
@@ -44,6 +46,7 @@ from app.services.card_verification import (
     resolve_card_verification_membership,
 )
 from app.services.card_verification import card_snapshot_valid_until as _term_valid_until
+from app.services.wallet_connessioni_artwork import APPLE_POSTER_SIZE, connessioni_wallet_png
 from app.services.db_rate_limit import enforce_db_rate_limit
 from app.services.forms import (
     create_booking_from_form_submission,
@@ -499,6 +502,12 @@ def api_public_annual_edition(response: Response):
 
 @router.api_route("/api/public/annual-edition/artwork/{filename}", methods=["GET", "HEAD"])
 def api_public_annual_edition_artwork(filename: str):
+    if is_2027_card_edition_active():
+        if filename == CONNESSIONI_CARD_PATH.name and CONNESSIONI_CARD_PATH.is_file():
+            return FileResponse(CONNESSIONI_CARD_PATH, media_type="image/webp", headers=_ANNUAL_EDITION_CACHE_HEADERS)
+        if filename == "connessioni-wallet-poster.png":
+            return Response(connessioni_wallet_png(APPLE_POSTER_SIZE, layout="poster"),
+                            media_type="image/png", headers=_ANNUAL_EDITION_CACHE_HEADERS)
     if filename in _ANNUAL_EDITION_ARTWORK_FILENAMES:
         artwork_dir = _published_annual_edition_artwork_dir()
         if artwork_dir is not None:
@@ -1332,12 +1341,15 @@ def _render_card_download_html(
         </div>
       </section>
     """
-    if design_variant in {ORO_DIAGONALE_2027, DEDICATED_ASSOCIATION}:
+    if design_variant in {CONNESSIONI_2027, ORO_DIAGONALE_2027, DEDICATED_ASSOCIATION}:
         image_url = html.escape(f"/api/cards/{token}/image.png")
-        artwork_width, artwork_height = (1712, 1080) if design_variant == ORO_DIAGONALE_2027 else (856, 540)
+        if design_variant == CONNESSIONI_2027:
+            artwork_width, artwork_height = CONNESSIONI_CARD_SIZE
+        else:
+            artwork_width, artwork_height = (1712, 1080) if design_variant == ORO_DIAGONALE_2027 else (856, 540)
         artwork_description = (
             f"Tessera ASSONAM {safe_card_year} n. {safe_card_number} di {safe_member}, {safe_association}"
-            if design_variant == ORO_DIAGONALE_2027
+            if design_variant != DEDICATED_ASSOCIATION
             else f"Tessera {safe_association} {safe_card_year} n. {safe_card_number} di {safe_member}"
         )
         card_front = f"""

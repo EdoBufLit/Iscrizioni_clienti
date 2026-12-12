@@ -16,6 +16,7 @@ import requests
 from app.config import settings
 from app.models import Member, Organization
 from app.services.card_design import (
+    CONNESSIONI_2027,
     DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
     card_artwork_style,
@@ -29,6 +30,7 @@ from app.services.google_wallet_artwork import (
     ORO_WALLET_BACKGROUND,
     google_wallet_image_urls,
 )
+from app.services.wallet_connessioni_artwork import CONNESSIONI_WALLET_BACKGROUND
 from app.services.member_activity import is_member_active
 from app.services.member_membership import (
     membership_type_label,
@@ -360,14 +362,16 @@ def google_wallet_branding(
         hero_url = resolve_wallet_hero_image_url(inherited_org, base_url=backend_base_url)
     artwork_root = f"{backend_base_url.rstrip('/')}/api/wallet/artwork/{getattr(org, 'id', '')}"
     mark_in_hero = (
-        design_variant == ORO_DIAGONALE_2027
-        and (hero_url or "").startswith(f"{artwork_root}/oro-hero/")
+        (design_variant == ORO_DIAGONALE_2027 and (hero_url or "").startswith(f"{artwork_root}/oro-hero/"))
+        or (design_variant == CONNESSIONI_2027 and (hero_url or "").startswith(f"{artwork_root}/connessioni-hero/"))
     )
     logo_url = images.get("logo") or wallet_logo or club_logo or issuer_logo
     if mark_in_hero and not wallet_logo:
         logo_url = None
     if re.fullmatch(r"#[0-9A-Fa-f]{6}", dedicated_background):
         background_color = dedicated_background.upper()
+    elif design_variant == CONNESSIONI_2027:
+        background_color = CONNESSIONI_WALLET_BACKGROUND
     elif design_variant == ORO_DIAGONALE_2027:
         background_color = ORO_WALLET_BACKGROUND
     elif dedicated:

@@ -32,12 +32,19 @@ def _draw_line(
     color: str,
     right_aligned: bool = False,
     tracking: float = 0,
+    weight: int | None = None,
 ) -> None:
+    def at_size(value: int) -> ImageFont.FreeTypeFont:
+        font = ImageFont.truetype(font_path, value)
+        if weight is not None:
+            font.set_variation_by_axes([weight])
+        return font
+
     text = " ".join(text.split()) or "—"
-    font = ImageFont.truetype(font_path, size)
+    font = at_size(size)
     if font.getlength(text) > width:
         size = max(min_size, int(size * width / font.getlength(text)))
-        font = ImageFont.truetype(font_path, size)
+        font = at_size(size)
 
     left, top, right, bottom = font.getbbox(text, anchor="ls")
     fitted_width = round(right - left + tracking * (len(text) - 1))

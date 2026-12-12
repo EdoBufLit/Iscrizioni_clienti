@@ -1125,13 +1125,15 @@ const SuperAdminAccountingWorkspace = ({ onAuthError, createRequest = 0 }: Props
                     <button
                       type="button"
                       className="btn-primary"
-                      onClick={() =>
-                        window.open(
-                          selectedDocument.open_url,
-                          "_blank",
-                          "noopener,noreferrer",
-                        )
-                      }
+                      onClick={() => {
+                        if (!selectedDocument.preview_available) {
+                          void downloadSuperAdminSharedDocument(selectedDocument);
+                          return;
+                        }
+                        returnToDetail.current = detailOpen;
+                        setDetailOpen(false);
+                        setPreviewDocument(selectedDocument);
+                      }}
                     >
                       Apri
                     </button>
@@ -1235,9 +1237,6 @@ const SuperAdminAccountingWorkspace = ({ onAuthError, createRequest = 0 }: Props
         open={previewDocument !== null}
         onClose={() => { setPreviewDocument(null); restoreDetail(); }}
         onDownload={(document) => downloadSuperAdminSharedDocument(document)}
-        onOpenInNewTab={(document) => {
-          window.open(document.open_url, "_blank", "noopener,noreferrer");
-        }}
       />
 
       <ConfirmModal

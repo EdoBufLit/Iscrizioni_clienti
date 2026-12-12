@@ -1,12 +1,12 @@
 import { useId, useMemo, useState } from "react";
 import { ASSONAM_LOGO_SRC, getCurrentCardYearLabel } from "../../lib/brand";
-import { DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027 } from "../../lib/cardIdentity";
+import { DEDICATED_ASSOCIATION, isStandard2027CardDesign } from "../../lib/cardIdentity";
 import { buildMemberCardQrImageUrl } from "../../lib/memberCardQr";
 import { formatMemberDate } from "../../lib/memberDates";
 import { hasAnnualEditionStarted } from "../../themes/annualEdition";
 import { DedicatedAssociationCardBack, DedicatedAssociationCardFront } from "./DedicatedAssociationCardArtwork";
 import { GoldenAgeCardBack, GoldenAgeCardFront } from "./GoldenAgeCardArtwork";
-import { OroDiagonaleCardFront } from "./OroDiagonaleCardArtwork";
+import { CONNESSIONI_CARD_RATIO, ConnessioniCardFront } from "./ConnessioniCardArtwork";
 
 export type MemberCardPreviewData = {
   firstName?: string | null;
@@ -135,7 +135,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
   const organizationLogoUrl = toSafeText(cardData.organizationLogoUrl);
   const isDedicated = cardData.cardDesignVariant === DEDICATED_ASSOCIATION;
   const isOasi2Card = !isDedicated && ["oasi-2", "golden-age-club"].includes(organizationSlug);
-  const isOroDiagonale = !isOasi2Card && cardData.cardDesignVariant === ORO_DIAGONALE_2027 && hasAnnualEditionStarted();
+  const isConnessioni = !isOasi2Card && isStandard2027CardDesign(cardData.cardDesignVariant) && hasAnnualEditionStarted();
   const organizationLabel = clubDisplayName !== EMPTY ? clubDisplayName : organizationName;
   const cardNumber = toDisplayCardNumber(cardData.cardNumber);
   const cardYear = toDisplayYear(cardData.cardYear) || getCurrentCardYearLabel();
@@ -168,7 +168,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
           className="member-card-flip-stage"
           aria-hidden="true"
           style={{
-            aspectRatio: "1.586 / 1",
+            aspectRatio: isConnessioni ? CONNESSIONI_CARD_RATIO : "1.586 / 1",
             transformStyle: "preserve-3d",
             WebkitTransformStyle: "preserve-3d",
             transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
@@ -177,22 +177,22 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
         >
           {/* ─── FRONT FACE ─── */}
           <span
-            className={`member-card-face member-card-face-front overflow-hidden ${isOroDiagonale ? "oro-diagonale-card-face" : "rounded-[20px] sm:rounded-[24px]"}`}
+            className={`member-card-face member-card-face-front overflow-hidden ${isConnessioni ? "rounded-[4%]" : "rounded-[20px] sm:rounded-[24px]"}`}
             style={{
               backfaceVisibility: "hidden",
               WebkitBackfaceVisibility: "hidden",
               transform: "rotateY(0deg) translateZ(1px)",
               WebkitTransform: "rotateY(0deg) translateZ(1px)",
-              background: isOroDiagonale ? undefined : frontBg,
-              boxShadow: isOroDiagonale ? undefined : boxShadow,
+              background: isConnessioni ? undefined : frontBg,
+              boxShadow: isConnessioni ? undefined : boxShadow,
             }}
           >
             {isDedicated ? (
               <DedicatedAssociationCardFront association={organizationLabel} logoUrl={organizationLogoUrl} name={displayName} number={cardNumber} year={cardYear} typeLabel={membershipTypeLabel} validUntil={validUntil} />
             ) : isOasi2Card ? (
               <GoldenAgeCardFront name={displayName} association={organizationLabel} logoUrl={organizationLogoUrl} year={cardYear} number={cardNumber} status={toSafeText(cardData.cardStatus)} membershipType={membershipTypeLabel} />
-            ) : isOroDiagonale ? (
-              <OroDiagonaleCardFront name={displayName} association={organizationLabel} number={cardNumber} />
+            ) : isConnessioni ? (
+              <ConnessioniCardFront name={displayName} association={organizationLabel} number={cardNumber} />
             ) : (
             <>
             {!isOasi2Card && (
@@ -463,7 +463,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
         <p id={cardDescriptionId} className="text-xs text-neutral-500">
           Clicca la tessera per vedere {isFlipped ? "il fronte" : "il retro"}.
           <span className="sr-only">
-            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}${(isDedicated || isOroDiagonale) && organizationLabel ? `, associazione ${organizationLabel}` : ""}.`}
+            {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}${(isDedicated || isConnessioni) && organizationLabel ? `, associazione ${organizationLabel}` : ""}.`}
           </span>
         </p>
         {verificationUrl && (

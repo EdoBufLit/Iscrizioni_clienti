@@ -1,4 +1,5 @@
 import ModalShell from "../ui/ModalShell";
+import ProtectedDocumentPreview from "../ui/ProtectedDocumentPreview";
 
 export type AccountingPreviewDocument = {
   title: string;
@@ -15,7 +16,6 @@ type Props<TDocument extends AccountingPreviewDocument> = {
   open: boolean;
   onClose: () => void;
   onDownload: (document: TDocument) => void | Promise<void>;
-  onOpenInNewTab?: (document: TDocument) => void;
 };
 
 const formatBytes = (value: number | null | undefined) => {
@@ -36,30 +36,13 @@ const fileKindLabel = (mimeType: string | null) => {
   return mimeType;
 };
 
-const buildPdfPreviewUrl = (url: string) => `${url}#toolbar=1&navpanes=0&view=FitH`;
-
 const AccountingDocumentPreviewModal = <TDocument extends AccountingPreviewDocument>({
   document,
   open,
   onClose,
   onDownload,
-  onOpenInNewTab,
 }: Props<TDocument>) => {
   const footer = document ? (
-    <>
-      <button
-        type="button"
-        className="btn-ghost"
-        onClick={() => {
-          if (onOpenInNewTab) {
-            onOpenInNewTab(document);
-            return;
-          }
-          window.open(document.open_url, "_blank", "noopener,noreferrer");
-        }}
-      >
-        Apri in una scheda
-      </button>
       <button
         type="button"
         className="btn-primary"
@@ -69,7 +52,6 @@ const AccountingDocumentPreviewModal = <TDocument extends AccountingPreviewDocum
       >
         Scarica file
       </button>
-    </>
   ) : null;
 
   return (
@@ -116,23 +98,10 @@ const AccountingDocumentPreviewModal = <TDocument extends AccountingPreviewDocum
 
           <div className="overflow-hidden rounded-[28px] border border-neutral-200 bg-neutral-950/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]">
             {document.preview_url && document.preview_available ? (
-              document.mime_type?.startsWith("image/") ? (
-                <div className="flex min-h-[420px] items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.92),_rgba(244,247,250,0.96))] p-4">
-                  <img
-                    src={document.preview_url}
-                    alt={document.title}
-                    className="max-h-[72vh] w-full rounded-2xl object-contain shadow-[0_24px_70px_rgba(15,23,42,0.12)]"
-                  />
-                </div>
-              ) : (
-                <iframe
-                  src={buildPdfPreviewUrl(document.preview_url)}
-                  title={document.title}
-                  className="h-[72vh] min-h-[560px] w-full bg-white"
-                />
-              )
+              <ProtectedDocumentPreview key={document.preview_url} path={document.preview_url}
+                filename={document.original_filename} mimeType={document.mime_type} showDownload={false} />
             ) : (
-              <div className="flex min-h-[420px] flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+              <div className="flex flex-col items-center justify-center gap-4 px-4 py-8 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-900 text-white shadow-lg">
                   <svg
                     className="h-7 w-7"
@@ -150,11 +119,10 @@ const AccountingDocumentPreviewModal = <TDocument extends AccountingPreviewDocum
                 </div>
                 <div className="space-y-1">
                   <p className="text-base font-bold text-neutral-900">
-                    Preview inline non disponibile
+                    Anteprima non disponibile
                   </p>
                   <p className="max-w-lg text-sm font-medium leading-6 text-neutral-500">
-                    Questo formato non può essere mostrato dentro il workspace. Aprilo in una
-                    nuova scheda o scaricalo.
+                    Scarica il file per consultarlo.
                   </p>
                 </div>
               </div>

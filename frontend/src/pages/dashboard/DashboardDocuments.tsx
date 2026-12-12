@@ -1,7 +1,7 @@
 import { useApiCache } from "../../hooks/useApiCache";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { AuthError, downloadMemberOrganizationStatute, fetchMemberDocuments, fetchMemberOrganizationStatute, uploadMemberDocument, type MemberDocumentsResponse, type MemberDocumentItem, type MemberOrganizationStatuteResponse } from "../../lib/api";
+import { AuthError, downloadMemberDocument, downloadMemberOrganizationStatute, fetchMemberDocuments, fetchMemberOrganizationStatute, uploadMemberDocument, type MemberDocumentsResponse, type MemberDocumentItem, type MemberOrganizationStatuteResponse } from "../../lib/api";
 import { useToast } from "../../components/ui/ToastProvider";
 import { formatMemberDate } from "../../lib/memberDates";
 import { publicUploadHint, validatePublicDocumentUpload } from "../../lib/uploadValidation";
@@ -33,6 +33,7 @@ export default function DashboardDocuments() {
   const [statuteError, setStatuteError] = useState("");
   const [statuteLoading, setStatuteLoading] = useState(!cachedStatute);
   const [statuteDownloading, setStatuteDownloading] = useState(false);
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const uploadLock = useRef(false);
   const mounted = useRef(true);
   const requestSequence = useRef(0);
@@ -122,6 +123,19 @@ export default function DashboardDocuments() {
     catch (reason) { if (reason instanceof AuthError) navigate("/login", { replace: true }); else setStatuteError(reason instanceof Error ? reason.message : "Download non riuscito."); }
     finally { setStatuteDownloading(false); }
   }
+  async function downloadDocument(type: string, documentItem: MemberDocumentItem) {
+    if (!documentItem.download_url || downloadingDocId !== null) return;
+    setDownloadingDocId(documentItem.id);
+    setFileErrors(current => ({ ...current, [type]: "" }));
+    try {
+      await downloadMemberDocument({ url: documentItem.download_url, filename: documentItem.filename });
+    } catch (reason) {
+      if (reason instanceof AuthError) navigate("/login", { replace: true });
+      else setFileErrors(current => ({ ...current, [type]: reason instanceof Error ? reason.message : "Download non riuscito." }));
+    } finally {
+      if (mounted.current) setDownloadingDocId(null);
+    }
+  }
 
   return <div className="member-documents" data-tour="member-documents">
     <header><h1>Documentazione</h1><p>Carica i documenti e inviali alla tua associazione per la verifica.</p></header>
@@ -143,7 +157,8 @@ export default function DashboardDocuments() {
           return <section key={type} id={`member-document-${type}`} tabIndex={-1} className={`surface member-documents__item ${history.some(item => item.id === targetDocument) ? "is-targeted" : ""}`} aria-labelledby={`member-document-title-${type}`}>
             <div className="member-documents__item-heading"><h3 id={`member-document-title-${type}`}>{DOC_LABELS[type] || "Documento personale"}</h3><span className={`member-documents__badge is-${status}`}>{STATUS_LABELS[status] || "Ricevuto"}</span></div>
             <p className="member-documents__hint">{requiredTypes.includes(type) ? "Richiesto dall'associazione" : "Facoltativo"}{latest ? ` · Inviato il ${formatMemberDate(latest.uploaded_at)}` : ""}</p>
-            {latest ? <div className="member-documents__file"><span>{latest.filename}{latest.size_bytes ? ` · ${formatBytes(latest.size_bytes)}` : ""}</span><a href={latest.download_url} aria-label={`Scarica ${DOC_LABELS[type] || "documento"}`}>Scarica</a></div> : null}
+            {latest ? <div className="member-documents__file"><span>{latest.filename}{latest.size_bytes ? ` · ${formatBytes(latest.size_bytes)}` : ""}</span><button type="button" onClick={() => void downloadDocument(type, latest)} disabled={downloadingDocId === latest.id} aria-label={`Scarica ${DOC_LABELS[type] || "documento"}`}>{downloadingDocId === latest.id ? "Download…" : "Scarica"}</button></div> : null}
+            {!canSend && fileErrors[type] ? <p className="member-documents__error" role="alert">{fileErrors[type]}</p> : null}
             {status === "rejected" ? <div className="member-documents__rejection" data-tour="member-document-rejected"><strong>Indicazioni dell'associazione</strong><p>{latest?.rejection_note || "Carica una nuova versione leggibile e completa del documento."}</p></div> : null}
             {sent[type] ? <p className="member-documents__success" role="status">{sent[type]}</p> : null}
             {canSend ? <form className="member-documents__upload" data-tour="member-upload-document" onSubmit={event => { event.preventDefault(); void send(type); }}>

@@ -225,4 +225,51 @@ describe("Super Admin member registry filters and requests", () => {
     await act(async () => previousDetail.resolve(expiredMember));
     expect(screen.queryByRole("heading", { name: expiredMember.full_name })).not.toBeInTheDocument();
   });
+
+  it("apre il socio in primo piano sullo schermo compatto e ripristina il focus alla chiusura", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({
+      matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    try {
+      render(<SuperAdminMemberDetailPage />);
+      await flush();
+      expect(mocks.detail).not.toHaveBeenCalled();
+      const trigger = screen.getByRole("button", { name: `Visualizza dettaglio di ${expiredMember.full_name}` });
+      fireEvent.click(trigger);
+      await flush();
+      const detail = screen.getByRole("dialog", { name: expiredMember.full_name });
+      expect(within(detail).getByText(expiredMember.email)).toBeInTheDocument();
+      expect(document.body.style.overflow).toBe("hidden");
+      act(() => vi.advanceTimersByTime(20));
+      expect(within(detail).getByRole("button", { name: "Chiudi finestra" })).toHaveFocus();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+      expect(document.body.style.overflow).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("chiude solo la conferma di correzione quando è sovrapposta alla scheda", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({
+      matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    mocks.detail.mockResolvedValue({ ...expiredMember, membership_type: "temporary", can_correct_membership_type: true });
+    try {
+      render(<SuperAdminMemberDetailPage />);
+      await flush();
+      const trigger = screen.getByRole("button", { name: `Visualizza dettaglio di ${expiredMember.full_name}` });
+      fireEvent.click(trigger);
+      await flush();
+      fireEvent.click(screen.getByRole("button", { name: "Correggi tipo tessera" }));
+      expect(screen.getByRole("dialog", { name: "Correggi tipo tessera" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Correggi tipo tessera" })).not.toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: expiredMember.full_name })).toBeInTheDocument();
+      expect(document.body.style.overflow).toBe("hidden");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

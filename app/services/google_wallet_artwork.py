@@ -11,11 +11,14 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from app.config import settings
+from app.services.card_connessioni import CONNESSIONI_WALLET_ART_PATH
 from app.services.card_design import (
+    CONNESSIONI_2027,
     DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
     card_artwork_style,
     organization_card_style,
+    supports_connessioni_artwork,
     supports_oro_diagonale_artwork,
 )
 from app.services.card_image import (
@@ -27,6 +30,7 @@ from app.services.card_image import (
 from app.services.card_oro_diagonale import _asset
 from app.services.org_branding import resolve_card_logo_disk_path, resolve_wallet_bg_color
 from app.services.wallet_oro_artwork import render_oro_wallet_artwork
+from app.services.wallet_connessioni_artwork import CONNESSIONI_WALLET_BACKGROUND, connessioni_wallet_png
 
 ORO_WALLET_BACKGROUND = "#F7ECDB"
 _HERO_SIZE = (1032, 812)
@@ -35,10 +39,11 @@ _MAX_ASSET_BYTES = 2 * 1024 * 1024
 _MAX_PIXELS = 16_000_000
 _ARTWORK_REVISION = "1"
 _ORO_HERO_REVISION = "2"
+_CONNESSIONI_HERO_REVISION = "1"
 _APP_DIR = Path(__file__).resolve().parents[1]
 _DRAWING_MODES = frozenset({
     "oro-logo", "oro-hero", "custom-logo", "custom-hero",
-    "uploaded-logo", "uploaded-hero", "legacy-logo", "dedicated-logo", "dedicated-hero",
+    "uploaded-logo", "uploaded-hero", "legacy-logo", "dedicated-logo", "dedicated-hero", "connessioni-hero",
 })
 _PROTECTED_BRANDS = frozenset({"oasi-2", "golden-age-club"})
 _RASTER_AND_SVG_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".svg"})
@@ -155,6 +160,10 @@ def _artwork_for_org(organization, mode: str) -> _Artwork | None:
         if not supports_oro_diagonale_artwork(organization):
             return None
         background = ORO_WALLET_BACKGROUND
+    elif preset == "connessioni":
+        if not supports_connessioni_artwork(organization):
+            return None
+        background = CONNESSIONI_WALLET_BACKGROUND
     elif preset == "dedicated":
         issuer = None
         source = _club_image(organization)
@@ -182,6 +191,11 @@ def _artwork_for_org(organization, mode: str) -> _Artwork | None:
         version_info.append(_fingerprint(_asset("cormorant-garamond-bold.ttf")))
         previous_version = _artwork_version(version_info)
         version_info[0] = _ORO_HERO_REVISION
+    elif mode == "connessioni-hero":
+        version_info.append(_CONNESSIONI_HERO_REVISION)
+        version_info.extend(_fingerprint(path) for path in (
+            CONNESSIONI_WALLET_ART_PATH, _asset("turisport-europe.png"), _asset("cormorant-garamond-bold.ttf"),
+        ))
     return _Artwork(mode, _artwork_version(version_info), source, issuer, style_json, background, previous_version)
 
 
@@ -198,7 +212,9 @@ def google_wallet_image_urls(
     if design_variant == DEDICATED_ASSOCIATION:
         presets.append("dedicated")
     elif slug not in _PROTECTED_BRANDS:
-        if design_variant == ORO_DIAGONALE_2027:
+        if design_variant == CONNESSIONI_2027:
+            presets.append("connessioni")
+        elif design_variant == ORO_DIAGONALE_2027:
             presets.append("oro")
         else:
             presets.extend(("custom", "legacy"))
@@ -308,6 +324,8 @@ def _custom_hero(
 @lru_cache(maxsize=12)
 def _render(artwork: _Artwork, *, previous_oro_hero: bool = False) -> bytes:
     preset, field = artwork.mode.split("-")
+    if preset == "connessioni":
+        return connessioni_wallet_png(_HERO_SIZE, layout="hero")
     issuer = _load_image(artwork.issuer)
     source = _load_image(artwork.source)
     style = json.loads(artwork.style_json)

@@ -1,0 +1,53 @@
+.sa-members-compact { margin: 0; padding: 0; list-style: none; }
+.sa-members-compact > li + li { border-top: 1px solid var(--theme-border); }
+.sa-members-compact__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.8rem clamp(0.75rem, 3vw, 1.3rem);
+  text-align: start;
+  color: var(--theme-text);
+}
+.sa-members-compact__entry:hover { background: var(--theme-hover); }
+.sa-members-compact__entry:focus-visible { outline-offset: -2px; }
+.sa-members-compact__summary { display: grid; min-width: 0; gap: 0.15rem; overflow-wrap: anywhere; }
+.sa-members-compact__status { display: flex; align-items: center; gap: 0.4rem; }
+.sa-members-compact__status > :last-child { font-size: 1.25rem; color: var(--theme-text-muted); }
+
+.sa-member-details { min-width: 0; overflow-wrap: anywhere; }
+.sa-member-details__fields { display: grid; gap: 0.7rem 1rem; }
+.sa-member-details__fields dd { min-width: 0; text-align: end; }
+
+.sa-member-detail-sheet.modal-shell-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow: hidden;
+  border-radius: 1rem 1rem 0 0;
+}
+.sa-member-detail-sheet .modal-shell-header {
+  flex: none;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--theme-border);
+}
+.sa-member-detail-sheet .modal-shell-header > div { min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
+.sa-member-detail-sheet .modal-close { position: static; display: grid; width: 44px; height: 44px; flex: none; place-items: center; }
+.sa-member-detail-sheet .modal-shell-body {
+  min-height: 0;
+  margin: 0;
+  padding: 1rem 1rem max(1.25rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 23rem) {
+  .sa-members-compact__status { flex-direction: column; align-items: end; }
+  .sa-member-details__fields > div { display: grid; gap: 0.1rem; }
+  .sa-member-details__fields dd { text-align: start; }
+}

@@ -188,7 +188,8 @@ function previewTextColor(background: string, inherited?: string | null) {
 function WalletDesignSource({ source }: { source?: OrgAdminWalletBrandingPreview["source"] }) {
   return (
     <p className="text-sm leading-relaxed text-[var(--oa-muted)]">
-      {source === "oro-diagonale-2027" ? "Le nuove tessere partono dal design Oro diagonale 2027."
+      {source === "connessioni-2027" ? "Le tessere standard usano Connessioni 2027."
+        : source === "oro-diagonale-2027" ? "Le nuove tessere partono dal design Oro diagonale 2027."
         : source === "organization" ? "Le nuove tessere riprendono il design dell’associazione."
           : "Le nuove tessere usano il design associativo di base."}
       {" "}Il design e il logo dell’associazione si gestiscono nella scheda Design di{" "}
@@ -663,11 +664,14 @@ const OrgAdminSettings = () => {
   const applePreviewTitle = normalizeText(appleWalletForm.apple_wallet_title) || appleDefaultTitle;
   const appleClubLogo = appleDefaults ? appleDefaults.club_logo_url : (org?.card_logo_url || org?.logo_url);
   const appleAssonamLogo = appleDefaults?.assonam_logo_url || "/logo-transparent.png";
+  const appleConnessioni = walletBrandingPreview?.source === "connessioni-2027";
   const appleOro = walletBrandingPreview?.source === "oro-diagonale-2027";
-  const applePoster = appleDefaults?.poster ?? appleOro;
+  const applePoster = appleDefaults?.poster ?? (appleOro || appleConnessioni);
   const isOroPoster = appleOro && applePoster;
   const showOroArtwork = isOroPoster && appleBackground.toUpperCase() === "#F7ECDB";
-  const appleBackgroundImage = showOroArtwork
+  const appleBackgroundImage = appleConnessioni && applePoster
+    ? 'url("/api/public/annual-edition/artwork/connessioni-wallet-poster.png")'
+    : showOroArtwork
     ? 'url("/card-art/oro-diagonale-wallet-poster.png")'
     : isOroPoster
       ? "linear-gradient(135deg, #623820 4%, #D29D58 4%, #D29D58 8%, transparent 8%), linear-gradient(144deg, transparent 72%, #D29D58 72%, #D29D58 77%, #623820 77%)"
@@ -1731,8 +1735,8 @@ const OrgAdminSettings = () => {
                   backgroundColor: appleBackground,
                   color: appleForeground,
                   backgroundImage: appleBackgroundImage,
-                  backgroundPosition: showOroArtwork ? "center" : undefined,
-                  backgroundSize: showOroArtwork ? "cover" : undefined,
+                  backgroundPosition: showOroArtwork || appleConnessioni ? "center" : undefined,
+                  backgroundSize: showOroArtwork || appleConnessioni ? "cover" : undefined,
                 }}
               >
                 {isOroPoster && !showOroArtwork && (
@@ -1754,7 +1758,7 @@ const OrgAdminSettings = () => {
                 <div className="relative flex flex-1 flex-col gap-4 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      {!appleOro && (
+                      {!appleOro && !appleConnessioni && (
                         <img className="h-9 w-14 shrink-0 object-contain" src={appleAssonamLogo} alt="Logo ASSO.N.A.M." />
                       )}
                       {appleClubLogo && (

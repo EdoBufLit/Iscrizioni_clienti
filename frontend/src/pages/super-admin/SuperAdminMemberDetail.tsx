@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   AuthError,
@@ -17,8 +17,11 @@ import {
   SuperAdminToolbar,
 } from "./components/SuperAdminPrimitives";
 import MembershipTypeCorrection from "../../components/MembershipTypeCorrection";
+import ModalShell from "../../components/ui/ModalShell";
+import "./SuperAdminMemberDetail.css";
 
 const PAGE_SIZE = 25;
+const WIDE_DETAIL_QUERY = "(min-width: 1280px)";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Tutti gli stati" },
@@ -87,6 +90,7 @@ type RegistryState = SuperAdminMemberRegistryResponse | null;
 const SuperAdminMemberDetailPage = () => {
   const navigate = useNavigate();
   const { profile } = useOutletContext<{ profile: SuperAdminProfile | null }>();
+  const [wideDetail, setWideDetail] = useState(() => window.matchMedia?.(WIDE_DETAIL_QUERY)?.matches ?? true);
 
   const [organizations, setOrganizations] = useState<SuperAdminOrganization[]>([]);
   const [organizationsLoading, setOrganizationsLoading] = useState(true);
@@ -107,7 +111,18 @@ const SuperAdminMemberDetailPage = () => {
   const [page, setPage] = useState(1);
 
   const [selectedMemberId, setSelectedMemberId] = useState<number | null>(null);
-  const [selectedMember, setSelectedMember] = useState<SuperAdminMemberDetail | null>(null);
+  const [loadedMember, setSelectedMember] = useState<SuperAdminMemberDetail | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const selectedMember = loadedMember?.id === selectedMemberId ? loadedMember : null;
+
+  useEffect(() => {
+    const media = window.matchMedia?.(WIDE_DETAIL_QUERY);
+    if (!media) return;
+    const sync = () => setWideDetail(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -170,6 +185,7 @@ const SuperAdminMemberDetailPage = () => {
 
   useEffect(() => {
     if (!registry?.items.length) {
+      setMobileDetailOpen(false);
       setSelectedMemberId(null);
       setSelectedMember(null);
       return;
@@ -177,9 +193,10 @@ const SuperAdminMemberDetailPage = () => {
 
     const stillVisible = selectedMemberId != null && registry.items.some((item) => item.id === selectedMemberId);
     if (!stillVisible) {
-      setSelectedMemberId(registry.items[0]?.id ?? null);
+      setMobileDetailOpen(false);
+      setSelectedMemberId(wideDetail ? registry.items[0].id : null);
     }
-  }, [registry, selectedMemberId]);
+  }, [registry, selectedMemberId, wideDetail]);
 
   useEffect(() => {
     if (!selectedMemberId) {
@@ -221,6 +238,22 @@ const SuperAdminMemberDetailPage = () => {
   const endIndex = Math.min(page * PAGE_SIZE, total);
   const hasFilters = Boolean(selectedOrgId || searchInput || status || order !== "joined_at_desc");
   const selectedRow = selectedMemberId;
+  const showMobileDetail = !wideDetail && mobileDetailOpen && selectedMemberId !== null;
+  const selectedMemberTitle = selectedMember
+    ? `${selectedMember.first_name} ${selectedMember.last_name}`
+    : registry?.items.find((member) => member.id === selectedMemberId)?.full_name;
+  const closeMobileDetail = useCallback(() => {
+    setMobileDetailOpen(false);
+    setSelectedMemberId(null);
+  }, []);
+
+  const openMember = (id: number, event: MouseEvent<HTMLButtonElement>) => {
+    if (!wideDetail) {
+      event.currentTarget.focus({ preventScroll: true });
+      setMobileDetailOpen(true);
+    }
+    setSelectedMemberId(id);
+  };
 
   const resetFilters = () => {
     setSelectedOrgId(null);
@@ -231,6 +264,82 @@ const SuperAdminMemberDetailPage = () => {
     setPage(1);
   };
 
+  const memberDetails = (
+    <div className="sa-member-details">
+      {showMobileDetail && correctionMessage && <p className="mb-3 text-sm font-medium" role="status">{correctionMessage}</p>}
+      {detailLoading && <p className="text-sm font-medium text-neutral-500" role="status">Caricamento</p>}
+      {detailError ? (
+        <div className="rounded-xl border border-red-200/70 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {detailError}
+        </div>
+      ) : null}
+
+      {!selectedMember && !detailLoading && !detailError ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-sm text-neutral-500">
+          Seleziona un socio dal registro per consultare il dettaglio.
+        </div>
+      ) : null}
+
+      {selectedMember ? (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-neutral-200 bg-neutral-50/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Associazione</p>
+            <p className="mt-2 text-sm font-semibold text-neutral-900">{selectedMember.organization?.name ?? "—"}</p>
+            <p className="mt-1 text-xs text-neutral-500">Codice associazione {selectedMember.organization?.slug ?? "—"}</p>
+          </div>
+
+          <dl className="sa-member-details__fields text-sm">
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Email</dt>
+              <dd className="text-right font-medium text-neutral-900">{selectedMember.email || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Telefono</dt>
+              <dd className="text-right font-medium text-neutral-900">{selectedMember.phone || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Codice fiscale</dt>
+              <dd className="text-right font-mono text-[13px] text-neutral-900">{selectedMember.fiscal_code || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Modalità pagamento</dt>
+              <dd className="text-right font-medium text-neutral-900">{selectedMember.payment_method || "—"}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Numero tessera</dt>
+              <dd className="text-right font-mono text-neutral-900">
+                {selectedMember.card_no ? `${selectedMember.card_number_label ?? selectedMember.card_no}${selectedMember.card_year ? ` / ${selectedMember.card_year}` : ""}` : "—"}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Data iscrizione</dt>
+              <dd className="text-right font-medium text-neutral-900">{formatDate(selectedMember.joined_at)}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-4"><dt className="text-neutral-500">Tipo tessera</dt><dd className="text-right font-medium text-neutral-900">{selectedMember.membership_type === "temporary" ? "Temporanea" : "Annuale"}</dd></div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-neutral-500">Stato della pratica</dt>
+              <dd className="text-right font-medium text-neutral-900">{getWorkflowLabel(selectedMember.workflow_status)}</dd>
+            </div>
+          </dl>
+
+          <MembershipTypeCorrection key={selectedMember.id} member={selectedMember} onCorrect={async () => {
+            const updated = await correctSuperAdminMemberMembershipType(selectedMember.id);
+            setSelectedMember(current => current?.id === updated.id ? updated : current);
+            setCorrectionMessage("Tipo tessera corretto in annuale. Registro e filtri aggiornati.");
+            setRegistryRevision(value => value + 1);
+          }} />
+
+          {selectedMember.internal_notes ? (
+            <div className="rounded-2xl border border-neutral-200 bg-white px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Note interne</p>
+              <p className="mt-2 whitespace-pre-line text-sm text-neutral-700">{selectedMember.internal_notes}</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="sa-page">
       <SuperAdminPageHeader
@@ -239,7 +348,7 @@ const SuperAdminMemberDetailPage = () => {
         title="Libro Soci"
         subtitle="Registro digitale dei soci, navigabile per associazione con filtri gestionali e dettaglio dedicato."
       />
-      {correctionMessage && <p role="status" className="surface px-5 py-3 text-sm">{correctionMessage}</p>}
+      {!showMobileDetail && correctionMessage && <p role="status" className="surface px-5 py-3 text-sm">{correctionMessage}</p>}
 
       <section className="sa-kpi-grid">
         <SuperAdminKpiCard label="Totale soci" value={registry?.kpis.total ?? 0} hint="Tutti gli stati" icon="users" tone="success" />
@@ -248,19 +357,6 @@ const SuperAdminMemberDetailPage = () => {
         <SuperAdminKpiCard label="Scaduti" value={registry?.kpis.expired ?? 0} hint="Iscrizioni non rinnovate" icon="clock" tone="warning" />
         <SuperAdminKpiCard label="Rigettati" value={registry?.kpis.rejected ?? 0} hint="Domande rifiutate" icon="shield" tone="purple" />
       </section>
-
-      <div className="hidden">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-neutral-900">Libro Soci</h2>
-          <p className="mt-1 text-sm font-medium text-neutral-500">
-            Registro digitale dei soci, navigabile per associazione con filtri gestionali e dettaglio dedicato.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-right shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Associazione attiva</p>
-          <p className="mt-1 text-sm font-semibold text-neutral-900">{selectedOrganizationName}</p>
-        </div>
-      </div>
 
       {error ? (
         <div className="rounded-xl border border-red-200/70 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -271,10 +367,11 @@ const SuperAdminMemberDetailPage = () => {
       <SuperAdminToolbar>
         <div className="grid gap-4 xl:grid-cols-[1.1fr_1.2fr_0.8fr_0.9fr]">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+            <label htmlFor="sa-members-association" className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
               Associazione
             </label>
             <select
+              id="sa-members-association"
               className="premium-select mt-2 w-full"
               value={selectedOrgId ?? ""}
               onChange={(event) => {
@@ -294,10 +391,11 @@ const SuperAdminMemberDetailPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+            <label htmlFor="sa-members-search" className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
               Cerca socio
             </label>
             <input
+              id="sa-members-search"
               className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-brand focus:ring-2 focus:ring-brand/20"
               placeholder="Nome, email, CF o numero tessera"
               value={searchInput}
@@ -306,10 +404,11 @@ const SuperAdminMemberDetailPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+            <label htmlFor="sa-members-status" className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
               Stato socio
             </label>
             <select
+              id="sa-members-status"
               className="premium-select mt-2 w-full"
               value={status}
               onChange={(event) => {
@@ -326,10 +425,11 @@ const SuperAdminMemberDetailPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
+            <label htmlFor="sa-members-order" className="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">
               Ordinamento
             </label>
             <select
+              id="sa-members-order"
               className="premium-select mt-2 w-full"
               value={order}
               onChange={(event) => {
@@ -358,23 +458,8 @@ const SuperAdminMemberDetailPage = () => {
         </div>
       </SuperAdminToolbar>
 
-      <section className="hidden">
-        {[
-          { label: "Totali", value: registry?.kpis.total ?? 0 },
-          { label: "Attivi", value: registry?.kpis.active ?? 0 },
-          { label: "In lavorazione", value: registry?.kpis.pending ?? 0 },
-          { label: "Scaduti", value: registry?.kpis.expired ?? 0 },
-          { label: "Rigettati", value: registry?.kpis.rejected ?? 0 },
-        ].map((item) => (
-          <div key={item.label} className="surface p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">{item.label}</p>
-            <p className="mt-3 text-3xl font-semibold tracking-tight text-neutral-900">{item.value}</p>
-          </div>
-        ))}
-      </section>
-
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_380px]">
-        <div className="surface overflow-hidden p-0">
+        <div className="surface min-w-0 overflow-hidden p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4">
             <div>
               <h3 className="text-lg font-semibold text-neutral-900">Registro soci</h3>
@@ -387,7 +472,7 @@ const SuperAdminMemberDetailPage = () => {
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          {wideDetail ? <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-neutral-200">
               <thead className="bg-neutral-50/80">
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
@@ -453,7 +538,7 @@ const SuperAdminMemberDetailPage = () => {
                           <button
                             type="button"
                             className="text-xs font-semibold uppercase tracking-[0.18em] text-brand hover:text-brand/80"
-                            onClick={() => setSelectedMemberId(member.id)}
+                            onClick={(event) => openMember(member.id, event)}
                           >
                             Visualizza dettaglio
                           </button>
@@ -470,7 +555,29 @@ const SuperAdminMemberDetailPage = () => {
                 )}
               </tbody>
             </table>
-          </div>
+          </div> : (
+            <ul className="sa-members-compact" role="list" aria-label="Soci nel registro" aria-busy={registryLoading}>
+              {registryLoading ? <li className="px-4 py-6 text-sm text-neutral-500">Caricamento libro soci...</li>
+                : registry?.items.length ? registry.items.map((member) => (
+                  <li key={member.id}>
+                    <button className="sa-members-compact__entry" type="button" aria-haspopup="dialog"
+                      aria-label={`Visualizza dettaglio di ${member.full_name}`} onClick={(event) => openMember(member.id, event)}>
+                      <span className="sa-members-compact__summary">
+                        <strong>{member.full_name}</strong>
+                        <span className="text-sm text-neutral-500">{member.organization_name || "Associazione non indicata"}</span>
+                        <span className="text-xs text-neutral-500">
+                          {member.card_no ? `Tessera ${member.card_number_label ?? member.card_no}${member.card_year ? ` · ${member.card_year}` : ""}` : "Tessera non assegnata"}
+                        </span>
+                      </span>
+                      <span className="sa-members-compact__status">
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${getMemberStatusTone(member.status)}`}>{getMemberStatusLabel(member.status)}</span>
+                        <span aria-hidden="true">›</span>
+                      </span>
+                    </button>
+                  </li>
+                )) : <li className="px-4 py-6 text-sm text-neutral-500">Nessun socio trovato con i filtri selezionati.</li>}
+            </ul>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 px-5 py-4">
             <p className="text-xs text-neutral-500">
@@ -497,92 +604,22 @@ const SuperAdminMemberDetailPage = () => {
           </div>
         </div>
 
-        <aside className="surface p-5 xl:sticky xl:top-28 xl:self-start">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Scheda socio</p>
-              <h3 className="mt-2 text-lg font-semibold text-neutral-900">
-                {selectedMember ? `${selectedMember.first_name} ${selectedMember.last_name}` : "Nessun socio selezionato"}
-              </h3>
-            </div>
-            {detailLoading ? (
-              <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-semibold text-neutral-500">
-                Caricamento
-              </span>
-            ) : null}
-          </div>
-
-          {detailError ? (
-            <div className="mt-4 rounded-xl border border-red-200/70 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {detailError}
-            </div>
-          ) : null}
-
-          {!selectedMember && !detailLoading ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-sm text-neutral-500">
-              Seleziona un socio dalla tabella per consultare il dettaglio completo.
-            </div>
-          ) : null}
-
-          {selectedMember ? (
-            <div className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-neutral-200 bg-neutral-50/80 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Associazione</p>
-                <p className="mt-2 text-sm font-semibold text-neutral-900">{selectedMember.organization?.name ?? "—"}</p>
-                <p className="mt-1 text-xs text-neutral-500">Slug: {selectedMember.organization?.slug ?? "—"}</p>
-              </div>
-
-              <dl className="space-y-3 text-sm">
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Email</dt>
-                  <dd className="text-right font-medium text-neutral-900">{selectedMember.email || "—"}</dd>
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Telefono</dt>
-                  <dd className="text-right font-medium text-neutral-900">{selectedMember.phone || "—"}</dd>
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Codice fiscale</dt>
-                  <dd className="text-right font-mono text-[13px] text-neutral-900">{selectedMember.fiscal_code || "—"}</dd>
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Modalità pagamento</dt>
-                  <dd className="text-right font-medium text-neutral-900">{selectedMember.payment_method || "—"}</dd>
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Numero tessera</dt>
-                  <dd className="text-right font-mono text-neutral-900">
-                    {selectedMember.card_no ? `${selectedMember.card_number_label ?? selectedMember.card_no}${selectedMember.card_year ? ` / ${selectedMember.card_year}` : ""}` : "—"}
-                  </dd>
-                </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Data iscrizione</dt>
-                  <dd className="text-right font-medium text-neutral-900">{formatDate(selectedMember.joined_at)}</dd>
-                </div>
-                <div className="flex items-start justify-between gap-4"><dt className="text-neutral-500">Tipo tessera</dt><dd className="text-right font-medium text-neutral-900">{selectedMember.membership_type === "temporary" ? "Temporanea" : "Annuale"}</dd></div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="text-neutral-500">Workflow</dt>
-                  <dd className="text-right font-medium text-neutral-900">{getWorkflowLabel(selectedMember.workflow_status)}</dd>
-                </div>
-              </dl>
-
-              <MembershipTypeCorrection key={selectedMember.id} member={selectedMember} onCorrect={async () => {
-                const updated = await correctSuperAdminMemberMembershipType(selectedMember.id);
-                setSelectedMember(current => current?.id === updated.id ? updated : current);
-                setCorrectionMessage("Tipo tessera corretto in annuale. Registro e filtri aggiornati.");
-                setRegistryRevision(value => value + 1);
-              }} />
-
-              {selectedMember.internal_notes ? (
-                <div className="rounded-2xl border border-neutral-200 bg-white px-4 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Note interne</p>
-                  <p className="mt-2 whitespace-pre-line text-sm text-neutral-700">{selectedMember.internal_notes}</p>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </aside>
+        {wideDetail && (
+          <aside className="surface p-5 xl:sticky xl:top-28 xl:self-start">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Scheda socio</p>
+            <h3 className="mb-4 mt-2 text-lg font-semibold text-neutral-900">
+              {selectedMemberTitle || "Nessun socio selezionato"}
+            </h3>
+            {memberDetails}
+          </aside>
+        )}
       </section>
+
+      <ModalShell open={showMobileDetail}
+        title={selectedMemberTitle || "Scheda socio"} onClose={closeMobileDetail} placement="bottom"
+        sizeClassName="max-w-2xl sa-member-detail-sheet" contentClassName="p-0">
+        {memberDetails}
+      </ModalShell>
     </div>
   );
 };

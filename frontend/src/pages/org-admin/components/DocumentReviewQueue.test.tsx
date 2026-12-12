@@ -23,7 +23,7 @@ describe("DocumentReviewQueue", () => {
     const approve = await screen.findByRole("button", { name: "Approva e continua" });
     fireEvent.click(approve); fireEvent.click(approve);
     await screen.findByText("documento-11.png");
-    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
     expect(mocks.mutate).toHaveBeenCalledWith("/api/org-admin/documents/10/approve", { method: "POST" });
     expect(changed).toHaveBeenCalledTimes(1);
     expect(mocks.invalidate).toHaveBeenCalledWith("org-admin:members:");

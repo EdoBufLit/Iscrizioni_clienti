@@ -7102,3 +7102,214 @@ Vincolo utente: una tessera emessa come 2027 deve mostrare anno2027 e scadenza01
 - I test mirati verificano pass nativi, firme, tessere revocate, link precedenti e lettori di Org Admin e delle postazioni. Il service worker riserva il percorso breve alla risposta del server.
 - Il rilascio b8b3c99 è riuscito. In produzione i link breve e precedente hanno restituito lo stesso esito e il link alterato è stato rifiutato. Le due tessere Oro diagonale di prova contengono lo stesso QR compatto. Verificati la firma CMS di Apple, il download pubblico e l'oggetto Google. I link dimostrativi scadono alle 22:55 del 3 dicembre, ora di Roma. Il collaudo con il lettore fisico resta da eseguire sul dispositivo. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/47181215153)
 - Verifica completa con 1.445 test backend superati, 16 saltati, 622 test frontend superati e build riuscita. Il test di conversione Google controlla l'identità firmata nel QR breve. Il controllo della lista soci in scadenza usa una tessera temporanea per esercitare la data esplicita per tutto l'anno.
+
+## Piano (Connessioni 2027 — anteprime sperimentali, 7 dicembre 2026)
+
+- [x] Individuare i renderer, il punto d'ingresso amministrativo, le impostazioni associative e i vincoli nativi Apple e Google.
+- [x] Aggiungere un catalogo annuale e tre composizioni con l'opera fornita, riusando marchio e font del gestionale.
+- [x] Integrare selezione e confronto amministrativi con dati dimostrativi, branding associativo e QR scansionabile.
+- [x] Verificare tutte le anteprime in desktop e mobile, fare screenshot ed eseguire controlli e test.
+
+### Verifica del piano
+
+- L'area Org Admin dispone già del branding salvato e in bozza. Il laboratorio legge la bozza, resta separato dal form di salvataggio, e si abilita con `VITE_ANNUAL_CARD_DESIGN_PREVIEW=true` in ambiente di test. Le varianti non entrano negli identificativi del backend o nella generazione dei pass emessi.
+- L'artwork originale è il riferimento comune. Ogni variante configura separatamente la composizione orizzontale, il poster e la miniatura Apple e la hero Google. I dati e il QR sono elementi separati dall'opera, con layout web dichiarati come anteprime.
+
+### Review
+
+- Il catalogo in `annualCardThemes.ts` riunisce artwork, varianti, data, palette, composizioni e formati. L'artwork incluso è identico al PNG fornito. Il logo ufficiale in rilievo deriva dalla sua maschera alpha e la dicitura dell'edizione è in Cormorant Garamond, senza fondino.
+- Su Apple Full Art usa l'opera anche dietro ai dati, con una velatura per il contrasto. Il fallback Generic usa la miniatura. Su Google Full Art usa un'immagine a tutta larghezza nello slot hero, con numero e anno sotto il QR e campi compatti. [Apple PassKit](https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass) · [Layout Generic di Google](https://developers.google.com/wallet/generic/resources/template)
+- Su desktop a 1440 px e smartphone a 390 px i QR sono interamente visibili. Il codice dimostrativo è stato decodificato con ZXing e il link ha mostrato «Tessera non attiva» tramite il verificatore esistente. Gli screenshot sono in `output/connessioni-2027`.
+- Verificati 640 test frontend, 65 backend mirati con 2 saltati, typecheck e build. La build con flag spento esclude il bundle e l'opera sperimentali. Il frontend non prevede un comando lint. La prova è rimasta in locale con un'associazione fittizia.
+
+## Piano (Tessera di prova Connessioni Full Art, 7 dicembre 2026)
+
+- [x] Preparare gli asset nativi della variante Full Art con i dati dimostrativi 2027.
+- [x] Generare un solo pass dimostrativo per piattaforma, usando le firme esistenti e una scadenza esplicita, senza registrare tessere nel gestionale.
+- [x] Verificare download, firma, risposta di Google e QR. Consegnare un link temporaneo qui in chat.
+
+### Review
+
+- Verificati firma CMS, PNG e fallback del pacchetto Apple, risposta dell'oggetto Google Wallet e apertura pubblica dei due link protetti. Entrambi i pass usano lo stesso QR di 83 caratteri. Il verificatore risponde «Tessera non attiva» con il numero e l'anno dimostrativi.
+- I link scadono l'8 dicembre 2026 alle 22:42, ora di Roma, con pulizia automatica dei file e della configurazione temporanea. La prova non cambia la versione dell'applicazione in produzione né registra nuove iscrizioni.
+
+## Piano (Connessioni — Immersiva, 7 dicembre 2026)
+
+- [x] Aggiungere la quarta variante al catalogo sperimentale, riusando i renderer e mantenendo disponibili Diagonale, Organica e Full Art.
+- [x] Integrare testo avorio e marchio alto con l'artwork a tutta superficie. Adattare l'impaginazione ai due Wallet e conservare i QR.
+- [x] Verificare anteprime pulite su desktop e smartphone, test frontend e build.
+
+### Review
+
+- Immersiva usa la stessa opera originale, velature radiali dietro ai testi e il marchio ufficiale in alto. Nel poster Apple i campi restano leggibili sull'opera, il QR conserva il fondo bianco e il fallback Generic usa la miniatura. Nel layout Google l'opera occupa tutta la larghezza dello slot hero, sotto i campi e il QR. [Apple PassKit](https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass) · [Layout Generic di Google](https://developers.google.com/wallet/generic/resources/template)
+- Verificati confronto delle quattro varianti, tre superfici a larghezza desktop e 390 px, QR completamente visibili e screenshot senza barra di navigazione. Build e 640 test frontend riusciti. La variante resta nel laboratorio locale delle anteprime.
+
+## Piano (Identità visiva Connessioni 2027, 8 dicembre 2026)
+
+- [x] Condividere identità, palette e immagini con il catalogo tessere e predisporre un flag indipendente per la piattaforma.
+- [x] Applicare il layout split alle schermate di accesso e verificare contrasto, tastiera e flussi sui quattro formati prima di estendere il tema.
+- [x] Integrare banner e token sulle dashboard e usare il pattern in punti selezionati del portale.
+- [x] Verificare anteprime e regressioni, acquisire screenshot ed eseguire test, type checking e build.
+
+### Review
+
+- L'anteprima locale si apre su `http://127.0.0.1:5193/login?personal=1` con `VITE_ANNUAL_PLATFORM_PREVIEW=true`. Il flag è spento per impostazione predefinita. Il laboratorio tessere ha un proprio flag.
+- Playwright ha verificato il layout a 1920 × 1080, 1366 × 768, 820 × 1180 e 390 × 844, in chiaro e scuro. Verificati contrasto dei controlli, tastiera, tendina amministratori, accesso socio con password e magic link, apertura del link di recupero, accesso amministratore associazione con codice e accesso locale Super Admin. Le immagini sono in `output/connessioni-2027/piattaforma`.
+- Verificati il banner dopo le sezioni operative delle aree riservate, il pattern nell'elenco associazioni e nel flusso di iscrizione, il type checking e le build con flag spenti e accesi. La build con entrambi i flag spenti esclude tutti e cinque gli asset artistici. Passati 644 test frontend e 67 test backend mirati. Il frontend non prevede un comando lint. La prova è rimasta in locale con dati dimostrativi.
+- Configurazione e asset in `frontend/src/themes/`. Layout e stili auth in `frontend/src/components/auth/AnnualAuthLayout.{tsx,css}`, collegati da `frontend/src/components/Layout.tsx`. Il flag è in `frontend/src/lib/annualPlatformPreview.ts`, con esclusione degli asset in `frontend/vite.config.ts`.
+- Schermate di accesso e verifica aggiornate in `frontend/src/pages/` (`Login`, `MagicLinkVerify`, `PasswordReset`, `MemberOnboarding`, `MemberContactConfirmation`, `org-admin/OrgAdminLogin`, `org-admin/OrgAdminCallback`, `org-admin/components/OrgAdminMfaChallenge`, `super-admin/SuperAdminLogin`). Test in `Layout.test.tsx` e `Login.test.tsx`.
+- Banner e pattern in `frontend/src/components/theme/AnnualEditionBanner.{tsx,css}` e integrazione in `dashboard/DashboardHome.tsx`, `org-admin/OrgAdminDashboard.tsx`, `super-admin/SuperAdminOrgAdmins.tsx`, `admin/AdminHome.tsx`, `Associazioni.tsx` e `Iscrizione.tsx`. Il catalogo tessere condivide i metadati annuali tramite `annualCardThemes.ts` e `AnnualCardDesignLab.tsx`.
+
+## Piano (Connessioni nella dashboard Org Admin, 8 dicembre 2026)
+
+- [x] Portare il banner già presente vicino all'intestazione di «Panoramica operativa», lasciando il comando «Guida rapida» e le metriche in evidenza.
+- [x] Verificare `/org-admin` con un account dimostrativo su laptop e mobile, con tema chiaro e scuro.
+
+### Review
+
+- Il banner si vede appena aperta la panoramica. Su laptop le metriche iniziano a 335 px, su smartphone a 329 px. Playwright ha verificato entrambe le modalità e l'apertura della guida rapida. Screenshot in `output/connessioni-2027/piattaforma/dashboard-org-admin-*.jpg`.
+- Typecheck e 37 test frontend mirati passati.
+
+## Piano (Panoramica compatta e rilascio 2027, 8 dicembre 2026)
+
+- [ ] Riutilizzare i KPI delle pagine gestionali per indicatori e inviti. Ridurre altezza e spazi, conservare link e conteggi e verificare la checklist da tastiera.
+- [ ] Verificare su desktop e smartphone in entrambi i temi, anche con testo ingrandito.
+- [ ] Applicare la soglia del 1° gennaio 2027 alle novità annuali e verificare il confine in ora di Roma, comprese tessere e Wallet.
+- [ ] Pubblicare su `Main` con la pipeline prevista e verificare l'esito del deploy.
+
+## Piano (Andamento tesseramento e classifica presenze Org Admin, 8 dicembre 2026)
+
+- [x] Aggregare le emissioni effettive per ieri, settimana scorsa e mese scorso, con intervalli civili di Roma. Riutilizzare la stessa serie in Panoramica e Tessere.
+- [x] Mostrare la classifica di Presenze con totale e filtro mensile solo alle associazioni che usano la funzione. Mostrare lo storico individuale nel profilo rapido Soci e nel dettaglio.
+- [x] Rimuovere i KPI ridondanti dalle due schermate. Tenere visibili i comandi operativi e contenere i contenuti secondari.
+- [x] Verificare conteggi e isolamento tra associazioni, accessibilità da tastiera, chiaro/scuro e layout a larghezze mobile, tablet e desktop.
+
+### Review
+
+- Panoramica con grafico, classifica fino a cinque soci e tre medaglie. La checklist si apre su richiesta. In Tessere il grafico affianca il magazzino e il rifornimento. I valori esatti hanno una tabella apribile.
+- Le statistiche usano periodi di calendario in ora di Roma e l'associazione della sessione. Le presenze contano una registrazione per socio al giorno. Le nuove emissioni salvano il momento effettivo. Per le tessere storiche i conteggi usano le date disponibili.
+- Browser con dati dimostrativi a 320, 390, 820, 1366 e 1920 px, chiaro/scuro e testo ingrandito fino al 200%. A 390 px tutte e cinque le righe della classifica sono sopra la barra inferiore. Verificata anche un'associazione senza Presenze. Screenshot in `output/org-admin-analytics`.
+- Passati 653 test frontend e 121 test backend mirati. Build frontend verificata. Modifiche locali su `Main`.
+
+## Piano (Moduli aggiuntivi nella navigazione Org Admin, 8 dicembre 2026)
+
+- [x] Usare lo stato di attivazione già applicato dalle API a Comunicazioni e Prenotazioni.
+- [x] Mostrare lucchetto e avviso breve per i moduli disattivati su desktop e mobile. Nascondere le sottosezioni e mantenere accessibile il canale Comunicazioni ASSONAM.
+- [x] Verificare modulo acceso/spento, navigazione da tastiera, collegamenti diretti e animazione con movimento ridotto.
+
+### Review
+
+- Il profilo autenticato restituisce `communications_enabled`, usato per entrambe le voci in linea con le API di Prenotazioni. I link diretti ai due moduli disattivati mostrano lo stesso messaggio e il collegamento ai contatti.
+- Verificati in browser stato acceso e spento a 320, 390 e 1366 px, tema chiaro e scuro, Altro, focus dopo la chiusura e movimento ridotto. Screenshot in `output/org-admin-moduli`.
+- Passati 40 test frontend mirati e 44 backend mirati. Build frontend verificata. Modifiche locali.
+
+## Panoramica Org Admin, indicatori essenziali
+
+- [x] Ripristinare i due conteggi esistenti in formato compatto sotto grafico e classifica.
+- [x] Verificare che siano leggibili su mobile e distinguano zero e dato assente.
+
+Verificati in browser da 320 a 1920 px, anche senza classifica Presenze. Passati typecheck e 20 test frontend mirati. Anteprime in `output/org-admin-analytics/panoramica-kpi-*.jpg`.
+
+## Rilascio Org Admin, 8 dicembre 2026
+
+- [x] Verificare che il rilascio contenga solo Panoramica, Presenze e navigazione dei moduli, ed eseguire test e build.
+- [x] Pubblicare su `Main`, seguire build, deploy e canary.
+- [x] Controllare servizio e versione in produzione, protezione delle nuove API e stato dell'edizione 2027.
+
+Pre-deploy: 658 test frontend e 168 backend mirati passati, build produzione riuscita. Commit applicativo `6bc08e3`. Workflow GitHub Actions `48157072084`.
+
+Post-deploy: workflow riuscito. Versione verificata nel runtime, login Org Admin raggiungibile, nuove API protette. Eseguite le query PostgreSQL in sola lettura con un ID di prova inesistente. Edizione 2027 ancora inattiva.
+
+## Controllo dell'errore all'apertura delle pagine pubbliche, 8 dicembre 2026
+
+- [x] Verificare le pagine live e riprodurre l'errore con una risorsa di una versione precedente.
+- [x] Testare il recupero della pagina senza intervenire sui cookie o sulle bozze.
+
+Il sito live risponde con HTML da rivalidare. Simulando il 404 del modulo caricato a richiesta compare il messaggio generico su login, affiliazione e dettaglio associazione. La correzione locale fa un solo tentativo, conserva query e frammento, lascia intatti i cookie e rispetta la guardia delle bozze. Verificati errore persistente, rete assente, Workbox e bypass di `/forms/`.
+
+## Navigazione pubblica e affiliazione, 8 dicembre 2026
+
+- [x] Correggere marchio e denominazione in testata e footer. Distinguere Affiliazione e Associazioni nella navigazione.
+- [x] Rimuovere il catalogo Servizi, reindirizzare il vecchio collegamento ed evitare sovrapposizioni del pulsante di affiliazione.
+- [x] Verificare chiaro/scuro, mobile e desktop, i link e il footer.
+
+Verificati desktop, laptop e mobile da 320 px in chiaro e scuro. Il CTA resta nel flusso della Home, prima del piè di pagina. Confermati i link, la tastiera, il reindirizzamento da `/servizi`, 664 test frontend, 15 test backend mirati e build. Anteprime in `output/assonam-sito-pubblico`. Modifiche al sito pubblico e al recupero in locale.
+
+## Rilascio sito pubblico e recupero all'apertura, 8 dicembre 2026
+
+- [x] Verificare diff, build e test e pubblicare su `Main`.
+- [x] Attendere la pipeline Hetzner e verificare versione e salute.
+- [x] Controllare online menu, CTA, reindirizzamento, tre pagine pubbliche e recupero, anche da mobile.
+
+Commit `b04b84a` su `Main`, workflow GitHub Actions `48161915717`. Passati build, 18 test frontend mirati e 15 backend mirati nel controllo pre-rilascio.
+
+Su produzione: menu e CTA verificati con interazione touch in emulazione iPhone, Android e 320 px, più desktop. Confermati footer, reindirizzamento `/servizi`, sitemap, URL pubblici, gate 2027 e worker. Simulato un 404 su ciascuno dei moduli di login, affiliazione e dettaglio associazione. Un ricaricamento per scenario, indirizzo e cookie conservati. Con errore persistente rimane il messaggio. Login già visitato disponibile offline.
+
+Il canary finale ha confermato servizio stabile, health HTTP 200 e Alembic alla revisione prevista.
+
+## Carosello della demo pubblica, 8 dicembre 2026
+
+- [x] Preparare schermate reali con dati dimostrativi per Org Admin, iscrizione e tessera digitale.
+- [x] Integrare un carosello controllabile nella modale della Home con testi brevi.
+- [x] Verificare su desktop e smartphone in chiaro e scuro, anche da tastiera.
+
+### Review
+
+- La demo mostra tre schermate ingrandibili e spiega i passaggi in italiano. Le immagini si caricano quando si apre la relativa schermata.
+- Verificati touch e tastiera, ripristino del focus, desktop, laptop, tablet e smartphone in tema chiaro e scuro. A 320 px il testo al 200% resta nel dialogo. In orizzontale si può scorrere la modale. Anteprime in `output/assonam-demo`.
+- Passati tutti i 666 test frontend e completata la build di produzione. Demo collaudata in locale.
+
+## Demo pubblica ispirata al riferimento visivo, 8 dicembre 2026
+
+- [x] Impaginare le tre tappe con sfondo verde, indicatori in alto e schermate in evidenza. Inquadrare l’iscrizione nel formato telefono.
+- [x] Integrare selezione diretta, pulsanti e swipe senza intralciare lo scorrimento. Conservare tastiera e link di affiliazione.
+- [x] Verificare chiaro e scuro da 320 px a desktop, orizzontale, zoom al 200% e movimento ridotto. Preparare le anteprime.
+
+### Review
+
+- Tre tappe con barre selezionabili e schermate ingrandibili. L’iscrizione usa una cattura del modulo mobile reale con dati dimostrativi. Il carosello avanza su azione dell’utente.
+- Verificati in Edge desktop e tablet, smartphone da 320 px, orizzontale, testo al 200%, entrambi i temi e movimento ridotto. Le frecce sono visibili anche a 320 × 568. Lo swipe laterale cambia tappa e lo scorrimento verticale resta utilizzabile.
+- Passati 667 test frontend e completata la build. Anteprime in `output/assonam-demo-stories`. Modifica collaudata in locale.
+
+## Navbar, Contatti e apertura della Home, 8 dicembre 2026
+
+- [x] Rendere chiari i percorsi nella navbar pubblica, conservando accessi e navigazione mobile.
+- [x] Riorganizzare la pagina Contatti con i recapiti esistenti in evidenza e il collegamento per trovare un’associazione.
+- [x] Dare priorità ad affiliazione e iscrizione nella Home, con conteggio ufficiale quando disponibile e un marchio vettoriale nitido sullo sfondo.
+- [x] Verificare navigazione e recapiti e collaudare Home e Contatti in chiaro e scuro da mobile compatto a desktop, anche con testo ingrandito.
+- [x] Verificare il simbolo ASSO.N.A.M. da solo su mobile e insieme al nome su desktop.
+- [x] Pubblicare su `Main` con la demo a tre schermate, attendere il canary e verificare le pagine e il caricamento degli asset in produzione.
+
+Rilasci `11286f1` e `260d248` riusciti. Verificati online Home, Contatti, percorsi pubblici e logo in navbar su desktop e due viewport mobile. L’edizione 2027 è ancora inattiva.
+
+## Ingrandimento, avanzamento della demo e documenti di affiliazione, 8 dicembre 2026
+
+- [x] Aprire le immagini nella demo e correggere la navigazione diretta via service worker.
+- [x] Far avanzare la demo ogni otto secondi con barra animata e pausa. Verificare touch, tastiera e movimento ridotto.
+- [x] Aumentare leggermente la spaziatura dei link nella navbar mantenendo il layout compatto.
+- [x] Sistemare la sezione Documenti in `/affiliazione-info`.
+- [x] Eseguire build e test, pubblicare su `Main` e verificare l’esito online.
+
+Rilascio `3bdbc28` verificato il 9 dicembre. Build e 669 test frontend passati. Canary di Hetzner riuscito con health 200. In produzione, con service worker attivo, tutte e tre le immagini si aprono nel carosello e i link JPEG diretti funzionano. Verificati avanzamento, pausa, dimensione originale e ritorno alla stessa tappa da desktop e smartphone. La checklist della pagina informativa e quella del wizard mostrano gli stessi sei documenti. [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/48314640559)
+
+## Turisport Europe sulla tessera standard 2027, 9 dicembre 2026
+
+- [x] Recuperare il marchio Turisport Europe nella versione del riferimento e scegliere una posizione accanto ad ASSO.N.A.M.
+- [x] Applicare il marchio alla tessera digitale standard, al download e alle versioni standard Apple e Google Wallet. Verificare anteprime e precedenza delle personalizzazioni.
+- [x] Collaudare a dimensione reale, con dati dimostrativi e QR, e verificare la soglia del 1° gennaio 2027.
+
+## Tessera Connessioni approvata e usabilità amministrativa, 12 dicembre 2026
+
+- [x] Riprodurre il riferimento approvato nello standard 2027 con dati dinamici e con entrambi i marchi. Applicarlo a tessera digitale, esportazioni e Wallet, rispettando personalizzazioni e attivazione del 1° gennaio in ora di Roma.
+- [x] Misurare il primo accesso alla login e alle altre pagine pubbliche. Togliere i blocchi di caricamento che ritardano la visualizzazione.
+- [x] Correggere l’apertura dei documenti di affiliazione dall’app mobile e verificare gli altri accessi ai documenti.
+- [x] Tradurre e rendere leggibili le attività del Super Admin. Aprire dettagli socio e documenti in primo piano su mobile.
+- [x] Eseguire i test pertinenti e verificare le schermate nei formati compatto e desktop.
+
+### Review
+
+- Riprese e completate le modifiche avviate su `Main`: tessera standard 2027 Connessioni (fascia blu notte, filetto oro, ASSO.N.A.M. + Turisport Europe e soglia 1° gennaio 2027 Europe/Rome) su anteprima web, PNG/PDF/download e Apple/Google Wallet, lasciando invariate le tessere personalizzate e dedicate.
+- Rimossi i font esterni bloccanti e l’attesa sincrona di sessione su `/area-riservata`; font `Source Sans 3` e `Source Serif 4` locali e animazioni pubbliche via `IntersectionObserver`. Verificate su build di produzione con `/api/auth/whoami` rallentato a 20 s: `/login` visibile in 135 ms e `/area-riservata` in 265 ms.
+- Apertura protetta dei documenti in-app tramite `fetch` + `Blob` (`ProtectedDocumentPreview` e `PdfDocumentPreview` con `pdfjs-dist`) in affiliazioni Super Admin, contabilità Super/Org Admin e revisione documenti Org Admin; aggiornato anche il download dei documenti personali del socio in `DashboardDocuments` (`downloadMemberDocument`) per evitare navigazioni su JSON `Not authenticated`.
+- Registro attività tradotto in italiano (`auditEventPresentation.ts`, `AuditRegistry`) con layout responsive; dettaglio socio e documenti affiliazione Super Admin aperti in modale/bottom sheet in primo piano su viewport compatte con gestione stack e ripristino focus in `ModalShell`.
+- Verifiche finali su `Main`: `tsc -b --noEmit` superato, `vitest run` 99 file / 676 test passati, `vite build` completata, `pytest -q` 1507 passati / 16 saltati, collaudi Playwright su preview di produzione (`320–1440 px`, chiaro/scuro, zoom 200%) superati.

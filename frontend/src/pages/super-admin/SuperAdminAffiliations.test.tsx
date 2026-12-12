@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "../../components/ui/ToastProvider";
 import * as api from "../../lib/api";
@@ -101,7 +101,16 @@ const renderAffiliations = (entry = "/") => render(
   </MemoryRouter>,
 );
 
-beforeEach(() => vi.resetAllMocks());
+const mockViewport = (compact: boolean) => {
+  vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
+    matches: compact && query === "(max-width: 1179px)",
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
+beforeEach(() => { vi.resetAllMocks(); mockViewport(false); });
+afterEach(() => vi.unstubAllGlobals());
 
 it("can reopen a confirmed transfer and requires an explicit activation after reconfirming", async () => {
   const application = makeApplication();
@@ -173,4 +182,41 @@ it("opens the linked approved practice and offers confirmation in its payment pa
   const updatedPayment = await screen.findByRole("region", { name: "Pagamento" });
   expect(await within(updatedPayment).findByRole("button", { name: "Abilita accesso" })).toBeVisible();
   expect(api.activateSuperAdminAffiliation).not.toHaveBeenCalled();
+});
+
+it("apre richiesta e documento dall’app senza navigazione esterna e mantiene la sessione", async () => {
+  mockViewport(true);
+  const document = {
+    id: 8, doc_type: "statuto", filename: "statuto.pdf", mime_type: "application/pdf", size_bytes: 4096,
+    status: "approved", review_notes: null, rejection_note: null, uploaded_at: null, reviewed_at: null,
+    download_url: "/api/super-admin/affiliations/43/documents/8",
+  };
+  const application = makeApplication({ documents: [document] });
+  mockAffiliationList([application]);
+  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockResolvedValue(application);
+  const fetchDocument = vi.fn().mockResolvedValueOnce(new Response('{"detail":"Not authorized"}', { status: 401 }))
+    .mockResolvedValueOnce(new Response("proof", { headers: { "Content-Type": "text/plain" } }));
+  vi.stubGlobal("fetch", fetchDocument);
+  renderAffiliations();
+
+  const open = await screen.findByRole("button", { name: "Apri pratica Associazione di prova" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.fetchSuperAdminAffiliationDetail).not.toHaveBeenCalled();
+  open.focus();
+  fireEvent.click(open);
+  const request = await screen.findByRole("dialog", { name: "Associazione di prova" });
+  const view = within(request).getByRole("button", { name: "Vedi Statuto firmato" });
+  fireEvent.click(view);
+  const viewer = await screen.findByRole("dialog", { name: "Statuto firmato" });
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(await within(viewer).findByRole("alert")).toHaveTextContent("Sessione scaduta");
+  expect(fetchDocument).toHaveBeenLastCalledWith(document.download_url, expect.objectContaining({ credentials: "same-origin", cache: "no-store" }));
+  fireEvent.click(within(viewer).getByRole("button", { name: "Riprova" }));
+  expect(await within(viewer).findByRole("button", { name: "Scarica file" })).toBeVisible();
+  fireEvent.keyDown(window, { key: "Escape" });
+  const restored = await screen.findByRole("dialog", { name: "Associazione di prova" });
+  await waitFor(() => expect(within(restored).getByRole("button", { name: "Vedi Statuto firmato" })).toHaveFocus());
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await waitFor(() => expect(open).toHaveFocus());
 });

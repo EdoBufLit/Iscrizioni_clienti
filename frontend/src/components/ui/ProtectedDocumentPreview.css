@@ -1,0 +1,14 @@
+.protected-file { display: grid; min-width: 0; gap: 0.75rem; overflow-wrap: anywhere; }
+.protected-file [role="alert"] { color: var(--theme-danger); }
+.protected-file__image, .protected-file__pdf canvas {
+  max-width: 100%;
+  max-height: 65dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin-inline: auto;
+}
+.protected-file__pdf { display: grid; gap: 0.65rem; }
+.protected-file__pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+.protected-file .btn-ghost { min-height: 44px; padding-inline: 0.65rem; }
+.protected-file__download { justify-self: start; }

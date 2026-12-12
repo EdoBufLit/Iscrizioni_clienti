@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   AuthError,
@@ -21,8 +21,10 @@ import AsyncActionButton, { type AsyncActionState } from "../../components/ui/As
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import ModalShell from "../../components/ui/ModalShell";
 import PromptModal from "../../components/ui/PromptModal";
+import ProtectedDocumentPreview from "../../components/ui/ProtectedDocumentPreview";
 import Skeleton from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/ToastProvider";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import {
   affiliationDocsStatusMeta,
   affiliationDocumentStatusMeta,
@@ -38,6 +40,7 @@ import {
   SuperAdminPageHeader,
   SuperAdminToolbar,
 } from "./components/SuperAdminPrimitives";
+import "./SuperAdminAffiliations.css";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Tutti" },
@@ -56,6 +59,15 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   stripe: "Carta",
 };
 
+const DOCUMENT_LABELS: Record<string, string> = {
+  statuto: "Statuto firmato",
+  atto_costitutivo: "Atto costitutivo",
+  documento_presidente: "Documento del presidente",
+  codice_fiscale_presidente: "Codice fiscale del presidente",
+  documento_vicepresidente: "Documento del vicepresidente",
+  documento_segretario_tesoriere: "Documento del segretario o del tesoriere",
+};
+
 const formatDate = (value: string | null | undefined) => {
   if (!value) return "-";
   const date = new Date(value);
@@ -69,15 +81,36 @@ const formatDate = (value: string | null | undefined) => {
   });
 };
 
+function AffiliationDetailContainer({ compact, heading, open, onClose, children }: {
+  compact: boolean;
+  heading: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  if (!compact) return <div className="surface min-w-0 shadow-premium-lg">{children}</div>;
+  return <ModalShell open={open} title={heading} onClose={onClose} placement="bottom"
+    sizeClassName="max-w-3xl sa-affiliation-mobile-panel" contentClassName="p-0">
+    {children}
+  </ModalShell>;
+}
+
 const SuperAdminAffiliations = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile } = useOutletContext<{ profile: SuperAdminProfile | null }>();
   const { showToast } = useToast();
+  const compact = useMediaQuery("(max-width: 1179px)");
 
   const [items, setItems] = useState<SuperAdminAffiliationListItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<SuperAdminAffiliationDetail | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailError, setDetailError] = useState<{ id: number; message: string } | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<AffiliationDraftDocument | null>(null);
+  const detailRequest = useRef(0);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
+  const documentTrigger = useRef<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -118,8 +151,34 @@ const SuperAdminAffiliations = () => {
   const linkedId = Number.isSafeInteger(initialOpenId) && initialOpenId > 0 ? initialOpenId : null;
 
   useEffect(() => {
-    if (linkedId) setSelectedId(linkedId);
+    if (linkedId) {
+      setSelectedId(linkedId);
+      setDetailOpen(true);
+    }
   }, [linkedId]);
+
+  const selectApplication = (id: number, trigger?: HTMLButtonElement) => {
+    detailTrigger.current = trigger ?? null;
+    setSelectedId(id);
+    setDetailOpen(true);
+  };
+
+  const closeDetail = useCallback(() => {
+    setDetailOpen(false);
+    const trigger = detailTrigger.current;
+    window.requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus(); });
+  }, []);
+
+  const closeDocument = useCallback(() => {
+    const previousDocumentId = documentTrigger.current;
+    documentTrigger.current = null;
+    setPreviewDocument(null);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLButtonElement>(`[data-affiliation-document="${previousDocumentId}"]`)?.focus();
+      });
+    });
+  }, []);
 
   const loadList = useCallback(async () => {
     try {
@@ -161,18 +220,21 @@ const SuperAdminAffiliations = () => {
 
   const loadDetail = useCallback(
     async (id: number) => {
+      const request = ++detailRequest.current;
       try {
         setDetailLoading(true);
+        setDetailError(null);
         const response = await fetchSuperAdminAffiliationDetail(id);
-        setDetail(response);
+        if (request === detailRequest.current) setDetail(response);
       } catch (err) {
+        if (request !== detailRequest.current) return;
         if (err instanceof AuthError) {
           navigate("/super-admin/login", { replace: true });
           return;
         }
-        setError(err instanceof Error ? err.message : "Errore caricamento dettaglio");
+        setDetailError({ id, message: err instanceof Error ? err.message : "Impossibile caricare il dettaglio." });
       } finally {
-        setDetailLoading(false);
+        if (request === detailRequest.current) setDetailLoading(false);
       }
     },
     [navigate],
@@ -184,9 +246,9 @@ const SuperAdminAffiliations = () => {
   }, [profile, loadList]);
 
   useEffect(() => {
-    if (!selectedId) return;
-    loadDetail(selectedId);
-  }, [loadDetail, selectedId]);
+    if (!selectedId || (compact && !detailOpen)) return;
+    void loadDetail(selectedId);
+  }, [compact, detailOpen, loadDetail, selectedId]);
 
   const refreshAll = useCallback(async () => {
     await loadList();
@@ -413,6 +475,48 @@ const SuperAdminAffiliations = () => {
   const canReviewPayment = detail && detail.status !== "draft" && detail.status !== "rejected" &&
     detail.payment_status !== "paid" && (detail.payment_method === "bank_transfer" || detail.payment_method === "cash");
   const canEnableAccess = detail?.activation_pending && paymentConfirmed;
+  const documentPanel = detail ? (
+    <section className="space-y-3" aria-label="Documenti della richiesta">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="font-semibold text-neutral-900">Documenti della richiesta</h4>
+        <span className="text-xs text-neutral-600">{(detail.documents || []).length} file caricati</span>
+      </div>
+      {!detail.documents?.length && <p className="text-sm text-neutral-600">Nessun documento caricato.</p>}
+      <div className="grid gap-3">
+        {(detail.documents || []).map((doc) => {
+          const label = DOCUMENT_LABELS[doc.doc_type] || doc.doc_type.replace(/_/g, " ");
+          return <div key={doc.id} className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 basis-[12rem] grow break-words">
+                <p className="font-semibold text-neutral-900">{label}</p>
+                <p className="text-sm text-neutral-600">{resolveStatusMeta(affiliationDocumentStatusMeta, doc.status).label}</p>
+                {(doc.review_notes || doc.rejection_note) && <p className="mt-1 text-sm text-neutral-600">{doc.review_notes || doc.rejection_note}</p>}
+              </div>
+              <button type="button" className="btn-ghost min-h-11 px-3 text-sm" data-affiliation-document={doc.id}
+                aria-label={`Vedi ${label}`} onClick={() => {
+                  documentTrigger.current = doc.id;
+                  setPreviewDocument(doc);
+                }}>Vedi</button>
+            </div>
+            {doc.status !== "approved" && <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+              <AsyncActionButton
+                className="min-h-11 flex-1 rounded-lg bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-500 hover:text-white"
+                disabled={actionLoading}
+                state={actionStates[`doc-approve-${doc.id}`] ?? "idle"}
+                idleLabel="Approva"
+                loadingLabel="Invio…"
+                successLabel="Approvato"
+                errorLabel="Errore"
+                onClick={() => onApproveDocument(doc)}
+              />
+              <button type="button" className="min-h-11 flex-1 rounded-lg bg-red-50 px-3 text-sm font-semibold text-red-700 hover:bg-red-500 hover:text-white disabled:opacity-30"
+                disabled={actionLoading} onClick={() => onRejectDocument(doc)}>Rigetta</button>
+            </div>}
+          </div>;
+        })}
+      </div>
+    </section>
+  ) : null;
 
   return (
     <div className="sa-page animate-in fade-in duration-500">
@@ -539,9 +643,29 @@ const SuperAdminAffiliations = () => {
         </div>
       )}
 
-      <div className="sa-master-detail lg:grid-cols-[1.1fr_1fr]">
+      <div className="sa-master-detail">
         <div className="surface overflow-hidden border-neutral-200/60 shadow-premium-lg">
-          <div className="overflow-x-auto">
+          {compact ? (
+            loading ? <p className="p-5 text-sm text-neutral-600" role="status">Caricamento delle richieste…</p> :
+              items.length ? <ul role="list" aria-label="Richieste di affiliazione" className="divide-y divide-neutral-100">
+                {items.map(item => {
+                  const status = resolveStatusMeta(affiliationStatusMeta, item.status);
+                  const payment = resolveStatusMeta(affiliationPaymentStatusMeta, item.payment_status);
+                  return <li key={item.id}>
+                    <button type="button" className="sa-affiliation-mobile-row" onClick={event => selectApplication(item.id, event.currentTarget)}
+                      aria-label={`Apri pratica ${item.organization_name || `n. ${item.id}`}`}>
+                      <strong>{item.organization_name || `Pratica n. ${item.id}`}</strong>
+                      <span className="text-sm text-neutral-600">{item.applicant_email}</span>
+                      <span className="sa-affiliation-mobile-row__states">
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span>
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${payment.tone}`}>{payment.label}</span>
+                        {item.activation_pending && <span className="text-xs text-neutral-600">Accesso da abilitare</span>}
+                      </span>
+                    </button>
+                  </li>;
+                })}
+              </ul> : <p className="p-5 text-sm text-neutral-600">Nessuna richiesta trovata.</p>
+          ) : <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-neutral-100 bg-neutral-50/50">
@@ -577,12 +701,13 @@ const SuperAdminAffiliations = () => {
                         className={`group cursor-pointer transition-all duration-200 hover:bg-brand/[0.02] ${
                           selectedId === item.id ? "bg-brand/[0.05]" : ""
                         }`}
-                        onClick={() => setSelectedId(item.id)}
+                        onClick={() => selectApplication(item.id)}
                       >
                       <td className="px-4 py-4">
-                        <p className={`text-sm font-bold transition-colors ${selectedId === item.id ? 'text-brand' : 'text-neutral-900 group-hover:text-brand'}`}>
+                        <button type="button" onClick={event => { event.stopPropagation(); selectApplication(item.id, event.currentTarget); }}
+                          className={`text-left text-sm font-bold transition-colors ${selectedId === item.id ? 'text-brand' : 'text-neutral-900 group-hover:text-brand'}`}>
                           {item.organization_name || "N/D"}
-                        </p>
+                        </button>
                         <p className="text-[10px] text-neutral-400 mt-0.5 uppercase tracking-tighter truncate max-w-[180px]">
                           {item.applicant_email}
                         </p>
@@ -612,7 +737,7 @@ const SuperAdminAffiliations = () => {
                 )}
               </tbody>
             </table>
-          </div>
+          </div>}
           <div className="flex items-center justify-between border-t border-neutral-100 bg-neutral-50/30 px-4 py-3">
             <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
               Pagina {page} / {totalPages}
@@ -636,7 +761,8 @@ const SuperAdminAffiliations = () => {
           </div>
         </div>
 
-        <div className={`surface min-w-0 transition-all duration-500 ${!selectedId ? 'bg-neutral-50/50' : 'bg-white shadow-premium-lg'} ${linkedId && selectedId === linkedId ? 'max-lg:order-first' : ''}`}>
+        <AffiliationDetailContainer compact={compact} heading={detail?.id === selectedId ? detail.organization_name || "Dettaglio affiliazione" : "Dettaglio affiliazione"}
+          open={Boolean(selectedId && detailOpen && !previewDocument && !confirmModal && !promptModal && !verification)} onClose={closeDetail}>
           {!selectedId ? (
             <div className="p-12 text-center flex flex-col items-center space-y-4">
               <div className="h-16 w-16 rounded-full bg-neutral-100 text-neutral-300 flex items-center justify-center">
@@ -646,8 +772,13 @@ const SuperAdminAffiliations = () => {
               </div>
               <p className="text-sm font-bold text-neutral-400 uppercase tracking-widest">Seleziona una pratica</p>
             </div>
+          ) : detailError?.id === selectedId ? (
+            <div className="space-y-3 p-5">
+              <p role="alert" className="text-sm text-neutral-700">{detailError.message}</p>
+              <button className="btn-ghost" type="button" onClick={() => void loadDetail(selectedId)}>Riprova</button>
+            </div>
           ) : detailLoading || !detail || detail.id !== selectedId ? (
-            <div className="p-12 space-y-6">
+            <div className="space-y-6 p-5 sm:p-8" role="status" aria-label="Caricamento della richiesta">
               <Skeleton className="h-8 w-2/3" />
               <div className="space-y-3">
                 <Skeleton className="h-4 w-full" />
@@ -661,13 +792,13 @@ const SuperAdminAffiliations = () => {
             </div>
           ) : (
             <div className="animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="p-6 border-b border-neutral-100 flex items-start justify-between">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 p-4 sm:p-6">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className="h-2 w-2 rounded-full bg-brand animate-pulse" />
                     <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">Affiliazione #{detail.id}</p>
                   </div>
-                  <h3 className="text-xl font-bold text-neutral-900 tracking-tight leading-tight">{detail.organization_name || "Associazione"}</h3>
+                  {!compact && <h3 className="text-xl font-bold text-neutral-900 tracking-tight leading-tight">{detail.organization_name || "Associazione"}</h3>}
                   <p className="mt-1 text-xs font-mono font-bold text-neutral-400 uppercase">Ref: {detail.payment_config.reference_code || "N/D"}</p>
                 </div>
                 <div className="text-right">
@@ -678,7 +809,8 @@ const SuperAdminAffiliations = () => {
                 </div>
               </div>
 
-              <div className="p-6 space-y-8">
+              <div className="space-y-6 p-4 sm:p-6">
+                {compact && documentPanel}
                 <section aria-labelledby="affiliation-payment-heading" className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -790,68 +922,7 @@ const SuperAdminAffiliations = () => {
                   </div>
                 )}
 
-                {/* Documents Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">Verifica Documentale</h4>
-                    <span className="text-[10px] font-bold text-neutral-300 uppercase tracking-widest">{(detail.documents || []).length} file caricati</span>
-                  </div>
-                  <div className="grid gap-3">
-                    {(detail.documents || []).map((doc) => (
-                      <div key={doc.id} className="group rounded-xl border border-neutral-100 bg-neutral-50/30 p-4 transition-all hover:bg-white hover:shadow-md hover:border-brand/20">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className={`h-10 w-10 rounded-lg flex items-center justify-center shadow-sm transition-colors ${doc.status === 'approved' ? 'bg-emerald-50 text-emerald-600' : doc.status === 'rejected' ? 'bg-red-50 text-red-600' : 'bg-white text-neutral-400 group-hover:bg-brand/5 group-hover:text-brand'}`}>
-                              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-neutral-900 group-hover:text-brand transition-colors">{doc.doc_type}</p>
-                              <div className="flex items-center gap-2 mt-0.5">
-                                <span className={`text-[10px] font-bold uppercase tracking-widest ${doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-600' : 'text-neutral-400'}`}>
-                                  {resolveStatusMeta(affiliationDocumentStatusMeta, doc.status).label}
-                                </span>
-                                {(doc.review_notes || doc.rejection_note) && <span className="text-[10px] text-neutral-300">•</span>}
-                                {(doc.review_notes || doc.rejection_note) && <span className="text-[10px] text-neutral-400 italic truncate max-w-[120px]">{doc.review_notes || doc.rejection_note}</span>}
-                              </div>
-                            </div>
-                          </div>
-                          <a 
-                            className="btn-ghost !px-3 !py-1.5 !text-[10px] font-bold uppercase tracking-widest shadow-sm hover:!bg-brand hover:!text-white transition-all" 
-                            href={doc.download_url} 
-                            target="_blank" 
-                            rel="noreferrer"
-                          >
-                            Vedi
-                          </a>
-                        </div>
-                        
-                        {doc.status !== 'approved' && (
-                          <div className="mt-4 flex gap-2 pt-4 border-t border-neutral-100/50">
-                            <AsyncActionButton
-                              className="flex-1 rounded-lg bg-emerald-50 py-2 text-[10px] font-bold uppercase tracking-widest text-emerald-700 hover:bg-emerald-500 hover:text-white"
-                              disabled={actionLoading}
-                              state={actionStates[`doc-approve-${doc.id}`] ?? "idle"}
-                              idleLabel="Approva"
-                              loadingLabel="Invio..."
-                              successLabel="Approvato"
-                              errorLabel="Errore"
-                              onClick={() => onApproveDocument(doc)}
-                            />
-                            <button
-                              className="flex-1 bg-red-50 text-red-700 text-[10px] font-bold uppercase tracking-widest py-2 rounded-lg hover:bg-red-500 hover:text-white transition-all disabled:opacity-30"
-                              disabled={actionLoading}
-                              onClick={() => onRejectDocument(doc)}
-                            >
-                              Rigetta
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                {!compact && documentPanel}
 
                 {(detail.can_approve || (detail.status !== "approved" && detail.status !== "rejected")) && (
                   <div className="pt-6 border-t border-neutral-100">
@@ -904,8 +975,19 @@ const SuperAdminAffiliations = () => {
               </div>
             </div>
           )}
-        </div>
+        </AffiliationDetailContainer>
       </div>
+      <ModalShell open={previewDocument !== null} onClose={closeDocument}
+        title={previewDocument ? DOCUMENT_LABELS[previewDocument.doc_type] || "Documento della richiesta" : "Documento della richiesta"}
+        description={previewDocument?.filename ?? undefined}
+        placement={compact ? "bottom" : "center"} sizeClassName="max-w-4xl sa-affiliation-preview-panel">
+        {previewDocument && selectedId && <ProtectedDocumentPreview
+          key={previewDocument.id}
+          path={`/api/super-admin/affiliations/${selectedId}/documents/${previewDocument.id}`}
+          filename={previewDocument.filename || `${previewDocument.doc_type}-${previewDocument.id}`}
+          mimeType={previewDocument.mime_type}
+        />}
+      </ModalShell>
       <ConfirmModal
         open={Boolean(confirmModal)}
         title={confirmModal?.title ?? ""}

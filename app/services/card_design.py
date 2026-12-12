@@ -9,7 +9,8 @@ from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace
 from app.services.numbering_scopes import ASSONAM_CENTRAL_SCOPE_NAME
 
 ORO_DIAGONALE_2027 = "oro-diagonale-2027"
-ORO_DIAGONALE_LAUNCH_AT = datetime(2027, 1, 1, tzinfo=ZoneInfo("Europe/Rome"))
+CONNESSIONI_2027 = "connessioni-2027"
+CARD_EDITION_2027_LAUNCH_AT = datetime(2027, 1, 1, tzinfo=ZoneInfo("Europe/Rome"))
 DEDICATED_ASSOCIATION = "dedicated-association"
 DEDICATED_CARD_PALETTE = {
     "primary_color": "#182635",
@@ -41,14 +42,14 @@ def _central_standard_variant(organization, card_year: int | None) -> str | None
     custom_logo = (getattr(organization, "card_logo_url", None) or "").strip()
     if slug in _SPECIAL_CARD_SLUGS or custom_logo or organization_card_style(organization):
         return None
-    return ORO_DIAGONALE_2027
+    return CONNESSIONI_2027
 
 
 def is_2027_card_edition_active(at: datetime | None = None) -> bool:
     current_time = datetime.now(timezone.utc) if at is None else at
     if current_time.tzinfo is None:
         current_time = current_time.replace(tzinfo=timezone.utc)
-    return current_time >= ORO_DIAGONALE_LAUNCH_AT
+    return current_time >= CARD_EDITION_2027_LAUNCH_AT
 
 
 def _released_central_standard_variant(organization, card_year: int | None) -> str | None:
@@ -56,7 +57,12 @@ def _released_central_standard_variant(organization, card_year: int | None) -> s
 
 
 def supports_oro_diagonale_artwork(organization) -> bool:
-    return _released_central_standard_variant(organization, 2027) == ORO_DIAGONALE_2027
+    # Wallet passes already saved may still reference the old versioned artwork.
+    return _released_central_standard_variant(organization, 2027) == CONNESSIONI_2027
+
+
+def supports_connessioni_artwork(organization) -> bool:
+    return standard_card_design_variant(organization, 2027) == CONNESSIONI_2027
 
 
 def _is_dedicated_scope(scope) -> bool:
@@ -104,6 +110,6 @@ def resolve_card_design_variant(card, organization) -> str | None:
     variant = getattr(card, "card_design_variant", None)
     if variant == DEDICATED_ASSOCIATION or _is_dedicated_scope(_assigned_numbering_scope(card)):
         return DEDICATED_ASSOCIATION
-    if variant == ORO_DIAGONALE_2027:
-        return _released_central_standard_variant(organization, card.card_year)
+    if variant in {None, CONNESSIONI_2027, ORO_DIAGONALE_2027}:
+        return _released_central_standard_variant(organization, getattr(card, "card_year", None))
     return None

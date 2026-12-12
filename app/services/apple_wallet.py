@@ -27,6 +27,7 @@ from app.models import AnnualMembershipTerm, Member, Organization, TemporaryMemb
 from app.services.annual_memberships import as_rome_datetime
 from app.services.apple_wallet_artwork import WALLET_IMAGE_SCALES, poster_image_assets
 from app.services.card_design import (
+    CONNESSIONI_2027,
     DEDICATED_ASSOCIATION,
     ORO_DIAGONALE_2027,
     card_artwork_style,
@@ -52,6 +53,13 @@ from app.services.org_branding import (
     resolve_club_display_name,
 )
 from app.services.wallet_logo_raster import load_wallet_logo_svg
+from app.services.wallet_connessioni_artwork import (
+    APPLE_POSTER_SIZE,
+    APPLE_THUMBNAIL_SIZE,
+    CONNESSIONI_WALLET_BACKGROUND,
+    CONNESSIONI_WALLET_FOREGROUND,
+    connessioni_wallet_png,
+)
 
 APPLE_WALLET_MIME_TYPE = "application/vnd.apple.pkpass"
 _DEFAULT_BACKGROUND = "#0B3C75"
@@ -92,6 +100,7 @@ class _Branding:
     secondary_color: str = "#2A0010"
     pattern: str | None = None
     oro: bool = False
+    connessioni: bool = False
     dedicated: bool = False
 
 
@@ -270,7 +279,8 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
     icon = _issuer_logo("assonam-pwa-512.png")
     issuer = _issuer_logo("logo-transparent.png")
     club = _club_logo(organization)
-    if (branding.oro or branding.dedicated) and club is not None and club.size == issuer.size and club.tobytes() == issuer.tobytes():
+    mark_in_artwork = branding.oro or branding.connessioni
+    if (mark_in_artwork or branding.dedicated) and club is not None and club.size == issuer.size and club.tobytes() == issuer.tobytes():
         club = None
     assets = {}
     for scale, suffix in WALLET_IMAGE_SCALES:
@@ -286,7 +296,7 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
             _place_logo(square, icon, x=0, y=0, width=icon_size, height=icon_size)
         assets[f"icon{suffix}.png"] = _as_png(square)
 
-        if branding.oro or branding.dedicated:
+        if mark_in_artwork or branding.dedicated:
             if club is not None:
                 for name, width, height in (("logo", 116, 50), ("primaryLogo", 126, 30)):
                     logo = Image.new("RGBA", (width * scale, height * scale))
@@ -318,7 +328,15 @@ def _artwork(organization: Organization, branding: _Branding) -> dict[str, bytes
                     primary_logo, club, x=51 * scale, y=3 * scale, width=71 * scale, height=24 * scale,
                 )
             assets[f"primaryLogo{suffix}.png"] = _as_png(primary_logo)
-    if branding.pattern is not None:
+    if branding.connessioni:
+        for name, layout, (width, height) in (
+            ("artwork", "poster", APPLE_POSTER_SIZE), ("thumbnail", "thumbnail", APPLE_THUMBNAIL_SIZE),
+        ):
+            for scale, suffix in WALLET_IMAGE_SCALES:
+                assets[f"{name}{suffix}.png"] = connessioni_wallet_png(
+                    (width * scale, height * scale), layout=layout, background=branding.background_color,
+                )
+    elif branding.pattern is not None:
         assets.update(
             poster_image_assets(
                 _parse_color(branding.background_color),
@@ -394,6 +412,17 @@ def _base_branding(organization: Organization | None, design_variant: str | None
             accent_color=str(style["accent_color"]),
             secondary_color=str(style["secondary_color"]),
             pattern=str(style["surface_pattern"]),
+        )
+    if design_variant == CONNESSIONI_2027:
+        return _Branding(
+            background_color=CONNESSIONI_WALLET_BACKGROUND,
+            foreground_color=CONNESSIONI_WALLET_FOREGROUND,
+            label_color=CONNESSIONI_WALLET_FOREGROUND,
+            title="Connessioni",
+            accent_color="#D9B286",
+            secondary_color="#AF4526",
+            pattern="connessioni",
+            connessioni=True,
         )
     if design_variant == ORO_DIAGONALE_2027:
         return _Branding(
