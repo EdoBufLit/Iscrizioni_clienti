@@ -5,6 +5,7 @@ import {
   type OrgAdminMembershipSettings,
 } from "../../../lib/api";
 import ModalShell from "../../../components/ui/ModalShell";
+import { EmailDomainReview, useEmailDomainReview } from "../../../components/ui/EmailDomainReview";
 
 type CreatedMember = {
   id: number;
@@ -39,6 +40,8 @@ const CreateMemberModal = memo(function CreateMemberModal({
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const emailReview = useEmailDomainReview(contactEmail, "create-member-email");
+  const resetEmailReview = emailReview.reset;
   const [sendCompletionEmail, setSendCompletionEmail] = useState(true);
   const [joinedAtDate, setJoinedAtDate] = useState(todayIsoDate);
   const [membershipType, setMembershipType] = useState<"annual" | "temporary">("annual");
@@ -49,6 +52,7 @@ const CreateMemberModal = memo(function CreateMemberModal({
     setSubmitError("");
     setIsSubmitting(false);
     setContactEmail("");
+    resetEmailReview();
     setSendCompletionEmail(true);
     setJoinedAtDate(todayIsoDate());
     setMembershipType("annual");
@@ -57,7 +61,7 @@ const CreateMemberModal = memo(function CreateMemberModal({
         ? String(membershipSettings.membership_fee_amount)
         : ""
     );
-  }, [open]);
+  }, [open, resetEmailReview]);
 
   useEffect(() => {
     if (!open || !membershipSettings?.custom_membership_types_enabled) {
@@ -131,6 +135,7 @@ const CreateMemberModal = memo(function CreateMemberModal({
       setSubmitError("Inserisci un'email valida per inviare l'accesso.");
       return;
     }
+    if (!emailReview.requireConfirmation()) return;
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -206,7 +211,7 @@ const CreateMemberModal = memo(function CreateMemberModal({
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="create-member-email" className="block text-xs font-medium text-neutral-600">
                 Email (opzionale)
               </label>
@@ -217,7 +222,9 @@ const CreateMemberModal = memo(function CreateMemberModal({
                 name="email"
                 value={contactEmail}
                 onChange={event => setContactEmail(event.target.value)}
+                aria-describedby={emailReview.descriptionId}
               />
+              <EmailDomainReview review={emailReview} onChange={setContactEmail} />
             </div>
             <div>
               <label htmlFor="create-member-phone" className="block text-xs font-medium text-neutral-600">

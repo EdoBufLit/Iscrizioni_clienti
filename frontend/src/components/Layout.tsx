@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import MotionProvider from "./motion/MotionProvider";
@@ -20,6 +20,22 @@ const BRAND_PAYOFF = "Associazione Nazionale Arti e Mestieri";
 
 const matchesPublicSection = (pathname: string, route: string) =>
   pathname === route || pathname.startsWith(`${route}/`);
+
+function PublicRoutePlaceholder() {
+  return (
+    <div className="container-shell space-y-4 py-12 md:py-16" role="status">
+      <span className="sr-only">Apertura della pagina</span>
+      <div className="h-9 w-3/5 max-w-md rounded-lg bg-[var(--theme-surface-muted)]" aria-hidden="true" />
+      <div className="h-4 w-4/5 max-w-xl rounded-lg bg-[var(--theme-surface-muted)]" aria-hidden="true" />
+      <div className="h-36 rounded-2xl bg-[var(--theme-surface-muted)]" aria-hidden="true" />
+    </div>
+  );
+}
+
+function PublicRouteContent({ animate, pathname }: { animate: boolean; pathname: string }) {
+  usePublicMotion({ enabled: animate, key: pathname });
+  return <Outlet />;
+}
 
 const Layout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -50,8 +66,6 @@ const Layout = () => {
     location.pathname.includes("/iscrizione") ||
     location.pathname.startsWith("/affiliazione");
   const showPublicChrome = !annualAuthPreview && !isDashboardRoute && !isStandaloneAuthRoute && !isPublicFormRoute;
-
-  usePublicMotion({ enabled: showPublicChrome && !isAuthRoute, key: location.pathname });
 
   useEffect(() => {
     document.body.classList.toggle("dashboard-perf-mode", isDashboardRoute && !annualAuthPreview);
@@ -134,7 +148,9 @@ const Layout = () => {
     return (
       <main>
         <AnnualAuthLayout wide={location.pathname.replace(/\/+$/, "").toLowerCase() === "/completa-iscrizione"}>
-          <Outlet />
+          <Suspense fallback={<PublicRoutePlaceholder />}>
+            <Outlet />
+          </Suspense>
         </AnnualAuthLayout>
       </main>
     );
@@ -231,7 +247,9 @@ const Layout = () => {
                 animate="animate"
                 exit="exit"
               >
-                <Outlet />
+                <Suspense fallback={<PublicRoutePlaceholder />}>
+                  <PublicRouteContent animate={showPublicChrome && !isAuthRoute} pathname={location.pathname} />
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           )}

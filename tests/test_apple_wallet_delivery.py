@@ -211,7 +211,7 @@ def test_signup_returns_distinct_apple_handoff_and_email_retains_google(
     assert "/wallet/google/add" in message["text_body"]
     assert 'src="cid:apple_wallet_badge@assonam"' in message["html_body"]
     assert 'alt="Aggiungi a Apple Wallet" width="139" height="44"' in message["html_body"]
-    assert "Apri su iPhone" in message["html_body"]
+    assert "Apri su iPhone" not in message["html_body"]
     assert any(
         image["cid"] == "apple_wallet_badge@assonam"
         and image["content_type"] == "image/png"

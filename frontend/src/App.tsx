@@ -1,25 +1,41 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { matchRoutes, Navigate, Route, Routes } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
+import Layout from "./components/Layout";
 
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { UnsavedChangesProvider } from "./components/ui/UnsavedChangesProvider";
-import { useStatePlatformCapabilities } from "./hooks/useStatePlatformCapabilities";
 import { AFFILIATION_TERMS_PATH } from "./lib/affiliationTerms";
 
-const Layout = lazy(() => import("./components/Layout"));
-const Home = lazy(() => import("./pages/Home"));
-const Associazioni = lazy(() => import("./pages/Associazioni"));
-const Affiliazione = lazy(() => import("./pages/Affiliazione"));
-const AffiliazioneInfo = lazy(() => import("./pages/AffiliazioneInfo"));
-const CondizioniAffiliazione = lazy(() => import("./pages/CondizioniAffiliazione"));
-const AffiliazioneDettaglio = lazy(() => import("./pages/AffiliazioneDettaglio"));
-const Iscrizione = lazy(() => import("./pages/Iscrizione"));
+// Start just the matched entry alongside application startup. Keep the
+// heavier forms and all private screens in their own chunks.
+const publicEntries = [
+  { path: "/", load: () => import("./pages/Home") },
+  { path: "/affiliazione", load: () => import("./pages/Affiliazione") },
+  { path: "/affiliazione-info", load: () => import("./pages/AffiliazioneInfo") },
+  { path: AFFILIATION_TERMS_PATH, load: () => import("./pages/CondizioniAffiliazione") },
+  { path: "/associazioni", load: () => import("./pages/Associazioni") },
+  { path: "/associazioni/:slug", load: () => import("./pages/AffiliazioneDettaglio") },
+  { path: "/associazioni/:slug/iscrizione", load: () => import("./pages/Iscrizione") },
+  { path: "/contatti", load: () => import("./pages/Contatti") },
+  { path: "/privacy", load: () => import("./pages/Privacy") },
+  { path: "/login", load: () => import("./pages/Login") },
+  { path: "/recupera-password", load: () => import("./pages/PasswordReset") },
+].map(({ path, load }) => {
+  let pending: ReturnType<typeof load> | undefined;
+  const preload = () => (pending ??= load());
+  return { path, preload, Page: lazy(preload) };
+});
+
+export function preloadPublicEntry(pathname: string) {
+  const normalizedPath = pathname.replace(/\/+$/, "").toLowerCase();
+  const entryPath = normalizedPath === "/area-riservata" ? "/login" : pathname;
+  const matched = matchRoutes(publicEntries, entryPath)?.[0];
+  // React's route and error boundary still own the result after this warmup.
+  void matched?.route.preload().catch(() => undefined);
+}
+
 const IscrizionePagamentoEsito = lazy(() => import("./pages/IscrizionePagamentoEsito"));
-const Contatti = lazy(() => import("./pages/Contatti"));
-const Privacy = lazy(() => import("./pages/Privacy"));
-const Login = lazy(() => import("./pages/Login"));
-const PasswordReset = lazy(() => import("./pages/PasswordReset"));
 const MagicLinkVerify = lazy(() => import("./pages/MagicLinkVerify"));
 const MemberDocumentCorrection = lazy(() => import("./pages/MemberDocumentCorrection"));
 const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
@@ -89,17 +105,10 @@ const Loading = () => (
 );
 
 const App = () => {
-  const { capabilities, loading: capabilitiesLoading, error: capabilitiesError, refresh } = useStatePlatformCapabilities();
-  const affiliazioneEnabled = capabilities?.affiliazioneEnabled === true;
-
   return (
     <ErrorBoundary>
       <ToastProvider>
         <UnsavedChangesProvider>
-          {capabilitiesError ? <div role="alert" className="surface mx-auto max-w-3xl p-4 text-sm">
-            Connessione temporaneamente non disponibile. Alcune funzioni non sono ancora state caricate.
-            <button type="button" className="btn-secondary ml-3" onClick={() => void refresh()}>Riprova</button>
-          </div> : null}
           <Suspense fallback={<Loading />}>
             <Routes>
               <Route
@@ -107,43 +116,11 @@ const App = () => {
                 element={<AttendanceStationScanner />}
               />
             <Route element={<Layout />}>
-              <Route index element={<Home />} />
+              {publicEntries.map(({ path, Page }) => <Route key={path} path={path} element={<Page />} />)}
               <Route path="servizi" element={<Navigate to="/affiliazione" replace />} />
-              <Route
-                path="affiliazione"
-                element={
-                  capabilitiesLoading || capabilitiesError ? (
-                    <Loading />
-                  ) : affiliazioneEnabled ? (
-                    <Affiliazione />
-                  ) : (
-                    <Navigate to="/" replace />
-                  )
-                }
-              />
-              <Route
-                path="invito/:slug"
-                element={
-                  capabilitiesLoading || capabilitiesError ? (
-                    <Loading />
-                  ) : affiliazioneEnabled ? (
-                    <InvitoAffiliazioneRedirect />
-                  ) : (
-                    <Navigate to="/" replace />
-                  )
-                }
-              />
-              <Route path="affiliazione-info" element={<AffiliazioneInfo />} />
-              <Route path={AFFILIATION_TERMS_PATH} element={<CondizioniAffiliazione />} />
-              <Route path="associazioni" element={<Associazioni />} />
-              <Route path="associazioni/:slug" element={<AffiliazioneDettaglio />} />
-              <Route path="associazioni/:slug/iscrizione" element={<Iscrizione />} />
+              <Route path="invito/:slug" element={<InvitoAffiliazioneRedirect />} />
               <Route path="iscrizione/pagamento/esito" element={<IscrizionePagamentoEsito />} />
               <Route path="associazioni/:orgSlug/tessera" element={<PienissimoThankYouPage />} />
-              <Route path="contatti" element={<Contatti />} />
-              <Route path="privacy" element={<Privacy />} />
-              <Route path="login" element={<Login />} />
-              <Route path="recupera-password" element={<PasswordReset />} />
               <Route path="completa-iscrizione" element={<MemberOnboarding />} />
               <Route path="area-riservata" element={<Navigate to="/login" replace />} />
               <Route path="pienissimo/thank-you/:orgSlug" element={<PienissimoThankYouPage />} />

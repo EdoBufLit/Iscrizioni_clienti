@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
-import App from "./App";
+import App, { preloadPublicEntry } from "./App";
 import "./fonts/source-sans-3.css";
 import "./fonts/source-serif-4.css";
 import "./index.css";
@@ -16,6 +16,7 @@ const isPublicFormRoute = window.location.pathname.startsWith("/forms/");
 
 if (import.meta.env.PROD) {
   window.addEventListener("vite:preloadError", trackPublicRoutePreloadFailure);
+  preloadPublicEntry(window.location.pathname);
 }
 
 async function releasePublicFormFromPwaCache(): Promise<boolean> {

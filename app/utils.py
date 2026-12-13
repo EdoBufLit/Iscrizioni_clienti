@@ -26,6 +26,7 @@ from .services.email_sender import (
     resolve_email_sender,
     serialize_association_sender,
 )
+from .services.seasonal_email import apply_seasonal_email_note
 
 logger = logging.getLogger(__name__)
 _MAILTRAP_SEND_API_URL = "https://send.api.mailtrap.io/api/send"
@@ -975,6 +976,9 @@ def send_email_via_transport_low_level(
     reply_to: Optional[str] = None,
     idempotency_key: Optional[str] = None,
 ) -> str:
+    html_body, inline_images = apply_seasonal_email_note(
+        subject=subject, text_body=text_body, html_body=html_body, inline_images=inline_images,
+    )
     association_snapshot = serialize_association_sender(association)
     sender_selection = resolve_email_sender(
         mode=mode,

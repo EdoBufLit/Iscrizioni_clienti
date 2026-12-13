@@ -7313,3 +7313,19 @@ Rilascio `3bdbc28` verificato il 9 dicembre. Build e 669 test frontend passati. 
 - Apertura protetta dei documenti in-app tramite `fetch` + `Blob` (`ProtectedDocumentPreview` e `PdfDocumentPreview` con `pdfjs-dist`) in affiliazioni Super Admin, contabilità Super/Org Admin e revisione documenti Org Admin; aggiornato anche il download dei documenti personali del socio in `DashboardDocuments` (`downloadMemberDocument`) per evitare navigazioni su JSON `Not authenticated`.
 - Registro attività tradotto in italiano (`auditEventPresentation.ts`, `AuditRegistry`) con layout responsive; dettaglio socio e documenti affiliazione Super Admin aperti in modale/bottom sheet in primo piano su viewport compatte con gestione stack e ripristino focus in `ModalShell`.
 - Verifiche finali su `Main`: `tsc -b --noEmit` superato, `vitest run` 99 file / 676 test passati, `vite build` completata, `pytest -q` 1507 passati / 16 saltati, collaudi Playwright su preview di produzione (`320–1440 px`, chiaro/scuro, zoom 200%) superati.
+
+## Verifica del rilascio, indirizzi dei soci e grafica email, 13 dicembre 2026
+
+- [x] Verificare il rilascio Connessioni e Super Admin e riprodurre le attese sulle altre pagine pubbliche.
+- [x] Suggerire il dominio corretto alla persona che compila l’indirizzo e verificare come correggere gli indirizzi già registrati.
+- [x] Semplificare l’email della tessera e la comunicazione ASSO.N.A.M. con le priorità mostrate nei riferimenti.
+- [x] Applicare le decorazioni ai lati e gli auguri nel piè di pagina di tutte le email dal 13 al 26 dicembre e dal 31 dicembre al 6 gennaio, in ora di Roma.
+- [x] Verificare le email senza invio reale, incluse tessera, avviso scorte, codice di accesso e comunicazione. Indicare chi può aggiornare il logo pubblico.
+
+### Review
+
+- Verificato il rilascio del 12 dicembre per Connessioni e Super Admin. L’edizione 2027 si attiva il 1° gennaio. Nel browser sono stati verificati documenti protetti con dati di prova, registro attività e pannelli sovrapposti su schermo compatto. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49010568524)
+- Riprodotta l’attesa sulle pagine pubbliche con rete rallentata. La navigazione resta visibile durante il caricamento della schermata. In Affiliazione la verifica di disponibilità riguarda il pulsante che avvia la procedura.
+- Verificati suggerimento e conferma esplicita per i domini di posta più spesso digitati male. In Soci è possibile correggere l’indirizzo di contatto e reinviare la tessera. Il logo del sito pubblico si aggiorna tramite un’API riservata al Super Admin. L’Org Admin può personalizzare i loghi di tessera e Wallet.
+- Anteprime delle email da 320 a 850 px in chiaro e scuro. Il badge Apple Wallet è centrato e il QR risulta decodificabile anche a 320 px. Testate le date di cambio tema in ora di Roma, le immagini incorporate e gli allegati. Le nuove modifiche sono locali.
+- Superati 688 test frontend e completata la build. Suite backend con 1521 test superati e 16 saltati. Dopo lo spostamento delle illustrazioni nella directory inclusa nell’immagine Docker, 43 test mirati superati. Rimosse le icone orfane non referenziate; verifica finale locale pronta per il rilascio su `Main`.

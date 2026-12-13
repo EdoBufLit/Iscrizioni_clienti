@@ -86,6 +86,41 @@ describe("Iscrizione accessibility", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("chiede di scegliere l’indirizzo su un dominio sospetto prima di lasciare il passo Dati", async () => {
+    searchMunicipalities.mockResolvedValue([{ name: "Roma", code: "H501", province: "RM" }]);
+    render(
+      <MemoryRouter initialEntries={["/associazioni/demo/iscrizione"]}>
+        <Routes><Route path="/associazioni/:slug/iscrizione" element={<Iscrizione />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { name: "Diventa socio" });
+    fireEvent.change(screen.getByLabelText("Nome", { exact: true }), { target: { value: "Mario" } });
+    fireEvent.change(screen.getByLabelText("Cognome"), { target: { value: "Rossi" } });
+    fireEvent.change(screen.getByLabelText("Data di nascita"), { target: { value: "1985-01-01" } });
+    fireEvent.change(screen.getByLabelText("Sesso"), { target: { value: "M" } });
+    const municipality = screen.getByRole("combobox", { name: "Comune di nascita" });
+    fireEvent.focus(municipality);
+    fireEvent.change(municipality, { target: { value: "Roma" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Roma/ }));
+    await waitFor(() => expect(screen.getByLabelText("Codice fiscale")).not.toHaveValue(""));
+
+    const email = screen.getByRole("textbox", { name: "Indirizzo email" });
+    fireEvent.change(email, { target: { value: "mario.rossi@gnail.com" } });
+    fireEvent.change(screen.getByLabelText("Numero di telefono"), { target: { value: "3331234567" } });
+    fireEvent.change(screen.getByLabelText("Modalità di pagamento"), { target: { value: "CASH" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password-test" } });
+    expect(email).toHaveAccessibleDescription("Il dominio dell’email potrebbe contenere un refuso.");
+    fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+    expect(email).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Prima di continuare, scegli quale indirizzo usare.");
+    expect(email).toHaveValue("mario.rossi@gnail.com");
+
+    fireEvent.click(screen.getByRole("button", { name: "Usa mario.rossi@gmail.com" }));
+    expect(email).toHaveValue("mario.rossi@gmail.com");
+    fireEvent.click(screen.getByRole("button", { name: "Continua" }));
+    expect(await screen.findByRole("heading", { name: "Documento di identità" })).toBeInTheDocument();
+  });
+
   it("mostra Contanti come scelta fissa quando l'associazione attiva la modalità dedicata", async () => {
     fetchOrganizationDetail.mockResolvedValueOnce({
       id: 1,

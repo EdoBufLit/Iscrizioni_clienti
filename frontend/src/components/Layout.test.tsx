@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { lazy, type ReactNode } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Layout from "./Layout";
@@ -62,6 +62,21 @@ describe("Layout: visibilità dell’intestazione pubblica", () => {
 });
 
 describe("Navigazione pubblica ASSO.N.A.M.", () => {
+  it("mantiene navigazione e piè di pagina mentre si scarica il modulo della pagina", async () => {
+    let finish!: (value: { default: () => ReactNode }) => void;
+    const DelayedPage = lazy(() => new Promise<{ default: () => ReactNode }>(resolve => { finish = resolve; }));
+    render(<MemoryRouter initialEntries={["/contatti"]}><Routes><Route element={<Layout />}>
+      <Route path="/contatti" element={<DelayedPage />} />
+    </Route></Routes></MemoryRouter>);
+
+    expect(screen.getByRole("banner")).toHaveClass("public-header");
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Apertura della pagina");
+    await act(async () => finish({ default: () => <h1>Contatti</h1> }));
+    expect(await screen.findByRole("heading", { name: "Contatti" })).toBeVisible();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("distingue i percorsi per associazioni e soci e indica la pagina attiva", async () => {
     showPage("/contatti");
 

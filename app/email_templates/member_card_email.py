@@ -31,13 +31,54 @@ def apple_wallet_email_badge_source(
     return f"cid:{cid}"
 
 
+def _escaped(value: object) -> str:
+    return html.escape(str(value or "").strip())
+
+
+def _action(url: str, content: str, *, wallet: bool = False, title: str = "") -> str:
+    if not url:
+        return ""
+    background = "#111827" if wallet else "#ffffff"
+    foreground = "#ffffff" if wallet else "#174d9d"
+    border = "#111827" if wallet else "#c5d3e5"
+    label = f' title="{_escaped(title)}"' if title else ""
+    style = f"background-color:{background};color:{foreground};border-color:{border};"
+    return f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">
+      <tr><td class="{'member-wallet' if wallet else 'member-pdf'}" align="center" bgcolor="{background}"
+           style="{style}border:1px solid {border};border-radius:8px;mso-padding-alt:0 12px;">
+        <a href="{url}"{label} class="{'member-wallet' if wallet else 'member-pdf'}" style="display:block;padding:12px;
+           border-radius:8px;text-align:center;text-decoration:none;font-size:15px;line-height:20px;font-weight:700;{style}">
+           {content}
+        </a>
+      </td></tr>
+    </table>"""
+
+
+def _apple_wallet_action(url: str, badge_url: str) -> str:
+    if not url:
+        return ""
+    content = '<span style="text-decoration:underline;">Aggiungi a Apple Wallet</span>'
+    if badge_url:
+        content = f"""<img src="{badge_url}" alt="Aggiungi a Apple Wallet" width="139" height="44"
+             style="display:inline-block;vertical-align:middle;width:139px;height:44px;border:0;">"""
+    return f"""<p class="member-apple-badge" style="margin:5px 0 0;text-align:center;">
+      <a class="member-link" href="{url}"
+         style="display:inline-block;color:#174d9d;font-size:12px;line-height:17px;text-decoration:none;">{content}</a>
+    </p>"""
+
+
+def _secondary_link(url: str, label: str) -> str:
+    return f"""<a class="member-link" href="{url}" style="display:inline-block;margin:0 16px 5px 0;
+                   color:#174d9d;font-size:14px;line-height:22px;text-decoration:underline;">{label}</a>"""
+
+
 def build_member_card_email(
     *,
     member_full_name: str,
     organization_name: str,
     club_display_name: str,
     organization_slug: str | None = None,
-    card_number: int,
+    card_number: int | str,
     card_year: int,
     verification_url: str,
     download_url: str,
@@ -57,337 +98,173 @@ def build_member_card_email(
     statute_url: str | None = None,
     design_variant: str | None = None,
     valid_until_text: str | None = None,
+    valid_from_text: str | None = None,
+    member_first_name: str | None = None,
 ) -> tuple[str, str]:
-    """Build member card email (text + HTML).
-
-    If *card_image_cid* is provided, the HTML body embeds the card as an
-    inline CID image (``<img src="cid:{card_image_cid}">``).  Otherwise a
-    pure-HTML bordeaux card is rendered as fallback.
-    """
-    normalized_org_slug = (organization_slug or "").strip().lower()
-    is_oasi2_card = normalized_org_slug in {"oasi-2", "golden-age-club"}
-
-    safe_name = html.escape(member_full_name or "")
-    safe_club = html.escape(club_display_name or organization_name or "")
-    association_label = club_display_name or organization_name
-    safe_association = html.escape((association_label or "").strip())
-    safe_card_number = html.escape(str(card_number))
-    safe_card_year = html.escape(str(card_year))
-    safe_verification_url = html.escape(verification_url)
-    safe_download_url = html.escape(download_url)
-    safe_magic_link_url = html.escape(magic_link_url)
-    safe_google_wallet_add_url = html.escape((google_wallet_add_url or "").strip())
-    safe_apple_wallet_add_url = html.escape((apple_wallet_add_url or "").strip())
-    safe_apple_wallet_badge_url = html.escape((apple_wallet_badge_url or "").strip())
-    safe_card_view_url = html.escape((card_view_url or "").strip())
-    safe_statute_url = html.escape((statute_url or "").strip())
-    safe_assonam_logo_url = html.escape(assonam_logo_url)
-    safe_org_logo_url = (
-        html.escape(organization_logo_url) if organization_logo_url else ""
-    )
-    resolved_header_title = (header_title or "").strip()
-    resolved_header_subtitle = (
-        header_subtitle or ""
-    ).strip() or "La tua tessera digitale è pronta."
-    safe_header_title = html.escape(resolved_header_title)
-    safe_header_subtitle = html.escape(resolved_header_subtitle)
-    safe_access_email_hint = html.escape((access_email_hint or "").strip())
-    safe_qr_image_url = html.escape(qr_image_url.strip())
-    safe_qr_image_cid = html.escape((qr_image_cid or "").strip())
-    qr_image_src = (
-        f"cid:{safe_qr_image_cid}" if safe_qr_image_cid else safe_qr_image_url
-    )
-
-    # ── Card visual block ─────────────────────────────────────────────────────
-    if card_image_cid:
-        # Inline CID image (best rendering — attached PNG from server)
-        card_block = f"""\
-            <tr>
-              <td style="padding:0 16px 6px 16px;">
-                <img
-                  src="cid:{html.escape(card_image_cid)}"
-                  alt="La tua tessera {safe_club}"
-                  style="display:block;width:100%;max-width:608px;height:auto;border-radius:18px;border:0;"
-                />
-              </td>
-            </tr>"""
-    elif design_variant == DEDICATED_ASSOCIATION:
-        palette = DEDICATED_CARD_PALETTE
-        logo = (
-            f'<img src="{safe_org_logo_url}" alt="" style="float:right;max-height:42px;max-width:96px;" />'
-            if safe_org_logo_url
-            else ""
-        )
-        expiry = (
-            f'<p style="margin:8px 0 0;color:{palette["muted_text_color"]};">Scadenza {html.escape(valid_until_text)}</p>'
-            if valid_until_text
-            else ""
-        )
-        card_block = f"""\
-            <tr>
-              <td style="padding:0 16px 6px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-                       style="background:{palette['primary_color']};border-top:4px solid {palette['accent_color']};border-radius:16px;">
-                  <tr><td style="padding:22px;color:{palette['text_color']};">
-                    {logo}
-                    <p style="margin:0;color:{palette['muted_text_color']};">Tessera associativa {safe_card_year}</p>
-                    <p style="margin:6px 0 22px;font-size:20px;font-weight:700;">{safe_association}</p>
-                    <p style="margin:0;font-size:25px;font-weight:700;">{safe_name}</p>
-                    <p style="margin:14px 0 0;color:{palette['accent_color']};">N. tessera {safe_card_number}</p>
-                    {expiry}
-                  </td></tr>
-                </table>
-              </td>
-            </tr>"""
+    """Render the member card with the original links and a plain-text alternative."""
+    association = club_display_name or organization_name or "la tua associazione"
+    title = (header_title or "").strip() or f"La tua tessera {card_year} è pronta"
+    subtitle = (header_subtitle or "").strip()
+    greeting_name = (member_first_name or "").strip()
+    greeting = f"Ciao {greeting_name}, ecco la tua tessera per {association}." if greeting_name else f"Ciao, ecco la tua tessera per {association}."
+    valid_from = (valid_from_text or "").strip()
+    valid_until = (valid_until_text or "").strip()
+    if valid_from and valid_until:
+        validity = f"Valida dal {valid_from} al {valid_until}"
+    elif valid_until:
+        validity = f"Valida fino al {valid_until}"
     else:
-        # Fallback: pure-HTML bordeaux card (same fields, no external images needed)
-        card_bg = (
-            "border-radius:20px;overflow:hidden;"
-            "background:linear-gradient(135deg,#3a0015 0%,#5a0828 40%,#2d0015 100%);"
-            "box-shadow:0 16px 40px rgba(40,0,10,0.30);"
-        )
-        if is_oasi2_card:
-            card_bg = (
-                "border-radius:20px;overflow:hidden;background:#3a0015;"
-                "box-shadow:0 16px 40px rgba(40,0,10,0.30);"
-            )
+        validity = f"Valida dal {valid_from}" if valid_from else ""
 
-        org_logo_header = ""
-        if safe_org_logo_url:
-            logo_style = (
-                "display:block;width:180px;max-width:100%;height:auto;opacity:1;"
-                if is_oasi2_card
-                else "height:44px;max-width:220px;object-fit:contain;"
-            )
-            org_logo_header = f"""\
-                  <tr>
-                    <td align="center" style="padding:14px 24px 2px 24px;">
-                      <img src="{safe_org_logo_url}" alt="Logo" style="{logo_style}" />
-                    </td>
-                  </tr>"""
+    secondary = [
+        (magic_link_url, "Area riservata"),
+        (card_view_url, "Apri tessera"),
+        (statute_url, "Scarica lo statuto"),
+    ]
+    primary = [
+        (apple_wallet_add_url, "Aggiungi a Apple Wallet"),
+        (google_wallet_add_url, "Aggiungi a Google Wallet (Android)"),
+        (download_url, "Scarica tessera (PDF)"),
+        (verification_url, "Verifica tessera"),
+    ]
+    used_urls = set()
+    action_lines = []
+    for raw_url, label in (*primary, *secondary):
+        url = (raw_url or "").strip()
+        if url and url not in used_urls:
+            action_lines.append(f"{label}: {url}")
+            used_urls.add(url)
+    access_hint = f"Per accedere, usa l’indirizzo {access_email_hint}." if access_email_hint else ""
+    text_body = "\n\n".join(
+        paragraph for paragraph in (
+            "\n".join(filter(None, (title, greeting, subtitle))),
+            "\n".join(filter(None, (f"Socio: {member_full_name}", f"Associazione: {association}",
+                                     f"Tessera n.: {card_number}", f"Anno: {card_year}", validity))),
+            "\n".join(action_lines),
+            access_hint,
+        ) if paragraph
+    ) + "\n"
 
-        top_border_style = (
-            "1px solid rgba(198,160,79,0.55)" if is_oasi2_card else "3px solid #c6a04f"
-        )
+    logo_url = organization_logo_url or assonam_logo_url
+    card_alt = _escaped(f"Tessera {card_year} di {member_full_name}, n. {card_number}, {association}")
+    if card_image_cid:
+        card_visual = f"""<img src="cid:{_escaped(card_image_cid)}" alt="{card_alt}" width="542"
+           style="display:block;width:100%;max-width:542px;height:auto;border:0;border-radius:10px;">"""
+    else:
+        dedicated = design_variant == DEDICATED_ASSOCIATION
+        palette = DEDICATED_CARD_PALETTE if dedicated else {
+            "primary_color": "#eaf2ff", "text_color": "#1b2b40", "accent_color": "#1853a6",
+        }
+        ink_class = "" if dedicated else "member-ink"
+        card_logo = f"""<img src="{_escaped(logo_url)}" alt="" width="96"
+                          style="display:block;max-width:96px;height:auto;max-height:48px;border:0;">""" if logo_url else ""
+        card_visual = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr><td class="{'' if dedicated else 'member-panel'}" bgcolor="{palette['primary_color']}"
+                  style="background-color:{palette['primary_color']};border-radius:10px;padding:17px 19px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr><td valign="middle">{card_logo}</td>
+                <td valign="middle" align="right" width="82"><p class="{'' if dedicated else 'member-link'}"
+                    style="margin:0;color:{palette['accent_color']};font-size:27px;font-weight:700;line-height:34px;">{_escaped(card_year)}</p></td></tr>
+            </table>
+            <p class="{ink_class}" style="margin:15px 0 0;color:{palette['text_color']};font-size:23px;font-weight:700;line-height:29px;">{_escaped(member_full_name)}</p>
+            <p class="{ink_class}" style="margin:4px 0 0;color:{palette['text_color']};font-size:14px;line-height:20px;">{_escaped(association)}<br>Tessera n. {_escaped(card_number)}</p>
+          </td></tr>
+        </table>"""
+    validity_note = f"""<p class="member-muted" style="margin:9px 0 0;color:#526174;font-size:13px;
+                         line-height:20px;">{_escaped(validity)}</p>""" if validity else ""
 
-        card_block = f"""\
-            <tr>
-              <td style="padding:0 16px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="{card_bg}">
-                  {org_logo_header}
-                  <tr>
-                    <td style="padding:18px 22px;border-top:{top_border_style};border-bottom:1px solid rgba(198,160,79,0.20);">
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-                        <tr>
-                          <td valign="top">
-                            <p style="margin:0;font-size:10px;letter-spacing:2px;color:#c9a8b0;text-transform:uppercase;">Tessera socio</p>
-                            <p style="margin:4px 0 0;font-size:28px;font-weight:700;color:#d4b45c;">{safe_card_year}</p>
-                          </td>
-                          <td align="right" valign="top">
-                            <img src="{safe_assonam_logo_url}" alt="ASSONAM" style="height:50px;max-width:170px;object-fit:contain;" />
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding:20px 22px 10px 22px;">
-                      <p style="margin:0;font-size:10px;letter-spacing:1.5px;color:#c9a8b0;text-transform:uppercase;">Nome e cognome</p>
-                      <p style="margin:8px 0 0;font-size:28px;line-height:1.15;color:#ffffff;font-weight:700;">{safe_name}</p>
-                      <p style="margin:16px 0 0;font-size:10px;letter-spacing:1.5px;color:#c9a8b0;text-transform:uppercase;">Associazione</p>
-                      <p style="margin:6px 0 0;font-size:15px;color:#fdf6e3;">{safe_association}</p>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding:12px 22px 22px 22px;">
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid rgba(198,160,79,0.20);padding-top:12px;">
-                        <tr>
-                          <td valign="bottom">
-                            <p style="margin:0;font-size:10px;letter-spacing:1.5px;color:#c9a8b0;text-transform:uppercase;">N. Tessera</p>
-                            <p style="margin:6px 0 0;font-family:Courier New,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:#d4b45c;">{safe_card_number}</p>
-                          </td>
-                          <td align="right">
-                            <span style="display:inline-block;width:52px;height:34px;border-radius:7px;background:linear-gradient(145deg,#d4b45c 0%,#a8883a 50%,#d4b45c 100%);"></span>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>"""
-
-    # ── Plain text ─────────────────────────────────────────────────────────────
-    text_body = (
-        "Iscrizione confermata e tessera abilitata.\n"
-        "La tua tessera digitale ? pronta.\n\n"
-        f"Club: {club_display_name}\n"
-        f"Socio: {member_full_name}\n"
-        f"Associazione: {association_label or organization_name}\n"
-        f"Tessera n.: {card_number}\n"
-        f"Anno: {card_year}\n"
-        + (f"Scadenza: {valid_until_text}\n" if valid_until_text else "")
-        + f"\nScarica tessera (PDF): {download_url}\n"
-        + (
-            f"Ora puoi accedere alla tua area riservata con la tua email: {access_email_hint}.\n"
-            if access_email_hint
-            else ""
-        )
-        + f"Link area riservata: {magic_link_url}\n"
-        + (
-            f"Aggiungi a Google Wallet (Android): {google_wallet_add_url}\n"
-            if google_wallet_add_url
-            else ""
-        )
-        + (f"Apri tessera: {card_view_url}\n" if card_view_url else "")
-        + (
-            f"Aggiungi a Apple Wallet: {apple_wallet_add_url}\n"
-            if apple_wallet_add_url
-            else ""
-        )
-        + (f"Scarica lo statuto: {statute_url}\n" if statute_url else "")
-        + f"Verifica tessera: {verification_url}\n"
+    wallet_and_download = (
+        _apple_wallet_action(_escaped(apple_wallet_add_url), _escaped(apple_wallet_badge_url))
+        + _action(_escaped(google_wallet_add_url), "Aggiungi a Google Wallet", wallet=True, title="Aggiungi a Google Wallet (Android)")
+        + _action(_escaped(download_url), "Scarica il PDF")
     )
+    qr_src = f"cid:{_escaped(qr_image_cid)}" if qr_image_cid else _escaped(qr_image_url)
+    qr_image = ""
+    if qr_src:
+        qr_full_size = _escaped(qr_image_url)
+        qr_picture = f"""<img src="{qr_src}" width="128" height="128" alt="QR di verifica della tessera" class="member-qr-img"
+             style="display:block;width:128px;height:128px;border:4px solid #ffffff;border-radius:5px;background-color:#ffffff;">"""
+        if qr_full_size:
+            qr_picture = f'<a href="{qr_full_size}" style="display:block;text-decoration:none;" title="Apri il QR a dimensione intera">{qr_picture}</a>'
+        qr_image = f'<td width="136" valign="middle" class="member-qr-cell" style="padding:0 12px 0 0;">{qr_picture}</td>'
+    qr_help = (
+        "Mostra questo QR all’ingresso per verificare la tessera."
+        if qr_src else "Apri la verifica per consultare lo stato della tessera."
+    )
+    verification_link = _secondary_link(_escaped(verification_url), "Verifica tessera") if verification_url else ""
+    secondary_links = []
+    used_urls = {_escaped(url) for url, _ in primary if url}
+    for url, label in secondary:
+        escaped_url = _escaped(url)
+        if escaped_url and escaped_url not in used_urls:
+            secondary_links.append(_secondary_link(escaped_url, label))
+            used_urls.add(escaped_url)
+    footer = ""
+    if secondary_links or access_hint:
+        footer = f"""<tr><td class="member-footer member-rule" style="padding:15px 28px 20px;border-top:1px solid #dfe7ef;">
+            {"".join(secondary_links)}
+            {f'<p class="member-muted" style="margin:4px 0 0;font-size:12px;line-height:18px;color:#526174;overflow-wrap:anywhere;word-break:break-word;">{_escaped(access_hint)}</p>' if access_hint else ""}
+          </td></tr>"""
+    subtitle_note = f"""<p class="member-muted" style="margin:6px 0 0;color:#526174;font-size:14px;line-height:21px;">{_escaped(subtitle)}</p>""" if subtitle else ""
 
-    # ── HTML body ─────────────────────────────────────────────────────────────
-    html_body = f"""\
-<!doctype html>
+    html_body = f"""<!doctype html>
 <html lang="it">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>La tua tessera socio</title>
-  </head>
-  <body style="margin:0;padding:0;background:#1a0009;font-family:Arial,sans-serif;color:#fdf6e3;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:28px 0;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;">
-
-            <!-- Header -->
-            <tr>
-              <td style="padding:0 16px 14px 16px;text-align:center;">
-                <p style="margin:0;font-size:22px;font-weight:700;color:#d4b45c;">{
-        safe_club
-    }</p>
-                {
-        (
-            f'<p style="margin:8px 0 0;font-size:20px;font-weight:700;color:#f6e7b6;">{safe_header_title}</p>'
-            if safe_header_title
-            else ""
-        )
-    }
-                <p style="margin:8px 0 0;font-size:14px;color:#c9a8b0;">{
-        safe_header_subtitle
-    }</p>
-                {
-        (
-            f'<p style="margin:10px 0 0;font-size:13px;color:#fdf6e3;">Ora puoi accedere alla tua area riservata con la tua email: <strong style="color:#fdf6e3;">{safe_access_email_hint}</strong>.</p>'
-            if safe_access_email_hint
-            else ""
-        )
-    }
-              </td>
-            </tr>
-
-            <!-- Card visual -->
-            {card_block}
-
-            <!-- QR + actions -->
-            <tr>
-              <td style="padding:16px 16px 0 16px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-                       style="background:#2a0010;border-radius:16px;border:1px solid rgba(198,160,79,0.20);">
-                  <tr>
-                    <td align="center" style="padding:20px 20px 10px 20px;">
-                      <a href="{safe_qr_image_url or safe_verification_url}" style="display:inline-block;text-decoration:none;">
-                      <img src="{qr_image_src}" alt="QR verifica tessera"
-                           style="width:160px;height:160px;border-radius:12px;background:#fff;padding:8px;border:1px solid #3d0018;" />
-                      </a>
-                      <p style="margin:10px 0 0;font-size:12px;color:#c9a8b0;">Scansiona il QR per verificare la validit&agrave; della tessera.</p>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td align="center" style="padding:8px 24px 24px 24px;">
-                      <a href="{safe_download_url}"
-                         style="display:inline-block;padding:12px 22px;border-radius:10px;background:#7a1535;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
-                        Scarica tessera (PDF)
-                      </a>
-                      {
-        (
-            f'''<a href="{safe_card_view_url}"
-                         style="display:inline-block;padding:12px 22px;border-radius:10px;background:#8a5f00;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
-                        Apri tessera
-                      </a>'''
-            if safe_card_view_url
-            else ""
-        )
-    }
-                      <a href="{safe_magic_link_url}"
-                         style="display:inline-block;padding:12px 22px;border-radius:10px;background:#0b3c75;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
-                        Accedi area riservata
-                      </a>
-                      {
-        (
-            f'''<a href="{safe_google_wallet_add_url}"
-                         style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1f6f43;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
-                        Aggiungi a Google Wallet (Android)
-                      </a>'''
-            if safe_google_wallet_add_url
-            else ""
-        )
-    }
-                      <a href="{safe_verification_url}"
-                         style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1a0009;border:1px solid rgba(198,160,79,0.35);color:#d4b45c;text-decoration:none;font-size:14px;font-weight:700;margin:0 6px 10px 6px;">
-                        Verifica tessera
-                      </a>
-                      {
-        (
-            f'''<table role="presentation" align="center" cellspacing="0" cellpadding="0">
-                        <tr><td align="center" style="padding:6px 6px 10px;">
-                          <a href="{safe_apple_wallet_add_url}"
-                             style="display:inline-block;font-family:Arial,sans-serif;font-size:13px;font-weight:700;line-height:18px;color:#f6e7b6;text-decoration:none;">
-                            <img src="{safe_apple_wallet_badge_url}" alt="Aggiungi a Apple Wallet" width="139" height="44"
-                                 style="display:block;width:139px;height:44px;border:0;font-family:Arial,sans-serif;font-size:12px;font-weight:700;line-height:16px;color:#ffffff;">
-                            <span style="display:block;padding-top:5px;text-decoration:underline;">Apri su iPhone</span>
-                          </a>
-                        </td></tr>
-                      </table>'''
-            if safe_apple_wallet_add_url and safe_apple_wallet_badge_url
-            else ""
-        )
-    }
-                      {
-        (
-            f'''<p style="margin:8px 0 0;font-size:12px;color:#c9a8b0;">
-                        {f'<a href="{safe_card_view_url}" style="color:#f6e7b6;text-decoration:none;">Apri tessera</a>' if safe_card_view_url else ""}
-                        {(" &nbsp;|&nbsp; " if safe_card_view_url and safe_statute_url else "")}
-                        {f'<a href="{safe_statute_url}" style="color:#f6e7b6;text-decoration:none;">Scarica lo statuto</a>' if safe_statute_url else ""}
-                      </p>'''
-            if (safe_card_view_url or safe_statute_url)
-            else ""
-        )
-    }
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Footer note -->
-            <tr>
-              <td style="padding:16px 20px 0 20px;text-align:center;">
-                <p style="margin:0;font-size:12px;color:#7a5565;">
-                  Se non riesci ad aprire il PDF, usa il pulsante &ldquo;Verifica tessera&rdquo; dal browser.
-                </p>
-              </td>
-            </tr>
-
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>{_escaped(title)}</title>
+  <style>
+    :root {{ color-scheme:light dark; supported-color-schemes:light dark; }}
+    body, table, td, p, a, h1 {{ font-family:Arial, Helvetica, sans-serif !important; }}
+    @media only screen and (max-width: 470px) {{
+      .member-outer {{ padding:12px 6px !important; }}
+      .member-content, .member-footer {{ padding-left:14px !important; padding-right:14px !important; }}
+      .member-title {{ font-size:24px !important; line-height:29px !important; }}
+      .member-qr-cell {{ width:112px !important; padding-right:10px !important; }}
+      .member-qr-img {{ width:104px !important; height:104px !important; }}
+    }}
+    @media (prefers-color-scheme: dark) {{
+      .member-canvas {{ background-color:#101a2b !important; }}
+      .member-surface {{ background-color:#19263a !important; border-color:#35435b !important; }}
+      .member-panel {{ background-color:#223753 !important; }}
+      .member-ink {{ color:#f1f5fb !important; }}
+      .member-muted {{ color:#bdcadc !important; }}
+      .member-link {{ color:#a5c4ff !important; }}
+      .member-rule {{ border-color:#35435b !important; }}
+      .member-wallet {{ background-color:#111827 !important; border-color:#5b6b85 !important; color:#ffffff !important; }}
+      .member-pdf {{ background-color:#19263a !important; border-color:#5b6b85 !important; color:#a5c4ff !important; }}
+    }}
+  </style>
+</head>
+<body class="member-canvas" style="margin:0;background-color:#f1f5fa;color:#172b4d;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <div style="display:none;font-size:1px;color:#f1f5fa;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{_escaped(title)}</div>
+  <table role="presentation" class="member-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5fa" style="background-color:#f1f5fa;">
+    <tr><td class="member-outer" align="center" style="padding:26px 14px;">
+      <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table role="presentation" class="member-surface" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
+             style="width:100%;max-width:600px;table-layout:fixed;background-color:#ffffff;border:1px solid #dfe7ef;border-radius:16px;">
+        <tr><td class="member-content" style="padding:23px 28px 18px;overflow-wrap:anywhere;word-break:break-word;">
+          <h1 class="member-title member-ink" style="margin:0;color:#172b4d;font-size:29px;line-height:35px;font-weight:700;">{_escaped(title)}</h1>
+          <p class="member-ink" style="margin:8px 0 0;color:#172b4d;font-size:16px;line-height:23px;">{_escaped(greeting)}</p>
+          {subtitle_note}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:17px;">
+            <tr><td>{card_visual}{validity_note}</td></tr>
           </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>
-"""
+          <div style="padding:8px 0 0;">{wallet_and_download}</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:19px;">
+            <tr>{qr_image}<td valign="middle" style="overflow-wrap:normal;word-break:normal;">
+              <p class="member-muted" style="margin:0 0 3px;color:#526174;font-size:14px;line-height:21px;">{qr_help}</p>
+              {verification_link}
+            </td></tr>
+          </table>
+        </td></tr>
+        {footer}
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>"""
     return text_body, html_body

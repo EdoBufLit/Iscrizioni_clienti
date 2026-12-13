@@ -265,7 +265,7 @@ def test_document_approval_sends_card_email_once_for_active_member(client, db, d
         assert len(captured) == 1
         assert captured[0]["subject"] == f"La tua tessera {org.name}"
         assert (
-            f"Ora puoi accedere alla tua area riservata con la tua email: {member.email}."
+            f"Per accedere, usa l’indirizzo {member.email}."
             in (captured[0]["text_body"] or "")
         )
         assert (

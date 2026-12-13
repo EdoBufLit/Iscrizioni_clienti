@@ -52,8 +52,8 @@ def build_system_email_html(
     except ValueError:
         safe_url = ""
     category = (
-        f'<p class="email-accent" style="margin:0 0 12px;color:#2459c4;font-size:12px;'
-        f'line-height:18px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">{_text(eyebrow)}</p>'
+        f'<p class="email-accent" style="margin:0 0 12px;color:#2459c4;font-size:14px;'
+        f'line-height:20px;font-weight:700;">{_text(eyebrow)}</p>'
         if eyebrow else ""
     )
     organization = (

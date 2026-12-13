@@ -122,8 +122,8 @@ export async function fetchPlatformStats(): Promise<PlatformStats> {
   return res.json();
 }
 
-export async function fetchPlatformCapabilities(): Promise<PlatformCapabilities> {
-  const res = await fetch("/api/capabilities");
+export async function fetchPlatformCapabilities(signal?: AbortSignal): Promise<PlatformCapabilities> {
+  const res = await fetch("/api/capabilities", { signal });
   if (!res.ok) throw new Error("Failed to fetch platform capabilities");
   return res.json();
 }

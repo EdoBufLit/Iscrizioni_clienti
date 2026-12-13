@@ -435,7 +435,7 @@ def test_auto_approve_signup_uses_card_active_email_template(client, db, drain_e
         captured = get_captured_emails()
         assert len(captured) == 1
         assert "Aggiungi a Google Wallet (Android)" in (captured[0]["html_body"] or "")
-        assert "Scarica tessera" in (captured[0]["html_body"] or "")
+        assert "Scarica il PDF" in (captured[0]["html_body"] or "")
     finally:
         settings.EMAIL_MODE = previous_email_mode
         clear_captured_emails()

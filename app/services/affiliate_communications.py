@@ -178,7 +178,7 @@ def send_communication(
                 ))
             html_body = build_system_email_html(
                 title=subject, body=body, preheader="Nuova comunicazione da ASSO.N.A.M.",
-                eyebrow="Comunicazioni", organization_name=org.name,
+                eyebrow="Novità della piattaforma", organization_name=f"Per: {org.name}",
                 cta_url=cta_url, cta_label="Leggi nell'area riservata",
                 footer="Questa comunicazione è disponibile anche nell'area riservata della tua associazione.",
                 content_document=parsed_document,

@@ -24,6 +24,7 @@ from app.services.member_membership import (
     MEMBERSHIP_TYPE_TEMPORARY,
     membership_type_label,
     resolve_member_membership_type,
+    resolve_member_valid_from,
     resolve_member_valid_until,
 )
 from app.services.org_branding import (
@@ -47,6 +48,17 @@ def member_card_expiry_label(member: Member, design_variant: str | None) -> str 
         return None
     is_temporary = resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY
     return as_rome_datetime(valid_until).strftime("%d/%m/%Y %H:%M" if is_temporary else "%d/%m/%Y")
+
+
+def member_card_email_validity(member: Member) -> tuple[str | None, str | None]:
+    is_temporary = resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY
+    date_format = "%d/%m/%Y %H:%M" if is_temporary else "%d/%m/%Y"
+    starts = resolve_member_valid_from(member)
+    ends = resolve_member_valid_until(member)
+    return (
+        as_rome_datetime(starts).strftime(date_format) if starts is not None else None,
+        as_rome_datetime(ends).strftime(date_format) if ends is not None else None,
+    )
 
 
 _PUBLIC_MEMBER_CARD_VIEW_TEMPLATE = (
@@ -172,7 +184,7 @@ def _enqueue_member_card_ready_email(
     frontend_base_url: str,
     email_type: str = "member_card_ready",
     dedupe_key: str | None = None,
-    header_title: str = "La tua tessera ASSO.N.A.M. è pronta",
+    header_title: str | None = None,
     header_subtitle: str = "Il tuo documento è stato verificato e la tua tessera socio è ora disponibile.",
     card_view_url_override: str | None = None,
 ) -> str | None:
@@ -218,7 +230,8 @@ def _enqueue_member_card_ready_email(
     statute_url = f"{frontend_base_url.rstrip('/')}/dashboard/documenti"
     design_variant = resolve_card_design_variant(member, org)
     valid_until_text = member_card_expiry_label(member, design_variant)
-    if design_variant == DEDICATED_ASSOCIATION:
+    valid_from_email, valid_until_email = member_card_email_validity(member)
+    if header_title and design_variant == DEDICATED_ASSOCIATION:
         header_title = header_title.replace("tessera ASSO.N.A.M.", "tessera digitale")
 
     card_image_bytes: bytes | None = None
@@ -296,6 +309,7 @@ def _enqueue_member_card_ready_email(
     )
     text_body, html_body = build_member_card_email(
         member_full_name=full_name,
+        member_first_name=member.first_name,
         organization_name=org.name,
         club_display_name=club_display_name,
         organization_slug=org.slug,
@@ -318,7 +332,8 @@ def _enqueue_member_card_ready_email(
         card_view_url=card_view_url,
         statute_url=statute_url,
         design_variant=design_variant,
-        valid_until_text=valid_until_text,
+        valid_from_text=valid_from_email,
+        valid_until_text=valid_until_email,
     )
 
     payload = build_email_payload(

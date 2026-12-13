@@ -32,6 +32,7 @@ import { FOREIGN_BIRTH_PLACES, findForeignBirthPlaceByCode } from "../lib/foreig
 import { applySeo } from "../lib/seo";
 import { publicUploadHint, validatePublicDocumentUpload } from "../lib/uploadValidation";
 import Skeleton from "../components/ui/Skeleton";
+import { EmailDomainReview, useEmailDomainReview } from "../components/ui/EmailDomainReview";
 import AppleWalletButton, { appleWalletDownloadPath } from "../components/cards/AppleWalletButton";
 import { useUnsavedChangesGuard } from "../components/ui/UnsavedChangesProvider";
 import { AnnualEditionPattern } from "../components/theme/AnnualEditionBanner";
@@ -383,10 +384,12 @@ const TextField = ({
   hint,
   hintTone = "muted",
   inputClassName = "",
+  "aria-describedby": describedBy,
   ...props
 }: TextFieldProps) => {
   const messageId = `${id}-message`;
   const hasMessage = Boolean(error || hint);
+  const description = [hasMessage ? messageId : undefined, describedBy].filter(Boolean).join(" ");
 
   return (
     <div>
@@ -398,7 +401,7 @@ const TextField = ({
         className={`${error ? fieldErrClass : fieldOkClass} ${inputClassName}`.trim()}
         {...props}
         aria-invalid={error ? true : undefined}
-        aria-describedby={hasMessage ? messageId : undefined}
+        aria-describedby={description || undefined}
       />
       <FieldMessage
         id={hasMessage ? messageId : undefined}
@@ -555,6 +558,7 @@ const Iscrizione = () => {
   const [step, setStep] = useState(1);
   const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [form, setForm] = useState<FormData>(initial);
+  const emailReview = useEmailDomainReview(form.email, "email");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submittedAppleWalletUrl, setSubmittedAppleWalletUrl] = useState<string | null>(null);
@@ -939,6 +943,7 @@ const Iscrizione = () => {
     }
 
     setErrors({});
+    if (step === 1 && !emailReview.requireConfirmation()) return;
     moveToStep(Math.min(step + 1, STEPS.length), 1);
   };
 
@@ -1641,16 +1646,20 @@ const Iscrizione = () => {
                       />
 
                       <div className="mt-10 grid gap-x-7 gap-y-8 md:grid-cols-2">
-                        <TextField
-                          id="email"
-                          label="Indirizzo email"
-                          error={errors.email}
-                          placeholder="es. mario.rossi@email.it"
-                          value={form.email}
-                          onChange={handleText("email")}
-                          autoComplete="email"
-                          type="email"
-                        />
+                        <div className="min-w-0">
+                          <TextField
+                            id="email"
+                            label="Indirizzo email"
+                            error={errors.email}
+                            placeholder="es. mario.rossi@email.it"
+                            value={form.email}
+                            onChange={handleText("email")}
+                            autoComplete="email"
+                            type="email"
+                            aria-describedby={emailReview.descriptionId}
+                          />
+                          <EmailDomainReview review={emailReview} onChange={(email) => updateField("email", email)} />
+                        </div>
                         <TextField
                           id="telefono"
                           label="Numero di telefono"

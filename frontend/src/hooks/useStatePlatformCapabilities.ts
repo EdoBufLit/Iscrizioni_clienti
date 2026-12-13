@@ -13,10 +13,12 @@ async function loadCapabilities(force = false): Promise<PlatformCapabilities | n
   if (inflight) return inflight;
   if (snapshot.capabilities && !force) return snapshot.capabilities;
   publish({ ...snapshot, loading: true, error: false });
+  const controller = new AbortController();
+  const deadline = window.setTimeout(() => controller.abort(), 6_000);
   inflight = (async () => {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 3 && !controller.signal.aborted; attempt += 1) {
       try {
-        const payload = await fetchPlatformCapabilities();
+        const payload = await fetchPlatformCapabilities(controller.signal);
         const capabilities = {
           affiliazioneEnabled: payload.affiliazioneEnabled === true,
           stripeEnabled: payload.stripeEnabled === true,
@@ -27,13 +29,18 @@ async function loadCapabilities(force = false): Promise<PlatformCapabilities | n
         publish({ capabilities, loading: false, error: false });
         return capabilities;
       } catch {
-        if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)));
+        if (attempt < 2 && !controller.signal.aborted) {
+          await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)));
+        }
       }
     }
     // A network error is not evidence that a feature is disabled.
     publish({ ...snapshot, loading: false, error: true });
     return null;
-  })().finally(() => { inflight = null; });
+  })().finally(() => {
+    window.clearTimeout(deadline);
+    inflight = null;
+  });
   return inflight;
 }
 

@@ -49,6 +49,25 @@ describe("Creazione manuale socio", () => {
     expect(screen.queryByText(/Accesso inviato|Email inviata/i)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Usa mario@gmail.com", "mario@gmail.com"],
+    ["Mantieni l’indirizzo inserito", "mario@gnail.com"],
+  ])("trasmette la scelta esplicita sul recapito: %s", async (choice, address) => {
+    render(<CreateMemberModal {...props} />);
+    fillMember();
+    const email = screen.getByLabelText("Email (opzionale)");
+    fireEvent.change(email, { target: { value: "mario@gnail.com" } });
+    fireEvent.submit(form());
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(email).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Prima di continuare, scegli quale indirizzo usare.");
+
+    fireEvent.click(screen.getByRole("button", { name: choice }));
+    expect(email).toHaveValue(address);
+    fireEvent.submit(form());
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ email: address })));
+  });
+
   it("blocca doppi submit e chiusura durante il salvataggio senza perdere il payload", async () => {
     let finish!: (value: typeof created) => void;
     mocks.create.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));

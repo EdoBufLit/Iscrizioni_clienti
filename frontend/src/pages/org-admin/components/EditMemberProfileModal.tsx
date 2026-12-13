@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import ModalShell from "../../../components/ui/ModalShell";
+import { EmailDomainReview, useEmailDomainReview } from "../../../components/ui/EmailDomainReview";
 import {
   type OrgAdminMembershipSettings,
   searchMunicipalities,
@@ -113,6 +114,8 @@ const EditMemberProfileModal = memo(function EditMemberProfileModal({
     if (!closeStateRef.current.saving) closeStateRef.current.onClose();
   }, []);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const emailReview = useEmailDomainReview(form.email, "member-email");
+  const resetEmailReview = emailReview.reset;
   const [fieldErrors, setFieldErrors] = useState<FormErrors>({});
   const [municipalitySuggestions, setMunicipalitySuggestions] = useState<MunicipalitySearchItem[]>([]);
   const [municipalityLoading, setMunicipalityLoading] = useState(false);
@@ -127,11 +130,12 @@ const EditMemberProfileModal = memo(function EditMemberProfileModal({
       return;
     }
     setForm(buildFormState(member, membershipSettings));
+    resetEmailReview();
     setFieldErrors({});
     setMunicipalitySuggestions([]);
     setMunicipalityError("");
     setShowMunicipalitySuggestions(false);
-  }, [member, membershipSettings, open]);
+  }, [member, membershipSettings, open, resetEmailReview]);
 
   useEffect(() => {
     if (!open) {
@@ -237,6 +241,7 @@ const EditMemberProfileModal = memo(function EditMemberProfileModal({
       setFieldErrors(nextErrors);
       return;
     }
+    if (form.email.trim() !== (member?.email ?? "").trim() && !emailReview.requireConfirmation()) return;
 
     onSubmit({
       first_name: form.first_name.trim(),
@@ -327,7 +332,7 @@ const EditMemberProfileModal = memo(function EditMemberProfileModal({
             />
             {fieldErrors.last_name ? <p className="mt-1 text-xs text-red-600">{fieldErrors.last_name}</p> : null}
           </div>
-          <div>
+          <div className="min-w-0">
             <label className={labelClass} htmlFor="member-email">
               Email
             </label>
@@ -339,8 +344,17 @@ const EditMemberProfileModal = memo(function EditMemberProfileModal({
               onChange={(event) => updateField("email", event.target.value)}
               placeholder="nome@dominio.it"
               disabled={saving}
+              aria-describedby={[
+                "member-email-note",
+                fieldErrors.email ? "member-email-error" : undefined,
+                emailReview.descriptionId,
+              ].filter(Boolean).join(" ")}
             />
-            {fieldErrors.email ? <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p> : null}
+            {fieldErrors.email ? <p id="member-email-error" className="mt-1 text-xs text-red-600">{fieldErrors.email}</p> : null}
+            <p id="member-email-note" className="mt-1 text-xs text-[var(--theme-text-muted)]">
+              Recapito per questa associazione. Se il socio ha già un account personale, l’email di accesso resta invariata.
+            </p>
+            <EmailDomainReview review={emailReview} onChange={(email) => updateField("email", email)} />
           </div>
           <div>
             <label className={labelClass} htmlFor="member-phone">

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import AppleWalletButton from "../components/cards/AppleWalletButton";
+import { EmailDomainReview, useEmailDomainReview } from "../components/ui/EmailDomainReview";
 import {
   fetchPublicOrganizationInfo,
   ingestPienissimoMember,
@@ -19,6 +20,7 @@ const PienissimoThankYouPage = () => {
   const { hash } = useLocation();
 
   const [email, setEmail] = useState("");
+  const emailReview = useEmailDomainReview(email, "pienissimo-email");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [status, setStatus] = useState<SubmitStatus>("idle");
@@ -77,6 +79,10 @@ const PienissimoThankYouPage = () => {
   const isGoldenAge = ["oasi-2", "golden-age-club"].includes((orgSlug || "").toLowerCase());
 
   const canSubmit = Boolean(orgSlug) && !isLoading && normalizedEmail.length > 0 && isEmailValid;
+  const updateEmail = (value: string) => {
+    setEmail(value);
+    setEmailError("");
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -90,6 +96,7 @@ const PienissimoThankYouPage = () => {
       setEmailError("Inserisci una email valida.");
       return;
     }
+    if (!emailReview.requireConfirmation()) return;
 
     setStatus("loading");
     setErrorMessage("");
@@ -266,15 +273,13 @@ const PienissimoThankYouPage = () => {
                   required
                   value={email}
                   disabled={isLoading}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    if (emailError) setEmailError("");
-                  }}
+                  onChange={(event) => updateEmail(event.target.value)}
                   placeholder="nome@esempio.it"
                   aria-invalid={emailError ? "true" : "false"}
-                  aria-describedby={emailError ? "pienissimo-email-error" : undefined}
+                  aria-describedby={[emailError ? "pienissimo-email-error" : undefined, emailReview.descriptionId].filter(Boolean).join(" ") || undefined}
                 />
                 {emailError && <p id="pienissimo-email-error" className="mt-1 text-xs text-red-600">{emailError}</p>}
+                <EmailDomainReview review={emailReview} onChange={updateEmail} />
               </div>
 
               <div>

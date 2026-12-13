@@ -38,7 +38,7 @@ from app.services.card_verification import build_card_verification_token
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
-from app.services.member_card_delivery import member_card_expiry_label
+from app.services.member_card_delivery import member_card_email_validity, member_card_expiry_label
 from app.services.member_sessions import issue_member_auth_token, replace_member_password
 from app.services.member_membership import (
     MEMBERSHIP_TYPE_ANNUAL,
@@ -550,6 +550,7 @@ def issue_member_from_integration(
         statute_url = f"{frontend_base.rstrip('/')}/dashboard/documenti"
         design_variant = resolve_card_design_variant(member, org)
         valid_until_text = member_card_expiry_label(member, design_variant)
+        valid_from_email, valid_until_email = member_card_email_validity(member)
 
         # Generate card PNG for inline email embed (CID)
         card_image_bytes: bytes | None = None
@@ -619,6 +620,7 @@ def issue_member_from_integration(
         )
         text_body, html_body = build_member_card_email(
             member_full_name=full_name,
+            member_first_name=member.first_name,
             organization_name=org.name,
             club_display_name=club_display_name,
             organization_slug=org.slug,
@@ -639,7 +641,8 @@ def issue_member_from_integration(
             card_view_url=card_view_url,
             statute_url=statute_url,
             design_variant=design_variant,
-            valid_until_text=valid_until_text,
+            valid_from_text=valid_from_email,
+            valid_until_text=valid_until_email,
         )
         outbox_id = enqueue_email(
             db,

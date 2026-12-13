@@ -266,7 +266,7 @@ const Affiliazione = () => {
   const [showVideoOverlay, setShowVideoOverlay] = useState(false);
   const [notice, setNotice] = useState("");
   const [attemptedSteps, setAttemptedSteps] = useState<Record<number, boolean>>({});
-  const { capabilities, loading: capabilitiesLoading } = useStatePlatformCapabilities();
+  const { capabilities, loading: capabilitiesLoading, error: capabilitiesError, refresh: refreshCapabilities } = useStatePlatformCapabilities();
   const stripeFallbackAppliedRef = useRef(false);
   const autoOpenedVideoRef = useRef(false);
   const wizardTopRef = useRef<HTMLDivElement>(null);
@@ -304,11 +304,11 @@ const Affiliazione = () => {
   }, []);
 
   useEffect(() => {
-    if (capabilitiesLoading) return;
+    if (capabilitiesLoading || capabilitiesError) return;
     if (!affiliazioneEnabled) {
       navigate("/", { replace: true });
     }
-  }, [affiliazioneEnabled, capabilitiesLoading, navigate]);
+  }, [affiliazioneEnabled, capabilitiesLoading, capabilitiesError, navigate]);
 
   const updateResumeLocation = useCallback(
     (publicToken: string, stepOverride?: number | null) => {
@@ -934,12 +934,12 @@ const Affiliazione = () => {
     }
   };
 
-  if (capabilitiesLoading || loading) {
+  if (affiliazioneEnabled && loading && tokenFromQuery) {
     return (
       <div className="signup-wizard-shell min-h-[100dvh] flex items-center justify-center">
         <div className="surface rounded-2xl p-8 text-sm text-[var(--theme-text-muted)] text-center animate-pulse flex flex-col items-center gap-4">
            <svg className="animate-spin w-8 h-8 text-brand" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-           Caricamento procedura...
+           Recupero della richiesta salvata…
         </div>
       </div>
     );
@@ -1086,10 +1086,16 @@ const Affiliazione = () => {
               </div>
 
               <div className="pt-4 text-center relative z-10">
+                {capabilitiesError && (
+                  <p className="mb-4 text-sm text-[var(--theme-text-muted)]" role="alert">
+                    Impossibile verificare la disponibilità dell’affiliazione online.{" "}
+                    <button className="font-semibold underline underline-offset-2" type="button" onClick={() => void refreshCapabilities()}>Riprova</button>
+                  </p>
+                )}
                 <button
                   type="button"
                   className="btn-primary inline-flex items-center justify-center w-full sm:w-auto min-w-[240px] h-14 px-8 rounded-xl text-lg font-bold tracking-wide disabled:opacity-70 disabled:cursor-not-allowed"
-                  disabled={saving}
+                  disabled={saving || loading || !affiliazioneEnabled}
                   onClick={() => void onStartWizard()}
                 >
                   {saving ? (
@@ -1097,7 +1103,7 @@ const Affiliazione = () => {
                       <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                       Preparazione...
                     </span>
-                  ) : "Inizia Ora"}
+                  ) : capabilitiesLoading ? "Verifica disponibilità…" : "Inizia Ora"}
                 </button>
               </div>
             </div>

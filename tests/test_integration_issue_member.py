@@ -256,8 +256,8 @@ def test_issue_member_captures_html_email_with_verification_url(client, db, drai
         assert payload_out["card_download_url"] in captured[0]["text_body"]
         assert captured[0]["html_body"] is not None
         assert "<html" in captured[0]["html_body"].lower()
-        assert "Accedi area riservata" in captured[0]["html_body"]
-        assert "Scarica tessera" in captured[0]["html_body"]
+        assert "Area riservata" in captured[0]["html_body"]
+        assert "Scarica il PDF" in captured[0]["html_body"]
         assert "Aggiungi a Google Wallet (Android)" in captured[0]["html_body"]
         assert "/wallet/google/add" in (captured[0]["text_body"] or "")
         assert "api.qrserver.com" not in captured[0]["html_body"]
