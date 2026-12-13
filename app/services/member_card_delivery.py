@@ -2,24 +2,21 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-import os
 
 from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.email_templates.member_card_email import (
-    apple_wallet_email_badge_source,
     build_member_card_email,
-    google_wallet_email_badge_source,
-    pdf_download_icon_source,
+    member_card_email_image_urls,
 )
 from app.models import DocStatus, Member, MemberDocument, Organization, TokenType
 from app.services.annual_memberships import as_rome_datetime
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.card_verification import build_card_verification_token
 from app.services.card_identity import card_namespace, card_number_for_render
-from app.services.card_design import DEDICATED_ASSOCIATION, organization_card_style, resolve_card_design_variant
+from app.services.card_design import DEDICATED_ASSOCIATION, resolve_card_design_variant
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.google_wallet_delivery import google_wallet_email_url
@@ -27,7 +24,6 @@ from app.services.member_sessions import issue_member_auth_token
 from app.services.member_activity import is_member_active
 from app.services.member_membership import (
     MEMBERSHIP_TYPE_TEMPORARY,
-    membership_type_label,
     resolve_member_membership_type,
     resolve_member_valid_from,
     resolve_member_valid_until,
@@ -35,24 +31,12 @@ from app.services.member_membership import (
 from app.services.org_branding import (
     resolve_assonam_logo_url,
     resolve_card_email_subject,
-    resolve_card_logo_disk_path,
     resolve_card_logo_url,
     resolve_club_display_name,
 )
-from app.services.qr_code import generate_qr_png_bytes
 from app.utils import generate_token
 
 logger = logging.getLogger(__name__)
-
-
-def member_card_expiry_label(member: Member, design_variant: str | None) -> str | None:
-    if design_variant != DEDICATED_ASSOCIATION:
-        return None
-    valid_until = resolve_member_valid_until(member)
-    if valid_until is None:
-        return None
-    is_temporary = resolve_member_membership_type(member) == MEMBERSHIP_TYPE_TEMPORARY
-    return as_rome_datetime(valid_until).strftime("%d/%m/%Y %H:%M" if is_temporary else "%d/%m/%Y")
 
 
 def member_card_email_validity(member: Member) -> tuple[str | None, str | None]:
@@ -69,28 +53,6 @@ def member_card_email_validity(member: Member) -> tuple[str | None, str | None]:
 _PUBLIC_MEMBER_CARD_VIEW_TEMPLATE = (
     "/associazioni/{org_slug}/tessera?card_token={card_token}&status={status}&wallet=1"
 )
-
-
-def _resolve_org_logo_disk_path(org: Organization | None) -> str | None:
-    return resolve_card_logo_disk_path(org)
-
-
-def _resolve_assonam_disk_path() -> str | None:
-    static_dir = (settings.FRONTEND_STATIC_DIR or "").strip()
-    if static_dir:
-        candidate = os.path.join(static_dir, "logo-transparent.png")
-        return candidate if os.path.exists(candidate) else None
-    candidate = os.path.normpath(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "frontend",
-            "public",
-            "logo-transparent.png",
-        )
-    )
-    return candidate if os.path.exists(candidate) else None
 
 
 def _build_backend_base_url(request: Request) -> str:
@@ -229,90 +191,14 @@ def _enqueue_member_card_ready_email(
     )
     statute_url = f"{frontend_base_url.rstrip('/')}/dashboard/documenti"
     design_variant = resolve_card_design_variant(member, org)
-    valid_until_text = member_card_expiry_label(member, design_variant)
     valid_from_email, valid_until_email = member_card_email_validity(member)
     if header_title and design_variant == DEDICATED_ASSOCIATION:
         header_title = header_title.replace("tessera ASSO.N.A.M.", "tessera digitale")
 
-    card_image_bytes: bytes | None = None
-    try:
-        from app.services.card_image import generate_card_image_bytes
-
-        membership_label = membership_type_label(
-            resolve_member_membership_type(member)
-        )
-        card_image_bytes = generate_card_image_bytes(
-            member_full_name=full_name,
-            organization_name=org.name,
-            club_display_name=club_display_name,
-            organization_slug=org.slug,
-            card_number=card_number_for_render(member),
-            card_year=member.card_year,
-            card_status="attiva",
-            membership_type_label=membership_label,
-            org_logo_path=_resolve_org_logo_disk_path(org),
-            assonam_logo_path=_resolve_assonam_disk_path(),
-            card_style=organization_card_style(org),
-            design_variant=design_variant,
-            valid_until_text=valid_until_text,
-            email_preview=True,
-        )
-    except Exception:
-        logger.exception(
-            "Unable to generate inline card image for member_id=%s org_id=%s",
-            member.id,
-            member.org_id,
-        )
-        card_image_bytes = None
-
-    card_image_cid: str | None = None
-    qr_image_cid: str | None = None
-    inline_images: list[dict] = []
-    if card_image_bytes:
-        card_image_cid = "card_front@assonam"
-        inline_images.append(
-            {
-                "cid": card_image_cid,
-                "content_type": "image/png",
-                "data": card_image_bytes,
-                "filename": "tessera.png",
-            }
-        )
-
-    qr_image_url = (
-        f"{backend_base_url}/api/cards/"
-        f"{access_payload['card_verification_token']}/qr.png"
+    card_image_url, qr_image_url = member_card_email_image_urls(
+        backend_base_url, access_payload["card_verification_token"]
     )
-    try:
-        qr_image_bytes = generate_qr_png_bytes(verification_url)
-    except Exception:
-        logger.exception(
-            "Unable to generate inline verification QR for member_id=%s org_id=%s",
-            member.id,
-            member.org_id,
-        )
-        qr_image_bytes = None
-    if qr_image_bytes:
-        qr_image_cid = "card_verification_qr@assonam"
-        inline_images.append(
-            {
-                "cid": qr_image_cid,
-                "content_type": "image/png",
-                "data": qr_image_bytes,
-                "filename": "verifica-tessera.png",
-            }
-        )
-
     apple_wallet_add_url = apple_wallet_download_url(member, backend_base_url=backend_base_url, for_email=True)
-    apple_wallet_badge_url = apple_wallet_email_badge_source(
-        apple_wallet_add_url, frontend_base_url=frontend_base_url, inline_images=inline_images
-    )
-    google_wallet_badge_url = google_wallet_email_badge_source(
-        wallet_add_url, frontend_base_url=frontend_base_url, inline_images=inline_images
-    )
-    pdf_download_icon_url = pdf_download_icon_source(
-        download_url, frontend_base_url=frontend_base_url, inline_images=inline_images
-    )
     text_body, html_body = build_member_card_email(
         member_full_name=full_name,
         member_first_name=member.first_name,
@@ -326,17 +212,14 @@ def _enqueue_member_card_ready_email(
         magic_link_url=magic_link_url,
         assonam_logo_url=assonam_logo_url,
         organization_logo_url=organization_logo_url,
-        card_image_cid=card_image_cid,
+        card_image_url=card_image_url,
+        frontend_base_url=frontend_base_url,
         qr_image_url=qr_image_url,
-        qr_image_cid=qr_image_cid,
         header_title=header_title,
         header_subtitle=header_subtitle,
         access_email_hint=member.email,
         google_wallet_add_url=wallet_add_url,
         apple_wallet_add_url=apple_wallet_add_url,
-        apple_wallet_badge_url=apple_wallet_badge_url,
-        google_wallet_badge_url=google_wallet_badge_url,
-        pdf_download_icon_url=pdf_download_icon_url,
         card_view_url=card_view_url,
         statute_url=statute_url,
         design_variant=design_variant,
@@ -347,7 +230,6 @@ def _enqueue_member_card_ready_email(
     payload = build_email_payload(
         text_body=text_body,
         html_body=html_body,
-        inline_images=inline_images if inline_images else None,
         sender=build_sender_payload(mode="association", association=org),
         meta={
             "member_id": member.id,

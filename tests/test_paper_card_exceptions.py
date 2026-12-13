@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -396,7 +395,7 @@ def test_real_paper_png_and_pdf_render_the_starred_reference_and_remain_download
     assert "28696*" in pdf_text or ("28696*" in png_text and len(pdf_images) == 2)
 
 
-def test_explicit_paper_email_payload_uses_real_inline_png_and_namespaced_qr_without_sending(paper_case):
+def test_explicit_paper_email_payload_uses_hosted_png_and_namespaced_qr_without_sending(client, paper_case):
     from app.services.member_card_delivery import queue_member_card_email
 
     request = Request({"type": "http", "method": "POST", "path": "/synthetic-send", "scheme": "https",
@@ -411,8 +410,17 @@ def test_explicit_paper_email_payload_uses_real_inline_png_and_namespaced_qr_wit
         assert "28696*" in message.payload_json["text_body"]
         token = re.search(r"/api/cards/verify/([A-Za-z0-9_.-]+)", message.payload_json["text_body"]).group(1)
         assert parse_card_verification_token(token)["card_namespace"] == "paper_exception"
-        images = {item["cid"]: item for item in message.payload_json["inline_images"]}
-        inline_card = Image.open(BytesIO(base64.b64decode(images["card_front@assonam"]["data_b64"])))
-        assert inline_card.size == (856, 540)
-        inline_card.verify()
-        assert images["card_verification_qr@assonam"]["content_type"] == "image/png"
+        assert not message.payload_json["inline_images"]
+        html = message.payload_json["html_body"]
+        card_path = f"/api/cards/{token}/image.png?email=1"
+        qr_path = f"/api/cards/{token}/qr.png"
+        assert card_path in html and qr_path in html
+        card = client.get(card_path)
+        assert card.status_code == 200
+        image = Image.open(BytesIO(card.content))
+        assert image.size == (856, 540)
+        image.verify()
+        qr = client.get(qr_path)
+        assert qr.status_code == 200
+        assert qr.headers["content-type"] == "image/png"
+        Image.open(BytesIO(qr.content)).verify()

@@ -8,8 +8,6 @@ from app.models import Organization
 from app.routes.org_admin import _serialize_org_membership_settings
 from app.routes.org_admin import _resolve_org_logo_disk_path as admin_logo
 from app.routes.public import _resolve_logo_disk_path as public_logo
-from app.services.integration_issuer import _resolve_org_logo_disk_path as integration_logo
-from app.services.member_card_delivery import _resolve_org_logo_disk_path as delivery_logo
 from app.services.org_branding import GOLDEN_AGE_CARD_LOGO_URL, resolve_card_logo_disk_path, resolve_card_logo_url
 
 
@@ -19,7 +17,7 @@ def test_every_default_card_channel_uses_the_same_golden_age_asset(slug, tmp_pat
     (tmp_path / "old-public-logo.png").write_bytes(b"old-logo")
     org = SimpleNamespace(slug=slug, card_logo_url=None, logo_path="old-public-logo.png")
     url = resolve_card_logo_url(org, base_url="https://example.invalid")
-    paths = [resolver(org) for resolver in (resolve_card_logo_disk_path, admin_logo, public_logo, integration_logo, delivery_logo)]
+    paths = [resolver(org) for resolver in (resolve_card_logo_disk_path, admin_logo, public_logo)]
     assert url == "https://example.invalid" + GOLDEN_AGE_CARD_LOGO_URL
     assert len(set(paths)) == 1
     assert Path(paths[0]).is_file()

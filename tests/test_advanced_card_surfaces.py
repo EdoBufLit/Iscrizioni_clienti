@@ -1,5 +1,6 @@
 """An issued card's year must agree across actual delivery and display paths."""
 from datetime import date, datetime
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
@@ -113,13 +114,12 @@ def test_admin_details_use_issued_year_and_email_uses_same_card_identity(client,
         assert detail.json()["card_year"] == member.card_year
 
     from app.email_templates.member_card_email import build_member_card_email
-    from app.services import card_image
     capture = []
     image_years = []
-    original_image = card_image.generate_card_image_bytes
+    original_image = public.generate_card_image_bytes
 
     def record_image(**values):
-        image_years.append(values["card_year"])
+        image_years.append((values["card_year"], values["email_preview"]))
         return original_image(**values)
 
     def record_email(**values):
@@ -127,16 +127,30 @@ def test_admin_details_use_issued_year_and_email_uses_same_card_identity(client,
         capture.append((values, result))
         return result
 
-    monkeypatch.setattr(card_image, "generate_card_image_bytes", record_image)
+    monkeypatch.setattr(public, "generate_card_image_bytes", record_image)
     monkeypatch.setattr(member_card_delivery, "build_member_card_email", record_email)
     request = Request({"type": "http", "method": "GET", "path": "/", "headers": [],
                        "scheme": "http", "server": ("testserver", 80), "client": ("127.0.0.1", 1234)})
+    client.cookies.clear()
     for member in cards:
         result = member_card_delivery.queue_member_card_email(db, request, member.id)
         assert result["queued"] is True, result
-        values, (text, _) = capture[-1]
-        assert values["card_year"] == image_years[-1] == member.card_year
+        values, (text, html) = capture[-1]
+        assert values["card_year"] == member.card_year
         assert f"Anno: {member.card_year}" in text
-        fallback = build_member_card_email(**{**values, "card_image_cid": None})[1]
+        source = urlsplit(values["card_image_url"])
+        assert "src=" in html and values["card_image_url"] in html
+        assert "cid:" not in html
+        preview = client.get(f"{source.path}?{source.query}")
+        assert preview.status_code == 200 and preview.content.startswith(b"\x89PNG")
+        assert preview.headers["cross-origin-resource-policy"] == "cross-origin"
+        assert preview.headers["cache-control"] == "no-store"
+        assert image_years[-1] == (member.card_year, True)
+        head = client.head(f"{source.path}?{source.query}")
+        assert head.status_code == 200 and head.headers["content-type"] == "image/png"
+        assert "content-length" not in head.headers
+        assert not head.content
+        assert client.get("/api/cards/invalid/image.png?email=1").headers["cross-origin-resource-policy"] == "same-origin"
+        fallback = build_member_card_email(**{**values, "card_image_url": None})[1]
         assert f"Tessera n. {values['card_number']} · {member.card_year}</p>" in fallback
     db.rollback()

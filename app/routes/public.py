@@ -1540,7 +1540,15 @@ def verify_member_card(request: Request, token: str, db: Session = Depends(get_d
     )
 
 
+def _card_png_head_response(headers: dict[str, str] | None = None) -> Response:
+    response = Response(media_type="image/png", headers=headers)
+    # The body is omitted for HEAD. The generated PNG does not have a known size yet.
+    del response.headers["content-length"]
+    return response
+
+
 @router.get("/api/cards/{token}/qr.png")
+@router.head("/api/cards/{token}/qr.png", include_in_schema=False)
 def member_card_verification_qr_png(
     token: str,
     request: Request,
@@ -1550,6 +1558,9 @@ def member_card_verification_qr_png(
     _enforce_public_card_rate_limit(db, request, bucket="qr_png")
     if not parse_card_verification_token(token):
         raise HTTPException(status_code=404, detail="Tessera non valida")
+    headers = {"Content-Disposition": 'inline; filename="verifica-tessera.png"'}
+    if request.method == "HEAD":
+        return _card_png_head_response(headers)
 
     verification_url = f"{_get_backend_base_url(request)}/api/cards/verify/{token}"
     try:
@@ -1561,9 +1572,7 @@ def member_card_verification_qr_png(
     return Response(
         content=qr_png,
         media_type="image/png",
-        headers={
-            "Content-Disposition": 'inline; filename="verifica-tessera.png"',
-        },
+        headers=headers,
     )
 
 
@@ -1787,13 +1796,18 @@ def download_card_pdf(token: str, request: Request, db: Session = Depends(get_db
 
 
 @router.get("/api/cards/{token}/image.png")
+@router.head("/api/cards/{token}/image.png", include_in_schema=False)
 def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
-    """Return a PNG image of the card front in bordeaux theme."""
+    """Return the card front using a lighter PNG for email previews."""
     _enforce_public_card_rate_limit(db, request, bucket="image_png")
     checked_at = datetime.utcnow()
     payload = parse_card_verification_token(token)
     if not payload:
         raise HTTPException(status_code=404, detail="Tessera non valida")
+    email_preview = request.query_params.get("email") == "1"
+    headers = {"Referrer-Policy": "no-referrer"} if email_preview else None
+    if request.method == "HEAD":
+        return _card_png_head_response(headers)
 
     member, annual_term, inactive_reason = resolve_card_verification_membership(
         db,
@@ -1838,6 +1852,7 @@ def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
             assonam_logo_path=assonam_logo_path,
             card_style=organization_card_style(organization),
             design_variant=_verified_card_design_variant(payload, member, annual_term, organization),
+            email_preview=email_preview,
         )
     except Exception as exc:
         logger.exception("Card image generation failed.")
@@ -1845,4 +1860,4 @@ def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
             status_code=500, detail="Errore generazione immagine"
         ) from exc
 
-    return Response(content=png_bytes, media_type="image/png")
+    return Response(content=png_bytes, media_type="image/png", headers=headers)

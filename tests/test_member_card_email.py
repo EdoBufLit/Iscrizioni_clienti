@@ -29,13 +29,10 @@ def test_member_card_keeps_the_three_primary_actions_and_secondary_links():
     apple = f"{_BASE}/apple"
     google = f"{_BASE}/google"
     text, html = _render(
-        card_image_cid="card@assonam",
-        qr_image_cid="qr@assonam",
+        card_image_url=f"{_BASE}/api/cards/signed/image.png?email=1",
+        frontend_base_url=f"{_BASE}/",
         apple_wallet_add_url=apple,
-        apple_wallet_badge_url="cid:apple@assonam",
         google_wallet_add_url=google,
-        google_wallet_badge_url="cid:google@assonam",
-        pdf_download_icon_url="cid:pdf-icon@assonam",
         card_view_url=f"{_BASE}/tessera",
         statute_url=f"{_BASE}/statuto",
         valid_from_text="02/01/2027",
@@ -44,11 +41,11 @@ def test_member_card_keeps_the_three_primary_actions_and_secondary_links():
     assert "La tua tessera 2027 è pronta" in html
     assert "Ciao Mario, ecco la tua tessera per Circolo Demo." in html
     assert "Valida dal 02/01/2027 al 01/01/2028" in html and "Valida dal 02/01/2027 al 01/01/2028" in text
-    assert 'src="cid:card@assonam"' in html
-    assert 'src="cid:qr@assonam"' in html
-    assert 'src="cid:apple@assonam"' in html
-    assert 'src="cid:google@assonam"' in html
-    assert 'src="cid:pdf-icon@assonam"' in html
+    for path in ("/api/cards/signed/image.png?email=1", "/qr.png",
+                 "/apple-wallet-badge-it.png?v=email-20261213", "/google-wallet-badge-it.png?v=email-20261213",
+                 "/pdf-download-icon.png?v=email-20261213"):
+        assert f'src="{_BASE}{path}"' in html
+    assert "cid:" not in html
     apple_markup = html.split('<p class="member-apple-badge"', 1)[1].split("</p>", 1)[0]
     assert f'href="{apple}"' in apple_markup and 'alt="Aggiungi a Apple Wallet"' in apple_markup
     assert "text-align:center" in apple_markup and "Apri su iPhone" not in apple_markup

@@ -1,80 +1,16 @@
 import html
-from pathlib import Path
 
 from app.services.card_design import DEDICATED_ASSOCIATION, DEDICATED_CARD_PALETTE
 
 _APPLE_WALLET_BADGE_FILENAME = "apple-wallet-badge-it.png"
 _GOOGLE_WALLET_BADGE_FILENAME = "google-wallet-badge-it.png"
 _PDF_DOWNLOAD_ICON_FILENAME = "pdf-download-icon.png"
-_PUBLIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public"
+_EMAIL_ASSET_VERSION = "?v=email-20261213"
 
 
-def _inline_image_source(
-    filename: str,
-    cid: str,
-    add_url: str | None,
-    *,
-    frontend_base_url: str,
-    inline_images: list[dict],
-) -> str | None:
-    if not add_url:
-        return None
-    try:
-        data = (_PUBLIC_DIR / filename).read_bytes()
-    except OSError:
-        return f"{frontend_base_url.rstrip('/')}/{filename}"
-    inline_images.append({
-        "cid": cid,
-        "content_type": "image/png",
-        "data": data,
-        "filename": filename,
-    })
-    return f"cid:{cid}"
-
-
-def apple_wallet_email_badge_source(
-    add_url: str | None,
-    *,
-    frontend_base_url: str,
-    inline_images: list[dict],
-) -> str | None:
-    return _inline_image_source(
-        _APPLE_WALLET_BADGE_FILENAME,
-        "apple_wallet_badge@assonam",
-        add_url,
-        frontend_base_url=frontend_base_url,
-        inline_images=inline_images,
-    )
-
-
-def google_wallet_email_badge_source(
-    add_url: str | None,
-    *,
-    frontend_base_url: str,
-    inline_images: list[dict],
-) -> str | None:
-    return _inline_image_source(
-        _GOOGLE_WALLET_BADGE_FILENAME,
-        "google_wallet_badge@assonam",
-        add_url,
-        frontend_base_url=frontend_base_url,
-        inline_images=inline_images,
-    )
-
-
-def pdf_download_icon_source(
-    download_url: str | None,
-    *,
-    frontend_base_url: str,
-    inline_images: list[dict],
-) -> str | None:
-    return _inline_image_source(
-        _PDF_DOWNLOAD_ICON_FILENAME,
-        "pdf_download_icon@assonam",
-        download_url,
-        frontend_base_url=frontend_base_url,
-        inline_images=inline_images,
-    )
+def member_card_email_image_urls(backend_base_url: str, verification_token: str) -> tuple[str, str]:
+    card_path = f"{backend_base_url.rstrip('/')}/api/cards/{verification_token}"
+    return f"{card_path}/image.png?email=1", f"{card_path}/qr.png"
 
 
 def _escaped(value: object) -> str:
@@ -89,7 +25,7 @@ def _badge_action(url: str, badge_url: str, alt: str, width: int, height: int, c
         content = f"""<img src="{badge_url}" alt="{_escaped(alt)}" width="{width}" height="{height}"
              style="display:inline-block;vertical-align:middle;width:{width}px;height:auto;max-width:100%;border:0;">"""
     return f"""<p class="{css_class}" style="margin:4px 0 0;text-align:center;">
-      <a class="member-link" href="{url}"
+      <a class="member-link" href="{url}" title="{_escaped(alt)}"
          style="display:inline-block;max-width:100%;color:#174d9d;font-size:14px;line-height:44px;text-decoration:none;">{content}</a>
     </p>"""
 
@@ -136,16 +72,14 @@ def build_member_card_email(
     assonam_logo_url: str,
     qr_image_url: str,
     organization_logo_url: str | None = None,
+    card_image_url: str | None = None,
     card_image_cid: str | None = None,
-    qr_image_cid: str | None = None,
+    frontend_base_url: str = "",
     header_title: str | None = None,
     header_subtitle: str | None = None,
     access_email_hint: str | None = None,
     google_wallet_add_url: str | None = None,
     apple_wallet_add_url: str | None = None,
-    apple_wallet_badge_url: str | None = None,
-    google_wallet_badge_url: str | None = None,
-    pdf_download_icon_url: str | None = None,
     card_view_url: str | None = None,
     statute_url: str | None = None,
     design_variant: str | None = None,
@@ -199,8 +133,9 @@ def build_member_card_email(
 
     logo_url = organization_logo_url or assonam_logo_url
     card_alt = _escaped(f"Tessera {card_year} di {member_full_name}, n. {card_number}, {association}")
-    if card_image_cid:
-        card_visual = f"""<img src="cid:{_escaped(card_image_cid)}" alt="{card_alt}" width="100%"
+    card_src = _escaped(card_image_url) or (f"cid:{_escaped(card_image_cid)}" if card_image_cid else "")
+    if card_src:
+        card_visual = f"""<img src="{card_src}" alt="{card_alt}" width="100%"
            style="display:block;width:100%;max-width:100%;height:auto;border:0;border-radius:10px;">"""
     else:
         dedicated = design_variant == DEDICATED_ASSOCIATION
@@ -219,20 +154,23 @@ def build_member_card_email(
     validity_note = f"""<p class="member-muted" style="margin:9px 0 0;color:#526174;font-size:13px;
                          line-height:20px;">{_escaped(validity)}</p>""" if validity else ""
 
+    asset_base = _escaped(frontend_base_url.rstrip("/"))
+    apple_badge = f"{asset_base}/{_APPLE_WALLET_BADGE_FILENAME}{_EMAIL_ASSET_VERSION}" if asset_base else ""
+    google_badge = f"{asset_base}/{_GOOGLE_WALLET_BADGE_FILENAME}{_EMAIL_ASSET_VERSION}" if asset_base else ""
+    pdf_icon = f"{asset_base}/{_PDF_DOWNLOAD_ICON_FILENAME}{_EMAIL_ASSET_VERSION}" if asset_base else ""
     wallet_and_download = (
-        _apple_wallet_action(_escaped(apple_wallet_add_url), _escaped(apple_wallet_badge_url))
-        + _google_wallet_action(_escaped(google_wallet_add_url), _escaped(google_wallet_badge_url))
-        + _pdf_download_action(_escaped(download_url), _escaped(pdf_download_icon_url))
+        _apple_wallet_action(_escaped(apple_wallet_add_url), apple_badge)
+        + _google_wallet_action(_escaped(google_wallet_add_url), google_badge)
+        + _pdf_download_action(_escaped(download_url), pdf_icon)
     )
-    qr_src = f"cid:{_escaped(qr_image_cid)}" if qr_image_cid else _escaped(qr_image_url)
+    qr_src = _escaped(qr_image_url)
     qr_image = ""
     if qr_src:
-        qr_full_size = _escaped(qr_image_url)
         qr_picture = f"""<img src="{qr_src}" width="148" height="148" alt="QR di verifica della tessera" class="member-qr-img"
              style="display:inline-block;vertical-align:top;width:148px;height:auto;max-width:100%;border:4px solid #ffffff;border-radius:5px;background-color:#ffffff;">"""
-        if qr_full_size:
-            qr_picture = f'<a href="{qr_full_size}" style="display:inline-block;max-width:100%;text-decoration:none;" title="Apri il QR a dimensione intera">{qr_picture}</a>'
-        qr_image = f'<p style="margin:0 0 7px;text-align:center;">{qr_picture}</p>'
+        qr_image = f"""<p style="margin:0 0 7px;text-align:center;">
+          <a href="{qr_src}" style="display:inline-block;max-width:100%;text-decoration:none;" title="Apri il QR a dimensione intera">{qr_picture}</a>
+        </p>"""
     qr_help = (
         "Mostra questo QR all’ingresso per verificare la tessera."
         if qr_src else "Apri la verifica per consultare lo stato della tessera."

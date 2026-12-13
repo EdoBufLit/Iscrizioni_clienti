@@ -78,12 +78,21 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 or (response.status_code == 200 and response_content_type == "image/png")
             )
         )
-        is_public_email_background = (
+        is_public_email_image = (
             request.method in {"GET", "HEAD"}
-            and request.url.path in {
-                "/static/email-seasonal/natale-sfondo.png",
-                "/static/email-seasonal/anno-nuovo-sfondo.png",
-            }
+            and (
+                request.url.path in {
+                    "/static/email-seasonal/natale-sfondo.png",
+                    "/static/email-seasonal/anno-nuovo-sfondo.png",
+                    "/apple-wallet-badge-it.png",
+                    "/google-wallet-badge-it.png",
+                    "/pdf-download-icon.png",
+                }
+                or (
+                    request.query_params.get("email") == "1"
+                    and bool(re.fullmatch(r"/api/cards/[^/]+/image\.png", request.url.path))
+                )
+            )
             and (
                 response.status_code == 304
                 or (response.status_code == 200 and response_content_type == "image/png")
@@ -91,7 +100,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         response.headers["Cross-Origin-Resource-Policy"] = (
             "cross-origin"
-            if is_public_upload or is_public_card_qr or is_public_wallet_artwork or is_public_email_background
+            if is_public_upload or is_public_card_qr or is_public_wallet_artwork or is_public_email_image
             else "same-origin"
         )
         is_svg_response = (

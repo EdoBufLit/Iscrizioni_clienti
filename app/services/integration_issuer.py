@@ -8,16 +8,12 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-import os
-
 from app import audit
 from app.config import settings
 from app.log_redaction import hash_identifier
 from app.email_templates.member_card_email import (
-    apple_wallet_email_badge_source,
     build_member_card_email,
-    google_wallet_email_badge_source,
-    pdf_download_icon_source,
+    member_card_email_image_urls,
 )
 from app.models import (
     Member,
@@ -29,7 +25,6 @@ from app.models import (
 from app.services.card_allocation import allocate_next_card, release_card_number
 from app.services.card_design import (
     allocated_card_design_variant,
-    organization_card_style,
     resolve_card_design_variant,
 )
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_for_render
@@ -43,46 +38,21 @@ from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_w
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.google_wallet_delivery import google_wallet_email_url
-from app.services.member_card_delivery import member_card_email_validity, member_card_expiry_label
+from app.services.member_card_delivery import member_card_email_validity
 from app.services.member_sessions import issue_member_auth_token, replace_member_password
 from app.services.member_membership import (
     MEMBERSHIP_TYPE_ANNUAL,
-    membership_type_label,
     resolve_member_membership_type,
 )
-from app.services.qr_code import generate_qr_png_bytes
 from app.services.org_branding import (
     resolve_assonam_logo_url,
     resolve_card_email_subject,
-    resolve_card_logo_disk_path,
     resolve_card_logo_url,
     resolve_club_display_name,
 )
 
 
 logger = logging.getLogger(__name__)
-
-
-def _resolve_org_logo_disk_path(org: Organization) -> str | None:
-    return resolve_card_logo_disk_path(org)
-
-
-def _resolve_assonam_disk_path() -> str | None:
-    static_dir = (settings.FRONTEND_STATIC_DIR or "").strip()
-    if static_dir:
-        p = os.path.join(static_dir, "logo-transparent.png")
-        return p if os.path.exists(p) else None
-    rel = os.path.normpath(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "frontend",
-            "public",
-            "logo-transparent.png",
-        )
-    )
-    return rel if os.path.exists(rel) else None
 
 
 @dataclass(frozen=True)
@@ -549,81 +519,9 @@ def issue_member_from_integration(
         card_view_url = card_page_url or magic_link_url
         statute_url = f"{frontend_base.rstrip('/')}/dashboard/documenti"
         design_variant = resolve_card_design_variant(member, org)
-        valid_until_text = member_card_expiry_label(member, design_variant)
         valid_from_email, valid_until_email = member_card_email_validity(member)
-
-        # Generate card PNG for inline email embed (CID)
-        card_image_bytes: bytes | None = None
-        try:
-            from app.services.card_image import generate_card_image_bytes
-
-            membership_label = membership_type_label(
-                resolve_member_membership_type(member)
-            )
-            card_image_bytes = generate_card_image_bytes(
-                member_full_name=full_name,
-                organization_name=org.name,
-                club_display_name=club_display_name,
-                organization_slug=org.slug,
-                card_number=card_number_for_render(member),
-                card_year=member.card_year,
-                card_status="attiva",
-                membership_type_label=membership_label,
-                org_logo_path=_resolve_org_logo_disk_path(org),
-                assonam_logo_path=_resolve_assonam_disk_path(),
-                card_style=organization_card_style(org),
-                design_variant=design_variant,
-                valid_until_text=valid_until_text,
-                email_preview=True,
-            )
-        except Exception:
-            card_image_bytes = None  # fallback: email senza immagine inline
-
-        card_image_cid: str | None = None
-        qr_image_cid: str | None = None
-        inline_images: list[dict] = []
-        if card_image_bytes:
-            card_image_cid = "card_front@assonam"
-            inline_images.append(
-                {
-                    "cid": card_image_cid,
-                    "content_type": "image/png",
-                    "data": card_image_bytes,
-                    "filename": "tessera.png",
-                }
-            )
-
-        qr_image_url = f"{backend_base}/api/cards/{verification_token}/qr.png"
-        try:
-            qr_image_bytes = generate_qr_png_bytes(verification_url)
-        except Exception:
-            logger.exception(
-                "Unable to generate inline verification QR for member_id=%s org_id=%s",
-                member.id,
-                member.org_id,
-            )
-            qr_image_bytes = None
-        if qr_image_bytes:
-            qr_image_cid = "card_verification_qr@assonam"
-            inline_images.append(
-                {
-                    "cid": qr_image_cid,
-                    "content_type": "image/png",
-                    "data": qr_image_bytes,
-                    "filename": "verifica-tessera.png",
-                }
-            )
-
+        card_image_url, qr_image_url = member_card_email_image_urls(backend_base, verification_token)
         apple_wallet_add_url = apple_wallet_download_url(member, backend_base_url=backend_base, for_email=True)
-        apple_wallet_badge_url = apple_wallet_email_badge_source(
-            apple_wallet_add_url, frontend_base_url=frontend_base, inline_images=inline_images
-        )
-        google_wallet_badge_url = google_wallet_email_badge_source(
-            wallet_add_url, frontend_base_url=frontend_base, inline_images=inline_images
-        )
-        pdf_download_icon_url = pdf_download_icon_source(
-            download_url, frontend_base_url=frontend_base, inline_images=inline_images
-        )
         text_body, html_body = build_member_card_email(
             member_full_name=full_name,
             member_first_name=member.first_name,
@@ -637,15 +535,12 @@ def issue_member_from_integration(
             magic_link_url=magic_link_url,
             assonam_logo_url=assonam_logo_url,
             organization_logo_url=organization_logo_url,
-            card_image_cid=card_image_cid,
+            card_image_url=card_image_url,
+            frontend_base_url=frontend_base,
             qr_image_url=qr_image_url,
-            qr_image_cid=qr_image_cid,
             access_email_hint=member.email,
             google_wallet_add_url=wallet_add_url,
             apple_wallet_add_url=apple_wallet_add_url,
-            apple_wallet_badge_url=apple_wallet_badge_url,
-            google_wallet_badge_url=google_wallet_badge_url,
-            pdf_download_icon_url=pdf_download_icon_url,
             card_view_url=card_view_url,
             statute_url=statute_url,
             design_variant=design_variant,
@@ -660,7 +555,6 @@ def issue_member_from_integration(
             payload=build_email_payload(
                 text_body=text_body,
                 html_body=html_body,
-                inline_images=inline_images if inline_images else None,
                 sender=build_sender_payload(mode="association", association=org),
                 meta={
                     "member_id": member.id,

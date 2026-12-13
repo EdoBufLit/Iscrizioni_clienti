@@ -7376,3 +7376,15 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - Frontend: titoli italiani per integrazioni/documenti/decisioni, esito di successo nascosto solo sui blocchi storici legacy, ID spostati in «Riferimenti tecnici», nomi nel riepilogo. Filtri con ricerca per titolo italiano, paginazione protetta dai filtri, export CSV coerente.
 - Responsive finale: `AuditRegistry.css` con container query a 1 colonna sotto 24rem (320/390), 2 colonne mobile-large, 5 colonne da 43rem (laptop/desktop), header impilato su stretto, search input flessibile senza overflow, `overflow-wrap` su titoli e contesti, touch target 44px e focus visibile sui dettagli. Verifica Playwright su fixture: 320, 390, 768, 1280, 1440 senza overflow orizzontale e senza errori JS. Screenshot in `output/audit-responsive-20261213`.
 - Verifiche: 6 test backend `test_audit_registry.py` superati, 5 test `AuditRegistry.test.tsx` superati, suite frontend completa 100 file / 693 test superati, build produzione completata.
+- Distribuito `b6ffca2` su `Main`. Confermati workflow, salute in produzione e 22 test backend per registro e integrazioni. Il caso dello screenshot risolve il socio e l’autore connesso. Risolti i nomi delle associazioni in 25 eventi Pienissimo verificati in sola lettura. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49097134031)
+
+## Tessera email con immagini nel corpo del messaggio, 13 dicembre 2026
+
+- [x] Verificare perché alcuni client mostrano come file le immagini della mail della tessera.
+- [x] Caricare immagini e badge via HTTPS mantenendo i link, la grafica responsive e la leggibilità con immagini bloccate.
+- [x] Verificare sia gli invii dal gestionale sia quelli delle integrazioni.
+- [ ] Pubblicare su `Main`, verificare i PNG via HTTPS in produzione e inviare una sola email di prova senza allegati.
+
+### Review
+
+- I due percorsi producono la mail della tessera con fronte e QR su URL firmati e badge su risorse HTTPS. Le nuove mail non includono immagini MIME. Verificata l’assenza di allegati per SMTP e Cloudflare in locale. In emulazione da 320 e 390 px, nessun overflow e link utilizzabili anche con immagini bloccate. Suite backend con 1529 test superati e 16 saltati. Modifiche locali.
