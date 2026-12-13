@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
 import logging
-from urllib.parse import quote_plus
 
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_
@@ -43,6 +42,7 @@ from app.services.card_verification import build_card_verification_token
 from app.services.apple_wallet_delivery import add_apple_wallet_handoff, apple_wallet_download_url
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
+from app.services.google_wallet_delivery import google_wallet_email_url
 from app.services.member_card_delivery import member_card_email_validity, member_card_expiry_label
 from app.services.member_sessions import issue_member_auth_token, replace_member_password
 from app.services.member_membership import (
@@ -545,12 +545,7 @@ def issue_member_from_integration(
             f"{(member.first_name or '').strip()} {(member.last_name or '').strip()}".strip()
             or email
         )
-        if "token=" in magic_link_url and "role=member" in magic_link_url:
-            wallet_add_url = f"{magic_link_url}&next=/wallet/google/add"
-        else:
-            wallet_add_url = f"{frontend_base.rstrip('/')}/wallet/google/add"
-            if member.email:
-                wallet_add_url = f"{wallet_add_url}?email={quote_plus(member.email)}"
+        wallet_add_url = google_wallet_email_url(member, backend_base_url=backend_base)
         card_view_url = card_page_url or magic_link_url
         statute_url = f"{frontend_base.rstrip('/')}/dashboard/documenti"
         design_variant = resolve_card_design_variant(member, org)

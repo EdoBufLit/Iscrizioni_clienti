@@ -37,11 +37,7 @@ from app.services.apple_wallet_delivery import (
     apple_wallet_member_qr_token,
     apple_wallet_pass_response,
 )
-from app.services.google_wallet import (
-    GoogleWalletApiError,
-    GoogleWalletConfigError,
-    generate_google_wallet_save_link_for_member,
-)
+from app.services.google_wallet_delivery import prepare_google_wallet_link
 from app.services.member_activity import get_member_inactive_reason, is_card_active, is_member_active
 from app.services.member_membership import (
     membership_datetime_iso,
@@ -821,89 +817,8 @@ def create_google_wallet_save_link(request: Request, db: Session = Depends(get_d
     member = get_current_member(request, db)
     if not member:
         raise HTTPException(status_code=401, detail="Not authenticated")
-
-    organization = member.organization
-    if organization is None or not organization.is_active or organization.deleted_at is not None:
-        raise HTTPException(status_code=409, detail="Associazione inattiva")
-
-    if member.card_no is None or member.card_year is None:
-        raise HTTPException(status_code=409, detail="Tessera non disponibile per Google Wallet")
-
-    from app.services.google_wallet_sync import register_wallet_pass, revoke_provisioned_pass, snapshot_wallet_member
-    from app.services.google_wallet import _build_generic_object_payload
-
-    member_id = member.id
-    snapshot = snapshot_wallet_member(db, member)
-    identity = snapshot._prepared_wallet_identity
-    if identity:
-        class_id, object_id = identity
-        payload = _build_generic_object_payload(member=snapshot, class_id=class_id, object_id=object_id)
-        record = register_wallet_pass(db, member, class_id=class_id, object_id=object_id, payload=payload,
-                                      source_member=snapshot)
-        if record.id is None:
-            record.provisioning = True
-    # Persist intent before provider I/O, so a process crash cannot orphan a remote pass.
-    db.commit()
-    try:
-        result = generate_google_wallet_save_link_for_member(snapshot)
-    except GoogleWalletConfigError as exc:
-        safe_error = str(redact_for_log(str(exc)))
-        logger.warning("Google Wallet config error for member_id=%s: %s", member_id, safe_error)
-        member = db.get(Member, member_id)
-        if member is not None:
-            member.google_wallet_last_error = str(exc)
-        db.commit()
-        raise HTTPException(status_code=500, detail=str(exc))
-    except GoogleWalletApiError as exc:
-        detail = f"Google Wallet API error ({exc.status_code})"
-        logger.error(
-            "Google Wallet API error for member_id=%s status=%s",
-            member_id,
-            exc.status_code,
-        )
-        member = db.get(Member, member_id)
-        if member is not None:
-            member.google_wallet_last_error = detail
-        db.commit()
-        raise HTTPException(status_code=502, detail=detail)
-    except Exception:
-        logger.exception("Unexpected Google Wallet error for member_id=%s", member_id)
-        member = db.get(Member, member_id)
-        if member is not None:
-            member.google_wallet_last_error = "Unexpected Google Wallet error"
-        db.commit()
-        raise HTTPException(status_code=500, detail="Errore interno Google Wallet")
-
-    initial_payload = _build_generic_object_payload(member=snapshot, class_id=result.class_id, object_id=result.object_id)
-    member = db.get(Member, member_id)
-    if member is None:
-        revoke_provisioned_pass(db, class_id=result.class_id, object_id=result.object_id, source_member=snapshot)
-        db.commit()
-        raise HTTPException(status_code=409, detail="La tessera è cambiata. Aggiorna la pagina.")
-    record = register_wallet_pass(db, member, class_id=result.class_id, object_id=result.object_id,
-                                  payload=initial_payload, source_member=snapshot)
-    record.provisioning = False
-    if (
-        (member.card_no, member.card_year, member.membership_type)
-        != (snapshot.card_no, snapshot.card_year, snapshot.membership_type)
-        or member.annual_rolling_valid_through != snapshot.annual_rolling_valid_through
-    ):
-        db.commit()
-        raise HTTPException(status_code=409, detail="La tessera è cambiata. Aggiorna la pagina.")
-    now = datetime.utcnow()
-    member.google_wallet_class_id = result.class_id
-    member.google_wallet_object_id = result.object_id
-    member.google_wallet_last_error = None
-    member.google_wallet_last_synced_at = now
-    if member.google_wallet_added_at is None:
-        member.google_wallet_added_at = now
-    db.commit()
-
-    return {
-        "url": result.url,
-        "classId": result.class_id,
-        "objectId": result.object_id,
-    }
+    result = prepare_google_wallet_link(db, member)
+    return {"url": result.url, "classId": result.class_id, "objectId": result.object_id}
 
 
 @router.post("/api/member/documents")

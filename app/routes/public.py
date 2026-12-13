@@ -29,6 +29,7 @@ from app.services.accounting import (
     resolve_accounting_share_link,
 )
 from app.services.apple_wallet_delivery import apple_wallet_download_qr_token, apple_wallet_pass_response
+from app.services.google_wallet_delivery import google_wallet_email_response
 from app.services.card_connessioni import CONNESSIONI_CARD_PATH, CONNESSIONI_CARD_SIZE
 from app.services.card_design import (
     CONNESSIONI_2027,
@@ -1656,9 +1657,10 @@ def card_wallet_apple(token: str, request: Request, db: Session = Depends(get_db
 
 
 @router.get("/api/cards/{token}/wallet/google")
-def card_wallet_google(token: str):
-    _ = parse_card_verification_token(token)
-    raise HTTPException(status_code=404, detail="Wallet non configurato")
+@router.head("/api/cards/{token}/wallet/google", include_in_schema=False)
+def card_wallet_google(token: str, request: Request, db: Session = Depends(get_db)):
+    _enforce_public_card_rate_limit(db, request, bucket="google_wallet")
+    return google_wallet_email_response(db, token=token, head=request.method == "HEAD")
 
 
 # ── Disk-path helpers (used by PDF and PNG endpoints) ─────────────────────────

@@ -30,6 +30,15 @@ it("leaves application errors and other routes to the normal error screen", () =
   expect(reservePublicRouteReload(expiredChunk())).toBe(false);
 });
 
+it.each(["/auth/verify?token=legacy&role=member", "/wallet/google/add"])(
+  "recovers a stale chunk on the old Google Wallet path %s",
+  (path) => {
+    window.history.replaceState(null, "", path);
+    expect(reservePublicRouteReload(expiredChunk())).toBe(true);
+    expect(window.location.pathname + window.location.search).toBe(path);
+  },
+);
+
 it("recognizes the Safari failure only when Vite reported it during module loading", () => {
   const error = new TypeError("Load failed");
   trackPublicRoutePreloadFailure(Object.assign(new Event("vite:preloadError"), { payload: error }));

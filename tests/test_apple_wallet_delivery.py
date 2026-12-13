@@ -208,7 +208,8 @@ def test_signup_returns_distinct_apple_handoff_and_email_retains_google(
 
     drain_email_outbox()
     message = get_captured_emails()[0]
-    assert "/wallet/google/add" in message["text_body"]
+    assert "/wallet/google" in message["text_body"]
+    assert "next=/wallet/google/add" not in message["text_body"]
     assert 'src="cid:apple_wallet_badge@assonam"' in message["html_body"]
     assert 'alt="Aggiungi a Apple Wallet" width="139" height="44"' in message["html_body"]
     assert "Apri su iPhone" not in message["html_body"]

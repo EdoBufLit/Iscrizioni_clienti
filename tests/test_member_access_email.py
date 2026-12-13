@@ -48,7 +48,7 @@ def test_member_access_email_has_readable_safe_action_and_mobile_layout(purpose,
     assert "Club & Soci" in "".join(parsed.text)
     assert "img" not in parsed.tags and "script" not in parsed.tags
     assert parsed.tags.count("h1") == 1 and "table" in parsed.tags
-    assert 'name="viewport"' in markup and "max-width: 620px" in markup
+    assert 'name="viewport"' in markup and "max-width:600px;width:100%;table-layout:fixed" in markup
     assert "prefers-color-scheme: dark" in markup
     assert f"{settings.LOGIN_TOKEN_EXPIRE_MINUTES} minuti" in "".join(parsed.text)
 

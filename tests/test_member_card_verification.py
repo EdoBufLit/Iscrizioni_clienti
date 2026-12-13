@@ -292,7 +292,7 @@ def test_member_card_download_page_and_wallet_authorization(client, db):
 
     google_res = client.get(f"/api/cards/{token}/wallet/google")
     assert google_res.status_code == 404
-    assert google_res.json()["detail"] == "Wallet non configurato"
+    assert google_res.json()["detail"] == "Link Google Wallet non valido."
 
 
 def test_temporary_member_card_verification_exposes_real_expiry_and_type(client, db):

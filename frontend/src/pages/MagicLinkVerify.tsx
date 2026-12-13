@@ -18,6 +18,7 @@ const MagicLinkVerify = () => {
   const annualPreview = useAnnualPlatformPreviewEnabled();
   const [errorMessage, setErrorMessage] = useState("");
   const orgAdminVerification = useRef<{ key: string; promise: ReturnType<typeof verifyOrgAdminToken> } | null>(null);
+  const memberVerification = useRef<{ token: string; promise: ReturnType<typeof verifyMemberToken> } | null>(null);
 
   useEffect(() => {
     const token = searchParams.get("token");
@@ -53,13 +54,16 @@ const MagicLinkVerify = () => {
           return;
         }
         if (role === "member") {
-          await verifyMemberToken(token);
-          navigate(nextPath || "/dashboard", { replace: true });
+          if (memberVerification.current?.token !== token) {
+            memberVerification.current = { token, promise: verifyMemberToken(token) };
+          }
+          await memberVerification.current.promise;
+          if (active) navigate(nextPath || "/dashboard", { replace: true });
           return;
         }
         setErrorMessage("Link non valido: ruolo non specificato.");
       } catch {
-        if (role !== "org_admin" || active) {
+        if (active) {
           setErrorMessage("Il link di accesso non è valido o è scaduto.");
         }
       }

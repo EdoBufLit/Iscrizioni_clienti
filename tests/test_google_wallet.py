@@ -1,6 +1,6 @@
 import base64
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 import uuid
 
@@ -9,6 +9,7 @@ import pytest
 
 from app.db import SessionLocal
 from app.models import Member, MemberStatus, Organization
+from app.models_wallet import GoogleWalletPass
 from app.security import get_password_hash
 from app.config import settings
 from app.services.google_wallet import (
@@ -18,6 +19,7 @@ from app.services.google_wallet import (
     load_google_wallet_service_account_info,
 )
 from app.services.google_wallet_artwork import render_google_wallet_artwork
+from app.services import apple_wallet_delivery, google_wallet_delivery
 
 
 def _create_advanced_initial_wallet_member(db):
@@ -176,7 +178,7 @@ def test_member_wallet_google_save_link_without_credentials_returns_500(client, 
 
     res = client.post("/api/me/wallet/google/save-link")
     assert res.status_code == 500, res.text
-    assert "Google Wallet credentials not configured" in res.json()["detail"]
+    assert "Google Wallet al momento non è disponibile" in res.json()["detail"]
 
     db.refresh(member)
     assert member.google_wallet_last_error is not None
@@ -190,7 +192,7 @@ def test_member_cannot_save_card_from_inactive_association_to_google_wallet(clie
     member.organization.is_active = False
     db.commit()
     monkeypatch.setattr(
-        "app.routes.member.generate_google_wallet_save_link_for_member",
+        "app.services.google_wallet_delivery.generate_google_wallet_save_link_for_member",
         lambda candidate: pytest.fail("Inactive cards must not be sent to Google Wallet"),
     )
 
@@ -213,9 +215,7 @@ def test_member_wallet_google_save_link_returns_url_with_mock(client, db, monkey
             object_id=f"issuer.{_member.id}.{_member.card_year}",
         )
 
-    import app.routes.member as member_routes
-
-    monkeypatch.setattr(member_routes, "generate_google_wallet_save_link_for_member", _fake_generate)
+    monkeypatch.setattr(google_wallet_delivery, "generate_google_wallet_save_link_for_member", _fake_generate)
 
     login_res = client.post("/api/auth/login", data={"email": member.email, "password": "TestPass123!"})
     assert login_res.status_code == 200
@@ -234,6 +234,85 @@ def test_member_wallet_google_save_link_returns_url_with_mock(client, db, monkey
     assert member.google_wallet_last_error is None
     assert member.google_wallet_last_synced_at is not None
     assert member.google_wallet_added_at is not None
+
+
+def test_email_handoff_redirects_without_login_and_rejects_non_wallet_tokens(client, db, monkeypatch):
+    member = _create_active_member(db, slug_prefix="wallet-email")
+    client.cookies.clear()
+    generated = []
+    provider_url = "https://pay.google.com/gp/v/save/mock-token"
+
+    def generate(snapshot):
+        generated.append(snapshot.id)
+        return GoogleWalletSaveLinkResult(provider_url, "issuer.class", f"issuer.member.{snapshot.id}")
+
+    monkeypatch.setattr(google_wallet_delivery, "generate_google_wallet_save_link_for_member", generate)
+    monkeypatch.setattr(apple_wallet_delivery, "apple_wallet_available", lambda: True)
+    email_path = google_wallet_delivery.google_wallet_email_url(member)
+    qr_token = apple_wallet_delivery.apple_wallet_member_qr_token(member)
+    apple_path = apple_wallet_delivery.apple_wallet_download_url(member, for_email=True)
+    assert email_path and apple_path
+    head = client.head(email_path, follow_redirects=False)
+    assert head.status_code == 200 and not head.content
+    assert client.get(f"/api/cards/{qr_token}/wallet/google", follow_redirects=False).status_code == 404
+    assert client.get(apple_path.replace("/wallet/apple", "/wallet/google"), follow_redirects=False).status_code == 404
+    assert client.get(email_path.replace("/wallet/google", "x/wallet/google"), follow_redirects=False).status_code == 404
+    assert generated == []
+
+    response = client.get(email_path, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == provider_url
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert "set-cookie" not in response.headers
+    assert generated == [member.id]
+
+    with monkeypatch.context() as expired:
+        expired.setattr(google_wallet_delivery, "_EMAIL_MAX_AGE", -1)
+        assert client.get(email_path, follow_redirects=False).status_code == 410
+    member.card_no += 1
+    db.commit()
+    assert client.get(email_path, follow_redirects=False).status_code == 404
+
+
+@pytest.mark.parametrize("confirmation", [None, datetime(2026, 1, 1)])
+def test_email_handoff_only_signs_locally_when_provider_pass_is_current(client, db, monkeypatch, confirmation):
+    from app.services.google_wallet_sync import snapshot_wallet_member
+
+    member = _create_active_member(db, slug_prefix="wallet-email-current")
+    monkeypatch.setenv("GOOGLE_WALLET_ISSUER_ID", "1234567890")
+    snapshot = snapshot_wallet_member(db, member)
+    class_id, object_id = snapshot._prepared_wallet_identity
+    payload = _build_generic_object_payload(member=snapshot, class_id=class_id, object_id=object_id)
+    record = GoogleWalletPass(
+        member_id=member.id, org_id=member.org_id, class_id=class_id, object_id=object_id,
+        desired_revision=2, synced_revision=2, payload_json=payload, last_synced_at=datetime.utcnow(),
+        next_check_at=datetime.utcnow() + timedelta(days=1),
+    )
+    db.add(record)
+    db.commit()
+    monkeypatch.setattr(google_wallet_delivery, "load_google_wallet_service_account_info", lambda: {"synthetic": True})
+    provider_url = "https://pay.google.com/gp/v/save/mock-token"
+    monkeypatch.setattr(google_wallet_delivery, "build_google_wallet_save_link", lambda **kwargs: provider_url)
+    provisions = []
+
+    def provision(candidate):
+        provisions.append(candidate.id)
+        return GoogleWalletSaveLinkResult(provider_url, class_id, object_id)
+
+    monkeypatch.setattr(google_wallet_delivery, "generate_google_wallet_save_link_for_member", provision)
+    client.cookies.clear()
+    email_path = google_wallet_delivery.google_wallet_email_url(member)
+    response = client.get(email_path, follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == provider_url
+    assert provisions == []
+
+    # A provider 404 or a stale object must follow the regular provisioning path.
+    record.last_synced_at = confirmation
+    db.commit()
+    assert client.get(email_path, follow_redirects=False).status_code == 303
+    assert provisions == [member.id]
 
 
 def test_google_wallet_object_create_409_is_handled_idempotently(db, monkeypatch):

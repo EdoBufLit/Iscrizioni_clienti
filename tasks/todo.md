@@ -7330,3 +7330,23 @@ Rilascio `3bdbc28` verificato il 9 dicembre. Build e 669 test frontend passati. 
 - Anteprime delle email da 320 a 850 px in chiaro e scuro. Il badge Apple Wallet è centrato e il QR risulta decodificabile anche a 320 px. Testate le date di cambio tema in ora di Roma, le immagini incorporate e gli allegati.
 - Superati 688 test frontend e completata la build. Suite backend con 1521 test superati e 16 saltati. Dopo lo spostamento delle illustrazioni nella directory inclusa nell’immagine Docker, 43 test mirati superati. Rimosse le icone orfane non referenziate. Rilascio `b1ea541` verificato: [pipeline success](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49045464009), `/health` con `status ok` e `db true`.
 - Pulsanti Google Wallet e PDF in stile badge come quello Apple: badge ufficiale Google "Aggiungi a Google Wallet" italiano incorporato e pill scura con icona per "Scarica il PDF", stesso percorso per invii diretti e integrazioni. L’aspetto schiacciato visto in anteprima era il pannello di ripiego senza immagine; nelle mail reali la tessera generata mantiene le proporzioni corrette. Rilascio `77db434` verificato: [pipeline success](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49047678128), `/health` con `status ok` e `db true`.
+
+## Tessera email a larghezza piena e apertura Wallet, 13 dicembre 2026
+
+- [x] Verificare il rilascio di Gemini e riprodurre le cause dell’overflow e dell’errore all’apertura di Wallet.
+- [x] Usare l’intera larghezza utile per tessera e informazioni. Integrare le illustrazioni stagionali nella superficie delle email e mantenere gli auguri nel footer.
+- [x] Rendere diretto il passaggio a Google Wallet e verificare separatamente il percorso Apple.
+- [x] Collaudare a 320 px anche senza regole responsive nel foglio di stile. Verificare temi, leggibilità del QR, email di sistema e collegamenti Wallet tramite dati sintetici.
+
+### Review
+
+- Verificato il rilascio di Gemini con workflow riuscito, health e risorse pubbliche. Otto pagine pubbliche verificate in un browser con profilo mobile e rete rallentata. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49047678128)
+- Riprodotto l’overflow a 320 px senza il foglio di stile. La tessera passa da 164 a 286 px di larghezza e il QR da 148 px si decodifica dalle anteprime. Provate tessera personalizzata, Connessioni 2027, codice di accesso, avvisi scorte e comunicazioni. Le decorazioni sono sfondo della superficie e non richiedono colonne.
+- Il nuovo link Google firmato usa una sola risposta di reindirizzamento e non usa il link di accesso. Per un pass già confermato, mediana di 34 ms in locale. Per Apple, mediana di 52 ms con firma del pacchetto di prova. Il primo salvataggio Google richiede l’API del provider. I tempi non includono la rete del telefono o la UI del Wallet.
+- Build frontend completata e 691 test superati. Backend con 138 test mirati superati e 2 saltati. Le quattro asserzioni di presentazione emerse nella suite completa sono state aggiornate e verificate con un ultimo gruppo di 43 test. Modifiche locali.
+
+## Spaziatura delle comunicazioni e rilascio, 13 dicembre 2026
+
+- [x] Distanziare i paragrafi e togliere il testo ripetuto vicino agli auguri nelle comunicazioni ASSO.N.A.M.
+- [x] Verificare anteprime da 320 px, build e test dell’intero rilascio email e Wallet.
+- [ ] Pubblicare su `Main`, seguire il deploy di Hetzner e verificare produzione da mobile.

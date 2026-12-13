@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html import escape
 from typing import Iterable
 from urllib.parse import urlsplit
@@ -28,7 +29,7 @@ def build_system_email_html(
     metric_value: str | None = None,
     metric_label: str = "",
     details: Iterable[tuple[str, str]] = (),
-    footer: str = "",
+    footer: str | None = None,
     content_document: CommunicationDocument | None = None,
 ) -> str:
     """Render escaped plain text in a responsive, Outlook-compatible table layout.
@@ -37,11 +38,14 @@ def build_system_email_html(
     and rendered through the communication node allowlist. The primary URL may be HTTP(S) or a
     root-relative application route; other schemes are not rendered as links.
     """
-    rendered_body = (
-        f'<div class="email-ink" style="margin:24px 0 0;color:#172b4d;font-size:16px;line-height:26px;">{document_email_html(content_document)}</div>'
-        if content_document is not None else
-        f'<p class="email-ink" style="margin:24px 0 0;color:#172b4d;font-size:16px;line-height:26px;">{_lines(body)}</p>'
-    )
+    if content_document is not None:
+        body_markup = document_email_html(content_document)
+    else:
+        normalized_body = body.strip().replace("\r\n", "\n").replace("\r", "\n")
+        paragraphs = re.split(r"\n(?:[ \t]*\n)+", normalized_body)
+        body_markup = "".join(
+            f'<p style="margin:0 0 13px;">{_lines(paragraph)}</p>' for paragraph in paragraphs if paragraph
+        )
     url = (cta_url or "").strip()
     try:
         parsed_url = urlsplit(url)
@@ -63,12 +67,8 @@ def build_system_email_html(
     metric = ""
     if metric_value is not None:
         metric = f"""
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
-          <tr><td class="email-panel" bgcolor="#eff5ff" style="padding:22px 24px;background-color:#eff5ff;border:1px solid #d7e5ff;border-radius:12px;">
-            <p class="email-accent" style="margin:0;color:#2459c4;font-size:46px;line-height:52px;font-weight:700;letter-spacing:-1px;">{_text(str(metric_value))}</p>
-            <p class="email-ink" style="margin:4px 0 0;color:#172b4d;font-size:14px;line-height:22px;font-weight:700;">{_text(metric_label)}</p>
-          </td></tr>
-        </table>"""
+        <p class="email-accent" style="margin:15px 0 0;color:#2459c4;font-size:34px;line-height:40px;font-weight:700;letter-spacing:1px;">{_text(str(metric_value))}</p>
+        <p class="email-ink" style="margin:3px 0 0;color:#172b4d;font-size:14px;line-height:21px;font-weight:700;">{_text(metric_label)}</p>"""
     detail_rows = "".join(
         f'<tr><td class="email-rule" style="padding:14px 0;border-bottom:1px solid #e4eaf2;">'
         f'<p class="email-muted" style="margin:0 0 4px;font-size:12px;line-height:18px;color:#536178;">{_text(label)}</p>'
@@ -89,7 +89,12 @@ def build_system_email_html(
           </td></tr>
         </table>
         <p class="email-muted" style="margin:18px 0 0;color:#536178;font-size:12px;line-height:19px;">Se il pulsante non funziona, <a class="email-accent" href="{safe_url}" style="color:#2459c4;text-decoration:underline;">apri questo link</a>.</p>"""
-    footer_text = footer or "Messaggio automatico di servizio da ASSO.N.A.M."
+    footer_text = "Messaggio automatico di servizio da ASSO.N.A.M." if footer is None else footer
+    footer_markup = (
+        f'<p class="email-muted email-rule" style="margin:18px 0 0;padding-top:12px;border-top:1px solid #e4eaf2;'
+        f'color:#536178;font-size:12px;line-height:20px;">{_lines(footer_text)}</p>'
+        if footer_text else ""
+    )
     return f"""<!doctype html>
 <html lang="it">
 <head>
@@ -102,20 +107,15 @@ def build_system_email_html(
     :root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
     body, table, td, p, a, h1 {{ font-family: Arial, Helvetica, sans-serif !important; }}
     table {{ border-spacing:0; }}
-    @media only screen and (max-width: 620px) {{
-      .email-outer {{ padding:16px 10px !important; }}
-      .email-content {{ padding:28px 22px !important; }}
-      .email-brand {{ padding:20px 22px !important; }}
-      .email-title {{ font-size:26px !important; line-height:32px !important; }}
+    @media only screen and (min-width: 620px) {{
+      .email-content {{ padding:28px 30px !important; }}
     }}
     @media (prefers-color-scheme: dark) {{
       .email-canvas {{ background-color:#101a2b !important; }}
-      .email-card {{ background-color:#19263a !important; border-color:#35435b !important; }}
-      .email-brand {{ background-color:#12203a !important; }}
+      .email-card {{ background-color:#19263a !important; }}
       .email-ink {{ color:#f0f5ff !important; }}
       .email-muted {{ color:#bac9de !important; }}
       .email-accent {{ color:#a4c4ff !important; }}
-      .email-panel {{ background-color:#213653 !important; border-color:#3d5476 !important; }}
       .email-rule {{ border-color:#35435b !important; }}
       .email-button {{ background-color:#316bde !important; border-color:#316bde !important; color:#ffffff !important; }}
     }}
@@ -124,23 +124,21 @@ def build_system_email_html(
 <body class="email-canvas" style="margin:0;padding:0;width:100%;background-color:#f1f5fa;color:#172b4d;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <div style="display:none;font-size:1px;line-height:1px;color:#f1f5fa;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{_text(preheader or title)}</div>
   <table role="presentation" class="email-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5fa" style="background-color:#f1f5fa;">
-    <tr><td class="email-outer" align="center" style="padding:40px 16px;">
+    <tr><td align="center" style="padding:10px 4px;">
       <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-      <table role="presentation" class="email-card" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;width:100%;table-layout:fixed;background-color:#ffffff;border:1px solid #dfe7f1;border-radius:16px;overflow:hidden;">
-        <tr><td class="email-brand" bgcolor="#172b4d" style="padding:22px 32px;background-color:#172b4d;border-radius:15px 15px 0 0;">
-          <p style="margin:0;color:#ffffff;font-size:18px;line-height:24px;letter-spacing:2px;font-weight:700;">ASSO.N.A.M.</p>
-        </td></tr>
-        <tr><td class="email-content" style="padding:32px;overflow-wrap:anywhere;word-wrap:break-word;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;table-layout:fixed;">
+        <tr><td class="email-card email-content" data-assonam-email-surface bgcolor="#ffffff"
+                style="background-color:#ffffff;border-radius:12px;padding:23px 24px 24px;overflow-wrap:anywhere;word-break:break-word;">
+          <p class="email-accent" style="margin:0 0 21px;color:#2459c4;font-size:14px;line-height:20px;letter-spacing:1.5px;font-weight:700;">ASSO.N.A.M.</p>
           {category}
-          <h1 class="email-title email-ink" style="margin:0;color:#172b4d;font-size:30px;line-height:37px;letter-spacing:-0.6px;font-weight:700;">{_text(title)}</h1>
+          <h1 class="email-ink" style="margin:0;color:#172b4d;font-size:25px;line-height:34px;letter-spacing:-0.4px;font-weight:700;">{_text(title)}</h1>
           {organization}
           {metric}
-          {rendered_body}
+          <div class="email-ink" style="margin:22px 0 0;color:#172b4d;font-size:16px;line-height:28px;">{body_markup}</div>
           {detail_table}
           {cta}
-        </td></tr>
-        <tr><td class="email-content email-rule" style="padding:20px 32px;border-top:1px solid #e4eaf2;">
-          <p class="email-muted" style="margin:0;color:#536178;font-size:12px;line-height:20px;">{_lines(footer_text)}</p>
+          {footer_markup}
+          <!-- assonam:seasonal-greeting -->
         </td></tr>
       </table>
       <!--[if mso]></td></tr></table><![endif]-->

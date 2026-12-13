@@ -78,8 +78,21 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 or (response.status_code == 200 and response_content_type == "image/png")
             )
         )
+        is_public_email_background = (
+            request.method in {"GET", "HEAD"}
+            and request.url.path in {
+                "/static/email-seasonal/natale-sfondo.png",
+                "/static/email-seasonal/anno-nuovo-sfondo.png",
+            }
+            and (
+                response.status_code == 304
+                or (response.status_code == 200 and response_content_type == "image/png")
+            )
+        )
         response.headers["Cross-Origin-Resource-Policy"] = (
-            "cross-origin" if is_public_upload or is_public_card_qr or is_public_wallet_artwork else "same-origin"
+            "cross-origin"
+            if is_public_upload or is_public_card_qr or is_public_wallet_artwork or is_public_email_background
+            else "same-origin"
         )
         is_svg_response = (
             response_content_type == "image/svg+xml"

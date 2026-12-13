@@ -27,6 +27,7 @@ function show(path: string, strict = false) {
     <Route path="/org-admin" element={<h1>Home associazione</h1>} />
     <Route path="/org-admin/comunicazioni-assonam" element={<h1>Comunicazione richiesta</h1>} />
     <Route path="/dashboard" element={<h1>Home socio</h1>} />
+    <Route path="/wallet/google/add" element={<h1>Google Wallet</h1>} />
   </Routes><Position /></MemoryRouter>;
   render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
@@ -52,6 +53,16 @@ beforeEach(() => {
   vi.mocked(api.verifyOrgAdminCode).mockResolvedValue({ ok: true, redirect_to: "/org-admin" });
   vi.mocked(api.verifyOrgAdminToken).mockResolvedValue({ ok: true, redirect_to: "/org-admin" });
   vi.mocked(api.verifyOrgAdminMfa).mockResolvedValue({ ok: true, redirect_to: "/org-admin" });
+});
+
+it("consuma una sola volta il token della vecchia email Google Wallet e raggiunge la tessera", async () => {
+  vi.mocked(api.verifyMemberToken)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValue(new Error("Token already consumed"));
+  show("/auth/verify?role=member&token=legacy-member&next=/wallet/google/add", true);
+  expect(await screen.findByRole("heading", { name: "Google Wallet" })).toBeVisible();
+  expect(api.verifyMemberToken).toHaveBeenCalledExactlyOnceWith("legacy-member");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 describe("Ritorno alla comunicazione dopo autenticazione", () => {

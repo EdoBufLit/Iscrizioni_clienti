@@ -381,7 +381,7 @@ def test_first_save_concurrent_hard_delete_keeps_revocation_tombstone(client, wa
     import json
     from itsdangerous import TimestampSigner
     from app.config import settings
-    from app.routes import member as member_routes
+    from app.services import google_wallet_delivery
     from app.services.google_wallet import GoogleWalletSaveLinkResult
 
     original_member_id, _, _ = wallet_member
@@ -406,7 +406,7 @@ def test_first_save_concurrent_hard_delete_keeps_revocation_tombstone(client, wa
             url="https://pay.google.com/synthetic", class_id=class_id, object_id=object_id,
         )
 
-    monkeypatch.setattr(member_routes, "generate_google_wallet_save_link_for_member", provision_then_delete)
+    monkeypatch.setattr(google_wallet_delivery, "generate_google_wallet_save_link_for_member", provision_then_delete)
     encoded = base64.b64encode(json.dumps({"member_id": member_id, "member_auth_version": version}).encode())
     cookie = TimestampSigner(settings.SECRET_KEY).sign(encoded).decode()
     client.cookies.clear()

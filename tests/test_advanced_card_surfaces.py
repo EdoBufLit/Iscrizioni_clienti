@@ -138,5 +138,5 @@ def test_admin_details_use_issued_year_and_email_uses_same_card_identity(client,
         assert values["card_year"] == image_years[-1] == member.card_year
         assert f"Anno: {member.card_year}" in text
         fallback = build_member_card_email(**{**values, "card_image_cid": None})[1]
-        assert f">{member.card_year}</p>" in fallback
+        assert f"Tessera n. {values['card_number']} · {member.card_year}</p>" in fallback
     db.rollback()

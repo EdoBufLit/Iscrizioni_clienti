@@ -271,6 +271,9 @@ def test_preview_and_selected_send_deliver_only_to_active_admins(client, db, dra
         html = email.payload_json["html_body"]
         assert "<script>" not in html and "<b>testo</b>" not in html
         assert "&lt;script&gt;" in html and "&lt;b&gt;testo&lt;/b&gt;" in html
+        assert "&lt;b&gt;testo&lt;/b&gt;</p><p " in html
+        assert "Questa comunicazione è disponibile" not in html
+        assert "Messaggio automatico di servizio" not in html
         assert payload["body"] in email.payload_json["text_body"]
         assert email.status == "queued"
     detail = client.get(f"/api/super-admin/communications/{item['id']}").json()["item"]

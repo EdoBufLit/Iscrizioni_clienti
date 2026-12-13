@@ -377,7 +377,7 @@ def process_wallet_job(claimed, *, sync=None):
         else:
             record.provisioning = False
             record.synced_revision = revision
-            record.last_synced_at = now
+            record.last_synced_at = now if exists is not False else None
             record.payload_json = {"id": record.object_id, "state": "INACTIVE"} if record.revoked else payload
             if record.desired_revision == revision:
                 record.payload_hash = _digest(payload)

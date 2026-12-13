@@ -261,7 +261,7 @@ def test_issue_member_captures_html_email_with_verification_url(client, db, drai
         assert 'alt="Aggiungi a Google Wallet"' in captured[0]["html_body"]
         assert "cid:google_wallet_badge@assonam" in captured[0]["html_body"]
         assert "cid:pdf_download_icon@assonam" in captured[0]["html_body"]
-        assert "/wallet/google/add" in (captured[0]["text_body"] or "")
+        assert "/wallet/google" in (captured[0]["text_body"] or "")
         assert "api.qrserver.com" not in captured[0]["html_body"]
         qr_image_url = (
             f"/api/cards/{payload_out['card_verification_token']}/qr.png"

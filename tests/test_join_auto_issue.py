@@ -189,7 +189,7 @@ def test_tag_signup_auto_issues_active_card_and_returns_active_page(client, db, 
         assert payload["active_card_page_url"] in text_body
         assert payload["card_download_url"] in text_body
         assert payload["card_verification_url"] in text_body
-        assert "/wallet/google/add" in text_body
+        assert "/wallet/google" in text_body
         assert "Apri tessera" in text_body
         assert "Apri tessera" in html_body
         assert "api.qrserver.com" not in html_body

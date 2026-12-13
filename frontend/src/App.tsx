@@ -21,6 +21,8 @@ const publicEntries = [
   { path: "/privacy", load: () => import("./pages/Privacy") },
   { path: "/login", load: () => import("./pages/Login") },
   { path: "/recupera-password", load: () => import("./pages/PasswordReset") },
+  { path: "/auth/verify", load: () => import("./pages/MagicLinkVerify") },
+  { path: "/wallet/google/add", load: () => import("./pages/WalletGoogleAdd") },
 ].map(({ path, load }) => {
   let pending: ReturnType<typeof load> | undefined;
   const preload = () => (pending ??= load());
@@ -36,12 +38,10 @@ export function preloadPublicEntry(pathname: string) {
 }
 
 const IscrizionePagamentoEsito = lazy(() => import("./pages/IscrizionePagamentoEsito"));
-const MagicLinkVerify = lazy(() => import("./pages/MagicLinkVerify"));
 const MemberDocumentCorrection = lazy(() => import("./pages/MemberDocumentCorrection"));
 const MemberOnboarding = lazy(() => import("./pages/MemberOnboarding"));
 const MemberContactConfirmation = lazy(() => import("./pages/MemberContactConfirmation"));
 const BookingReminderResponsePage = lazy(() => import("./pages/BookingReminderResponsePage"));
-const WalletGoogleAdd = lazy(() => import("./pages/WalletGoogleAdd"));
 const InvitoAffiliazioneRedirect = lazy(() => import("./pages/InvitoAffiliazioneRedirect"));
 const PienissimoThankYouPage = lazy(() => import("./pages/PienissimoThankYouPage"));
 const PublicFormPage = lazy(() => import("./pages/PublicFormPage"));
@@ -129,11 +129,9 @@ const App = () => {
               <Route path="stripe-demo/storefront/success" element={<StripeDemoStorefrontResultPage />} />
               <Route path="stripe-demo/storefront/cancel" element={<StripeDemoStorefrontResultPage />} />
               <Route path="stripe-demo/storefront/:accountId" element={<StripeDemoStorefrontPage />} />
-              <Route path="auth/verify" element={<MagicLinkVerify />} />
               <Route path="dashboard/documenti/correzione" element={<MemberDocumentCorrection />} />
               <Route path="conferma-contatto" element={<MemberContactConfirmation />} />
               <Route path="b/:token" element={<BookingReminderResponsePage />} />
-              <Route path="wallet/google/add" element={<WalletGoogleAdd />} />
               <Route path="dashboard" element={<DashboardLayout />}>
                 <Route index element={<DashboardHome />} />
                 <Route path="tessere" element={<DashboardCards />} />

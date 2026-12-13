@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import logging
 import os
-from urllib.parse import quote_plus
 
 from fastapi import Request
 from sqlalchemy.orm import Session
@@ -23,6 +22,7 @@ from app.services.card_identity import card_namespace, card_number_for_render
 from app.services.card_design import DEDICATED_ASSOCIATION, organization_card_style, resolve_card_design_variant
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
+from app.services.google_wallet_delivery import google_wallet_email_url
 from app.services.member_sessions import issue_member_auth_token
 from app.services.member_activity import is_member_active
 from app.services.member_membership import (
@@ -221,12 +221,7 @@ def _enqueue_member_card_ready_email(
         logger.exception("Unable to generate member magic link for card-ready email member_id=%s", member.id)
         magic_link_url = login_url
 
-    if "token=" in magic_link_url and "role=member" in magic_link_url:
-        wallet_add_url = f"{magic_link_url}&next=/wallet/google/add"
-    else:
-        wallet_add_url = f"{frontend_base_url.rstrip('/')}/wallet/google/add"
-        if member.email:
-            wallet_add_url = f"{wallet_add_url}?email={quote_plus(member.email)}"
+    wallet_add_url = google_wallet_email_url(member, backend_base_url=backend_base_url)
     card_view_url = (
         (card_view_url_override or "").strip()
         or access_payload["active_card_page_url"]

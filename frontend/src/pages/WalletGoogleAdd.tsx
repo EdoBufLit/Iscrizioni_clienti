@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AuthError,
@@ -19,6 +19,8 @@ const WalletGoogleAdd = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [email, setEmail] = useState(() => (searchParams.get("email") ?? "").trim());
   const [magicLinkLoading, setMagicLinkLoading] = useState(false);
+  const walletRequest = useRef<ReturnType<typeof createMemberGoogleWalletSaveLink> | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const isAndroid = useMemo(() => {
     if (typeof navigator === "undefined") return false;
@@ -31,7 +33,7 @@ const WalletGoogleAdd = () => {
     const redirectToGoogleWallet = async () => {
       setErrorMessage(null);
       try {
-        const payload = await createMemberGoogleWalletSaveLink();
+        const payload = await (walletRequest.current ??= createMemberGoogleWalletSaveLink());
         if (!active) return;
         setStatus("redirecting");
         window.location.href = payload.url;
@@ -54,7 +56,7 @@ const WalletGoogleAdd = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const handleRequestMagicLink = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -114,7 +116,18 @@ const WalletGoogleAdd = () => {
             </div>
           )}
 
-          {(status === "needs_login" || status === "magic_link_sent" || status === "error") && (
+          {status === "error" && (
+            <div className="mt-6 space-y-3">
+              <p className="text-sm text-[var(--theme-text-muted)]" role="alert">{errorMessage}</p>
+              <button type="button" className="btn-secondary" onClick={() => {
+                walletRequest.current = null;
+                setStatus("checking");
+                setAttempt((value) => value + 1);
+              }}>Riprova</button>
+            </div>
+          )}
+
+          {(status === "needs_login" || status === "magic_link_sent") && (
             <div className="mt-6 rounded-xl border border-neutral-200 bg-white/80 p-5">
               <p className="text-sm font-semibold text-neutral-900">
                 {status === "magic_link_sent"

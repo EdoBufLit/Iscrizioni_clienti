@@ -180,7 +180,7 @@ def send_communication(
                 title=subject, body=body, preheader="Nuova comunicazione da ASSO.N.A.M.",
                 eyebrow="Novità della piattaforma", organization_name=f"Per: {org.name}",
                 cta_url=cta_url, cta_label="Leggi nell'area riservata",
-                footer="Questa comunicazione è disponibile anche nell'area riservata della tua associazione.",
+                footer="",
                 content_document=parsed_document,
             )
             for recipient_admin, email in recipients:

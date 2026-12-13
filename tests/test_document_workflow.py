@@ -272,7 +272,7 @@ def test_document_approval_sends_card_email_once_for_active_member(client, db, d
             "/auth/verify" in (captured[0]["text_body"] or "")
             or "/login" in (captured[0]["text_body"] or "")
         )
-        assert "/wallet/google/add" in (captured[0]["text_body"] or "")
+        assert "/wallet/google" in (captured[0]["text_body"] or "")
         assert "/dashboard/documenti" in (captured[0]["text_body"] or "")
         assert 'alt="Aggiungi a Google Wallet"' in (captured[0]["html_body"] or "")
 

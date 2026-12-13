@@ -30,11 +30,12 @@ def test_email_note_uses_the_inclusive_rome_dates(instant, expected):
         assert f'data-assonam-seasonal-note="{expected}"' in decorated
         assert decorated.count("data-assonam-seasonal-greeting") == 1
         assert decorated.index("<h1") < decorated.index("data-assonam-seasonal-greeting") < decorated.index("</body>")
-        for side in ("sinistra", "destra"):
-            assert f'data-assonam-seasonal-side="{side}"' in decorated
+        asset = "natale" if expected == "natale-2026" else "anno-nuovo"
+        assert f"/static/email-seasonal/{asset}-sfondo.png" in decorated
+        assert 'data-assonam-email-surface' in decorated
+        assert decorated.count("<td ") == original.count("<td ")
         assert "054889" in decorated
-        assert len(images) == 2
-        assert all(image["content_type"] == "image/png" and f'cid:{image["cid"]}' in decorated for image in images)
+        assert images is None
 
 
 def test_saved_html_keeps_preheader_links_and_exactly_one_note():
@@ -46,6 +47,14 @@ def test_saved_html_keeps_preheader_links_and_exactly_one_note():
     assert decorated.index("<a href=") < decorated.index("Buone feste da ASSO.N.A.M.!")
     assert '<a href="https://assonam.test/area">Apri</a>' in decorated
     assert seasonal_email.apply_seasonal_email_note(**args, html_body=decorated, inline_images=images) == (decorated, images)
+
+
+@pytest.mark.parametrize("filename", ["natale-sfondo.png", "anno-nuovo-sfondo.png"])
+def test_background_can_be_loaded_by_email_clients_without_a_session(client, filename):
+    response = client.get(f"/static/email-seasonal/{filename}")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cross-origin-resource-policy"] == "cross-origin"
 
 
 @pytest.mark.parametrize("transport", ["smtp", "cloudflare_rest"])
@@ -69,6 +78,4 @@ def test_transport_adds_theme_to_text_only_mail_and_preserves_attachments(monkey
     assert message["html_body"].count('data-assonam-seasonal-note="anno-nuovo-2027"') == 1
     assert "Rimangono 0 tessere." in message["html_body"]
     assert message["html_body"].index("Rimangono 0 tessere.") < message["html_body"].index("Buon 2027 da ASSO.N.A.M.!")
-    assert [image["cid"] for image in message["inline_images"]] == [
-        "tessera-fronte", "assonam-seasonal-anno-nuovo-2027-sinistra@assonam.it", "assonam-seasonal-anno-nuovo-2027-destra@assonam.it",
-    ]
+    assert [image["cid"] for image in message["inline_images"]] == ["tessera-fronte"]

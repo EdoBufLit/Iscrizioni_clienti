@@ -99,13 +99,13 @@ export default defineConfig(({ mode }) => ({
           /^\/b(?:\/|$)/,
           /^\/health$/,
           /^\/version$/,
-          /^\/(?:affiliazione|login|associazioni)(?:[/?]|$)/i,
+          /^\/(?:affiliazione|login|associazioni|auth\/verify|wallet\/google\/add)(?:[/?]|$)/i,
         ],
         runtimeCaching: [
           {
             // Read fresh HTML online for public pages. Keep the existing offline shell as a fallback.
             urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === "navigate"
-              && /^\/(?:affiliazione|login|associazioni)(?:\/|$)/i.test(url.pathname),
+              && /^\/(?:affiliazione|login|associazioni|auth\/verify|wallet\/google\/add)(?:\/|$)/i.test(url.pathname),
             handler: "NetworkOnly",
             options: { precacheFallback: { fallbackURL: "index.html" } },
           },

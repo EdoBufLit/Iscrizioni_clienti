@@ -87,10 +87,10 @@ def _badge_action(url: str, badge_url: str, alt: str, width: int, height: int, c
     content = f'<span style="text-decoration:underline;">{_escaped(alt)}</span>'
     if badge_url:
         content = f"""<img src="{badge_url}" alt="{_escaped(alt)}" width="{width}" height="{height}"
-             style="display:inline-block;vertical-align:middle;width:{width}px;height:{height}px;max-width:100%;border:0;">"""
-    return f"""<p class="{css_class}" style="margin:5px 0 0;text-align:center;">
+             style="display:inline-block;vertical-align:middle;width:{width}px;height:auto;max-width:100%;border:0;">"""
+    return f"""<p class="{css_class}" style="margin:4px 0 0;text-align:center;">
       <a class="member-link" href="{url}"
-         style="display:inline-block;color:#174d9d;font-size:12px;line-height:17px;text-decoration:none;">{content}</a>
+         style="display:inline-block;max-width:100%;color:#174d9d;font-size:14px;line-height:44px;text-decoration:none;">{content}</a>
     </p>"""
 
 
@@ -99,7 +99,7 @@ def _apple_wallet_action(url: str, badge_url: str) -> str:
 
 
 def _google_wallet_action(url: str, badge_url: str) -> str:
-    return _badge_action(url, badge_url, "Aggiungi a Google Wallet", 280, 44, "member-google-badge")
+    return _badge_action(url, badge_url, "Aggiungi a Google Wallet", 218, 34, "member-google-badge")
 
 
 def _pdf_download_action(url: str, icon_url: str) -> str:
@@ -109,16 +109,16 @@ def _pdf_download_action(url: str, icon_url: str) -> str:
     if icon_url:
         icon = f"""<img src="{icon_url}" alt="" width="22" height="22"
              style="display:inline-block;vertical-align:middle;width:22px;height:22px;border:0;"> """
-    return f"""<p class="member-pdf-badge" style="margin:5px 0 0;text-align:center;">
-      <a class="member-link" href="{url}"
-         style="display:inline-block;min-width:245px;background-color:#111827;color:#ffffff;
-                border:1px solid #111827;border-radius:8px;padding:9px 18px;
-                font-size:15px;line-height:22px;font-weight:700;text-decoration:none;">{icon}Scarica il PDF</a>
+    return f"""<p class="member-pdf-badge" style="margin:8px 0 0;text-align:center;">
+      <a href="{url}"
+         style="display:inline-block;box-sizing:border-box;max-width:100%;background-color:#111827;color:#ffffff;
+                border-radius:8px;padding:10px 16px;font-size:14px;line-height:24px;
+                font-weight:700;text-decoration:none;">{icon}Scarica il PDF</a>
     </p>"""
 
 
 def _secondary_link(url: str, label: str) -> str:
-    return f"""<a class="member-link" href="{url}" style="display:inline-block;margin:0 16px 5px 0;
+    return f"""<a class="member-link" href="{url}" style="display:inline-block;margin:0 7px 5px;
                    color:#174d9d;font-size:14px;line-height:22px;text-decoration:underline;">{label}</a>"""
 
 
@@ -200,28 +200,22 @@ def build_member_card_email(
     logo_url = organization_logo_url or assonam_logo_url
     card_alt = _escaped(f"Tessera {card_year} di {member_full_name}, n. {card_number}, {association}")
     if card_image_cid:
-        card_visual = f"""<img src="cid:{_escaped(card_image_cid)}" alt="{card_alt}" width="542"
-           style="display:block;width:100%;max-width:542px;height:auto;border:0;border-radius:10px;">"""
+        card_visual = f"""<img src="cid:{_escaped(card_image_cid)}" alt="{card_alt}" width="100%"
+           style="display:block;width:100%;max-width:100%;height:auto;border:0;border-radius:10px;">"""
     else:
         dedicated = design_variant == DEDICATED_ASSOCIATION
         palette = DEDICATED_CARD_PALETTE if dedicated else {
             "primary_color": "#eaf2ff", "text_color": "#1b2b40", "accent_color": "#1853a6",
         }
-        ink_class = "" if dedicated else "member-ink"
-        card_logo = f"""<img src="{_escaped(logo_url)}" alt="" width="96"
-                          style="display:block;max-width:96px;height:auto;max-height:48px;border:0;">""" if logo_url else ""
-        card_visual = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-          <tr><td class="{'' if dedicated else 'member-panel'}" bgcolor="{palette['primary_color']}"
-                  style="background-color:{palette['primary_color']};border-radius:10px;padding:17px 19px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-              <tr><td valign="middle">{card_logo}</td>
-                <td valign="middle" align="right" width="82"><p class="{'' if dedicated else 'member-link'}"
-                    style="margin:0;color:{palette['accent_color']};font-size:27px;font-weight:700;line-height:34px;">{_escaped(card_year)}</p></td></tr>
-            </table>
-            <p class="{ink_class}" style="margin:15px 0 0;color:{palette['text_color']};font-size:23px;font-weight:700;line-height:29px;">{_escaped(member_full_name)}</p>
-            <p class="{ink_class}" style="margin:4px 0 0;color:{palette['text_color']};font-size:14px;line-height:20px;">{_escaped(association)}<br>Tessera n. {_escaped(card_number)}</p>
-          </td></tr>
-        </table>"""
+        card_logo = f"""<img src="{_escaped(logo_url)}" alt="" width="76"
+                          style="display:block;width:76px;max-width:100%;height:auto;max-height:38px;border:0;">""" if logo_url else ""
+        card_visual = f"""<div class="{'member-panel' if not dedicated else ''}" style="padding:14px 16px;
+            border-radius:10px;background-color:{palette['primary_color']};color:{palette['text_color']};">
+            {card_logo}
+            <p style="margin:5px 0 0;color:{palette['accent_color']};font-size:14px;line-height:20px;font-weight:700;">Tessera n. {_escaped(card_number)} · {_escaped(card_year)}</p>
+            <p style="margin:3px 0 0;font-size:21px;font-weight:700;line-height:27px;">{_escaped(member_full_name)}</p>
+            <p style="margin:0;font-size:14px;line-height:20px;">{_escaped(association)}</p>
+        </div>"""
     validity_note = f"""<p class="member-muted" style="margin:9px 0 0;color:#526174;font-size:13px;
                          line-height:20px;">{_escaped(validity)}</p>""" if validity else ""
 
@@ -234,11 +228,11 @@ def build_member_card_email(
     qr_image = ""
     if qr_src:
         qr_full_size = _escaped(qr_image_url)
-        qr_picture = f"""<img src="{qr_src}" width="128" height="128" alt="QR di verifica della tessera" class="member-qr-img"
-             style="display:block;width:128px;height:128px;border:4px solid #ffffff;border-radius:5px;background-color:#ffffff;">"""
+        qr_picture = f"""<img src="{qr_src}" width="148" height="148" alt="QR di verifica della tessera" class="member-qr-img"
+             style="display:inline-block;vertical-align:top;width:148px;height:auto;max-width:100%;border:4px solid #ffffff;border-radius:5px;background-color:#ffffff;">"""
         if qr_full_size:
-            qr_picture = f'<a href="{qr_full_size}" style="display:block;text-decoration:none;" title="Apri il QR a dimensione intera">{qr_picture}</a>'
-        qr_image = f'<td width="136" valign="middle" class="member-qr-cell" style="padding:0 12px 0 0;">{qr_picture}</td>'
+            qr_picture = f'<a href="{qr_full_size}" style="display:inline-block;max-width:100%;text-decoration:none;" title="Apri il QR a dimensione intera">{qr_picture}</a>'
+        qr_image = f'<p style="margin:0 0 7px;text-align:center;">{qr_picture}</p>'
     qr_help = (
         "Mostra questo QR all’ingresso per verificare la tessera."
         if qr_src else "Apri la verifica per consultare lo stato della tessera."
@@ -251,12 +245,11 @@ def build_member_card_email(
         if escaped_url and escaped_url not in used_urls:
             secondary_links.append(_secondary_link(escaped_url, label))
             used_urls.add(escaped_url)
-    footer = ""
-    if secondary_links or access_hint:
-        footer = f"""<tr><td class="member-footer member-rule" style="padding:15px 28px 20px;border-top:1px solid #dfe7ef;">
+    footer = f"""<p class="member-rule" style="margin:15px 0 0;padding-top:10px;border-top:1px solid #dfe7ef;text-align:center;">
             {"".join(secondary_links)}
-            {f'<p class="member-muted" style="margin:4px 0 0;font-size:12px;line-height:18px;color:#526174;overflow-wrap:anywhere;word-break:break-word;">{_escaped(access_hint)}</p>' if access_hint else ""}
-          </td></tr>"""
+          </p>""" if secondary_links else ""
+    if access_hint:
+        footer += f'<p class="member-muted" style="margin:4px 0 0;font-size:12px;line-height:18px;color:#526174;text-align:center;">{_escaped(access_hint)}</p>'
     subtitle_note = f"""<p class="member-muted" style="margin:6px 0 0;color:#526174;font-size:14px;line-height:21px;">{_escaped(subtitle)}</p>""" if subtitle else ""
 
     html_body = f"""<!doctype html>
@@ -270,17 +263,14 @@ def build_member_card_email(
   <style>
     :root {{ color-scheme:light dark; supported-color-schemes:light dark; }}
     body, table, td, p, a, h1 {{ font-family:Arial, Helvetica, sans-serif !important; }}
-    @media only screen and (max-width: 470px) {{
-      .member-outer {{ padding:12px 6px !important; }}
-      .member-content, .member-footer {{ padding-left:14px !important; padding-right:14px !important; }}
-      .member-title {{ font-size:24px !important; line-height:29px !important; }}
-      .member-qr-cell {{ width:112px !important; padding-right:10px !important; }}
-      .member-qr-img {{ width:104px !important; height:104px !important; }}
+    @media only screen and (min-width: 620px) {{
+      .member-content {{ padding:27px 26px !important; }}
     }}
     @media (prefers-color-scheme: dark) {{
       .member-canvas {{ background-color:#101a2b !important; }}
-      .member-surface {{ background-color:#19263a !important; border-color:#35435b !important; }}
-      .member-panel {{ background-color:#223753 !important; }}
+      .member-surface {{ background-color:#19263a !important; }}
+      .member-panel {{ background-color:#223753 !important;color:#f1f5fb !important; }}
+      .member-panel p {{ color:#f1f5fb !important; }}
       .member-ink {{ color:#f1f5fb !important; }}
       .member-muted {{ color:#bdcadc !important; }}
       .member-link {{ color:#a5c4ff !important; }}
@@ -291,26 +281,25 @@ def build_member_card_email(
 <body class="member-canvas" style="margin:0;background-color:#f1f5fa;color:#172b4d;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
   <div style="display:none;font-size:1px;color:#f1f5fa;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{_escaped(title)}</div>
   <table role="presentation" class="member-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5fa" style="background-color:#f1f5fa;">
-    <tr><td class="member-outer" align="center" style="padding:26px 14px;">
+    <tr><td align="center" style="padding:10px 4px;">
       <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-      <table role="presentation" class="member-surface" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff"
-             style="width:100%;max-width:600px;table-layout:fixed;background-color:#ffffff;border:1px solid #dfe7ef;border-radius:16px;">
-        <tr><td class="member-content" style="padding:23px 28px 18px;overflow-wrap:anywhere;word-break:break-word;">
-          <h1 class="member-title member-ink" style="margin:0;color:#172b4d;font-size:29px;line-height:35px;font-weight:700;">{_escaped(title)}</h1>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="width:100%;max-width:600px;table-layout:fixed;">
+        <tr><td class="member-surface member-content" data-assonam-email-surface bgcolor="#ffffff"
+                style="background-color:#ffffff;border-radius:12px;padding:17px 13px 15px;overflow-wrap:anywhere;word-break:break-word;">
+          <h1 class="member-ink" style="margin:0;color:#172b4d;font-size:24px;font-size:clamp(23px,5vw,29px);line-height:1.2;font-weight:700;">{_escaped(title)}</h1>
           <p class="member-ink" style="margin:8px 0 0;color:#172b4d;font-size:16px;line-height:23px;">{_escaped(greeting)}</p>
           {subtitle_note}
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:17px;">
-            <tr><td>{card_visual}{validity_note}</td></tr>
-          </table>
+          <div style="margin-top:14px;">{card_visual}{validity_note}</div>
           <div style="padding:8px 0 0;">{wallet_and_download}</div>
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:19px;">
-            <tr>{qr_image}<td valign="middle" style="overflow-wrap:normal;word-break:normal;">
-              <p class="member-muted" style="margin:0 0 3px;color:#526174;font-size:14px;line-height:21px;">{qr_help}</p>
-              {verification_link}
-            </td></tr>
-          </table>
+          <div style="margin-top:16px;text-align:center;">
+            {qr_image}
+            <p class="member-muted" style="margin:0 0 3px;color:#526174;font-size:14px;line-height:21px;">{qr_help}</p>
+            {verification_link}
+          </div>
+          {footer}
+          <!-- assonam:seasonal-greeting -->
         </td></tr>
-        {footer}
       </table>
       <!--[if mso]></td></tr></table><![endif]-->
     </td></tr>
