@@ -10,8 +10,8 @@
   --builder-muted: #5b6778;
   --builder-faint: #876844;
   --builder-input: #ffffff;
-  --builder-hover: #eef7f7;
-  --builder-accent: #17494a;
+  --builder-hover: #eef1f9;
+  --builder-accent: #1e3a8a;
   --builder-accent-text: #ffffff;
   --builder-danger: #e11d48;
 }
@@ -27,8 +27,8 @@
   --builder-faint: #d6b77d;
   --builder-input: #0f1b27;
   --builder-hover: #203848;
-  --builder-accent: #66d6c8;
-  --builder-accent-text: #08252b;
+  --builder-accent: #9db4ff;
+  --builder-accent-text: #0f1a3d;
   --builder-danger: #fb7185;
 }
 
@@ -137,7 +137,7 @@
 }
 
 .builder-device--active {
-  background: #17494a;
+  background: #1e3a8a;
   color: #fff;
 }
 
@@ -316,7 +316,7 @@
 }
 
 .builder-selection-card__input:focus {
-  border-color: #17494a;
+  border-color: #1e3a8a;
   box-shadow: 0 0 0 4px rgba(23, 73, 74, 0.1);
 }
 
@@ -333,13 +333,13 @@
   padding: 0.38rem 0.72rem;
   font-size: 0.76rem;
   font-weight: 700;
-  color: #17494a;
+  color: #1e3a8a;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .builder-selection-card__chip:hover {
-  border-color: #17494a;
-  background: #eef7f7;
+  border-color: #1e3a8a;
+  background: #eef1f9;
 }
 
 .builder-section-list {
@@ -365,9 +365,9 @@
 
 .builder-section-row:hover,
 .builder-section-row--active {
-  border-color: #17494a;
-  background: #eef7f7;
-  color: #17494a;
+  border-color: #1e3a8a;
+  background: #eef1f9;
+  color: #1e3a8a;
 }
 
 .builder-section-row--dragging {
@@ -395,7 +395,7 @@
   padding: 0.62rem 0.5rem;
   font-size: 0.75rem;
   font-weight: 800;
-  color: #17494a;
+  color: #1e3a8a;
 }
 
 .builder-section-action:disabled {
@@ -429,7 +429,7 @@
 .builder-rail__tab--active {
   background: #fff;
   color: #111827;
-  box-shadow: inset 0 -2px 0 #17494a;
+  box-shadow: inset 0 -2px 0 #1e3a8a;
 }
 
 .builder-rail__panel {
@@ -511,7 +511,7 @@
 
 .builder-block-card:hover,
 .builder-variable-chip:hover {
-  border-color: #17494a;
+  border-color: #1e3a8a;
   transform: translateY(-1px);
   box-shadow: 0 14px 26px rgba(23, 73, 74, 0.08);
 }
@@ -623,12 +623,12 @@
 }
 
 .builder-canvas .gjs-selected {
-  outline: 2px solid #17494a !important;
+  outline: 2px solid #1e3a8a !important;
 }
 
 .builder-canvas .gjs-highlighter,
 .builder-canvas .gjs-highlighter-sel {
-  outline-color: #17494a !important;
+  outline-color: #1e3a8a !important;
 }
 
 .builder-canvas .gjs-sm-sector {

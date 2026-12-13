@@ -205,7 +205,7 @@ const OrgAdminSecurity = () => {
       </header>
 
       {error ? <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-700" role="alert">{error}</p> : null}
-      {message ? <p className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
+      {message ? <p className="mt-5 rounded-xl bg-success-soft p-4 text-sm font-semibold text-success" role="status">{message}</p> : null}
       {recoveryCodes.length ? <div className="mt-6"><RecoveryCodes codes={recoveryCodes} /></div> : null}
 
       <section className="surface mt-7 p-6 sm:p-7" aria-labelledby="mfa-heading">
@@ -307,7 +307,7 @@ const OrgAdminSecurity = () => {
             <article key={session.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
               <div>
                 <p className="font-semibold text-neutral-900">
-                  {deviceLabel(session.user_agent)} {session.current ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Questa sessione</span> : null}
+                  {deviceLabel(session.user_agent)} {session.current ? <span className="ml-2 rounded-full bg-success-soft px-2 py-0.5 text-xs text-success">Questa sessione</span> : null}
                 </p>
                 <p className="mt-1 text-xs leading-5 text-neutral-500">
                   Ultimo uso: {formatDate(session.last_seen_at)} · Scade: {formatDate(session.expires_at)}

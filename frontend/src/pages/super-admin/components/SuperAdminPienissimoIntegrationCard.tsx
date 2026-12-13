@@ -199,7 +199,7 @@ const SuperAdminPienissimoIntegrationCard = ({
           <span
             className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
               activeKey
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                ? "border-success/30 bg-success-soft text-success"
                 : "border-neutral-200 bg-neutral-100 text-neutral-600"
             }`}
           >

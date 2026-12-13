@@ -17,13 +17,13 @@ from app.services.email_outbox import build_email_payload
 
 logger = logging.getLogger(__name__)
 
-_BRAND = colors.HexColor("#0f5c58")
-_BRAND_DARK = colors.HexColor("#113335")
-_MINT = colors.HexColor("#66d7c8")
-_INK = colors.HexColor("#13202f")
-_MUTED = colors.HexColor("#64748b")
-_PAPER = colors.HexColor("#f8fafc")
-_LINE = colors.HexColor("#d9e4e8")
+_BRAND = colors.HexColor("#1E3A8A")
+_BRAND_DARK = colors.HexColor("#0F1A3D")
+_MINT = colors.HexColor("#9DB4FF")
+_INK = colors.HexColor("#152224")
+_MUTED = colors.HexColor("#52636B")
+_PAPER = colors.HexColor("#F5F7F7")
+_LINE = colors.HexColor("#D9E0E2")
 _WARN = colors.HexColor("#b45309")
 _ACCENT = colors.HexColor("#f97316")
 _DEFAULT_BOT_NUMBER = "+390299914307"
@@ -146,7 +146,7 @@ def _draw_wrapped(
     leading: float = 13,
     font: str = "Helvetica",
     size: float = 9.5,
-    color=colors.HexColor("#13202f"),
+    color=colors.HexColor("#152224"),
 ) -> float:
     c.setFillColor(color)
     c.setFont(font, size)
@@ -225,7 +225,7 @@ def generate_org_admin_welcome_guide_pdf(
     c.setFont("Helvetica-Bold", 24)
     c.drawString(margin, page_h - 116, "Guida rapida ASSO.N.A.M.")
     c.setFont("Helvetica", 11)
-    c.setFillColor(colors.HexColor("#d7f5f1"))
+    c.setFillColor(colors.HexColor("#E2E7F5"))
     c.drawString(margin, page_h - 135, f"Per amministratori di {organization_name or 'associazione'}")
 
     y = page_h - 184

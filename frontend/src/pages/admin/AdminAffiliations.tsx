@@ -20,7 +20,7 @@ const affiliations: Affiliation[] = [
 ];
 
 const STATUS_CHIP: Record<string, string> = {
-  Attiva: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  Attiva: "border-success/30 bg-success-soft text-success",
   Sospesa: "border-amber-200 bg-amber-50 text-amber-700",
   "In revisione": "border-blue-200 bg-blue-50 text-blue-700",
 };

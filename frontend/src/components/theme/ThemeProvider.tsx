@@ -17,8 +17,8 @@ type ThemeContextValue = {
 };
 
 const STORAGE_KEY = "assonam-theme";
-const LIGHT_THEME_COLOR = "#0f3d3a";
-const DARK_THEME_COLOR = "#101a1c";
+const LIGHT_THEME_COLOR = "#1e3a8a";
+const DARK_THEME_COLOR = "#10131f";
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 

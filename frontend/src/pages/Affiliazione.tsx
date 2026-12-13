@@ -1233,7 +1233,7 @@ const Affiliazione = () => {
                     (!draft?.status || draft.status === "draft") &&
                     (docData?.status === "uploaded" || docData?.status === "pending");
                   const status = isDraftUpload
-                    ? { label: "Caricato", tone: "border-emerald-200 bg-emerald-50 text-emerald-700" }
+                    ? { label: "Caricato", tone: "border-success/30 bg-success-soft text-success" }
                     : resolveStatusMeta(affiliationDocumentStatusMeta, docData?.status, "Non caricato");
 
                   return (
@@ -1462,13 +1462,13 @@ const Affiliazione = () => {
                   </ul>
                 </div>
               ) : (
-                <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-                  <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 shrink-0">
+                <div className="rounded-2xl border-2 border-success/30 bg-success/50 p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+                  <div className="w-14 h-14 rounded-full bg-success-soft flex items-center justify-center text-success shrink-0">
                     <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-emerald-900 text-lg">Tutto Pronto!</h4>
-                    <p className="text-sm font-medium text-emerald-700 mt-1">I dati inseriti sono corretti. Clicca il pulsante "Invia Richiesta" in basso per completare la procedura.</p>
+                    <h4 className="font-extrabold text-success text-lg">Tutto Pronto!</h4>
+                    <p className="text-sm font-medium text-success mt-1">I dati inseriti sono corretti. Clicca il pulsante "Invia Richiesta" in basso per completare la procedura.</p>
                   </div>
                 </div>
               )}
@@ -1477,7 +1477,7 @@ const Affiliazione = () => {
 
           {hasRealSubmission && (
             <div className="p-6 sm:p-16 text-center space-y-8 animate-in zoom-in-95 duration-500">
-              <div className="mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mb-6 border-4 border-emerald-200 shadow-sm">
+              <div className="mx-auto w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-success-soft text-success flex items-center justify-center mb-6 border-4 border-success/30 shadow-sm">
                 <svg className="w-12 h-12 sm:w-14 sm:h-14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-[var(--theme-text)] tracking-tight">

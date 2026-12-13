@@ -59,8 +59,8 @@ export default defineConfig(({ mode }) => ({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        theme_color: "#0f3d3a",
-        background_color: "#f5f7f6",
+        theme_color: "#1e3a8a",
+        background_color: "#f5f7f7",
         icons: [
           {
             src: "/assonam-pwa-192.png",

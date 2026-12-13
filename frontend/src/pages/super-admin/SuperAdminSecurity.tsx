@@ -125,7 +125,7 @@ const SuperAdminSecurity = () => {
       />
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</div> : null}
-      {message ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{message}</div> : null}
+      {message ? <div className="rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-success" role="status">{message}</div> : null}
 
       <section className="surface p-5" aria-labelledby="mfa-heading">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -133,7 +133,7 @@ const SuperAdminSecurity = () => {
             <h2 id="mfa-heading" className="font-semibold text-neutral-950">Autenticazione a due fattori</h2>
             <p className="mt-1 text-sm text-neutral-600">TOTP {profile?.mfa_enabled ? "attivo" : "non attivo"}; {profile?.recovery_codes_remaining ?? 0} codici di recupero disponibili.</p>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${profile?.mfa_enabled ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${profile?.mfa_enabled ? "border-success/30 bg-success-soft text-success" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
             {profile?.mfa_enabled ? "Protetto" : "Da configurare"}
           </span>
         </div>

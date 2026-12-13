@@ -316,7 +316,7 @@ export const GrapesEmailBuilder = forwardRef<GrapesEmailBuilderHandle, GrapesEma
         fontSize: attrValue(component, "font-size", isButton ? "14px" : "15px") || "",
         fontWeight: attrValue(component, "font-weight", isButton ? "700" : "400") || "",
         textColor: attrValue(component, "color", isButton ? "#ffffff" : "#334155") || "",
-        backgroundColor: attrValue(component, "background-color", isButton ? "#17494a" : "") || "",
+        backgroundColor: attrValue(component, "background-color", isButton ? "#1e3a8a" : "") || "",
         align: attrValue(component, "align", "left") || "left",
         paddingTop: attrValue(component, "padding-top", "") || "",
         paddingBottom: attrValue(component, "padding-bottom", "") || "",

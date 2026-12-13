@@ -189,7 +189,7 @@ function formatBookingSeriesSlots(series: OrgAdminBookingEventSeries): string {
 
 const submissionStatusMeta: Record<string, { label: string; className: string }> = {
   pending: { label: "In attesa", className: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200" },
-  confirmed: { label: "Confermata", className: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200" },
+  confirmed: { label: "Confermata", className: "bg-success-soft text-success ring-1 ring-inset ring-success/30" },
   rejected: { label: "Rigettata", className: "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200" },
 };
 
@@ -263,7 +263,7 @@ function emptyFormDraft() {
   return {
     title: "",
     description: "",
-    accent_color: "#0f766e",
+    accent_color: "#2446c7",
     submit_button_text: "Invia richiesta",
     show_logo: true,
     cover_image_url: "",
@@ -326,7 +326,7 @@ function draftFromAssociationForm(form: AssociationForm) {
     ...emptyFormDraft(),
     title: form.title || "",
     description: form.description || "",
-    accent_color: form.accent_color || "#0f766e",
+    accent_color: form.accent_color || "#2446c7",
     submit_button_text: form.submit_button_text || "Invia richiesta",
     show_logo: Boolean(form.show_logo),
     cover_image_url: form.cover_image_url || "",
@@ -1951,7 +1951,7 @@ export function OrgAdminFormsWorkspace({
     () => ({
       title: formDraft.title || "Titolo del form pubblico",
       description: formDraft.description || "Una breve descrizione aiuta a far capire subito perché qualcuno dovrebbe compilare il form.",
-      accent_color: formDraft.accent_color || "#0f766e",
+      accent_color: formDraft.accent_color || "#2446c7",
       submit_button_text: formDraft.submit_button_text || "Invia richiesta",
       show_logo: formDraft.show_logo,
       cover_image_url: formDraft.cover_image_url || null,
@@ -2066,13 +2066,13 @@ export function OrgAdminFormsWorkspace({
                   className="h-10 w-16 cursor-pointer rounded-xl border border-neutral-200 bg-white p-1 shadow-sm"
                   type="color"
                   disabled={locked}
-                  value={formDraft.accent_color || "#0f766e"}
+                  value={formDraft.accent_color || "#2446c7"}
                   onChange={(event) => syncFormDraft("accent_color", event.target.value)}
                 />
                 <input
                   className="flex-1 bg-transparent border-none text-sm text-neutral-700 outline-none font-medium uppercase tracking-widest px-2"
                   disabled={locked}
-                  value={formDraft.accent_color || "#0f766e"}
+                  value={formDraft.accent_color || "#2446c7"}
                   onChange={(event) => syncFormDraft("accent_color", event.target.value)}
                 />
               </div>
@@ -2157,7 +2157,7 @@ export function OrgAdminFormsWorkspace({
           <div className="flex gap-1.5">
              <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
              <div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
-             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
+             <div className="w-2.5 h-2.5 rounded-full bg-success"></div>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
@@ -2184,7 +2184,7 @@ export function OrgAdminFormsWorkspace({
             />
             <button
               type="button"
-              className="inline-flex h-11 items-center justify-center rounded-[0.95rem] bg-[#0f5e5d] px-4 text-sm font-semibold text-white transition hover:bg-[#0c4d4d] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 items-center justify-center rounded-[0.95rem] bg-[#1e3a8a] px-4 text-sm font-semibold text-white transition hover:bg-[#162b66] disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => void copyPublicLink(selectedFormUrl || publicUrl)}
               disabled={!selectedFormUrl && !publicUrl}
             >
@@ -2223,7 +2223,7 @@ export function OrgAdminFormsWorkspace({
               </div>
               <label className="relative inline-flex cursor-pointer items-center">
                 <input type="checkbox" disabled={locked} checked={formDraft.is_active} onChange={(event) => syncFormDraft("is_active", event.target.checked)} className="peer sr-only" />
-                <span className="h-6 w-11 rounded-full bg-[#d6d6d6] transition peer-checked:bg-[#0f5e5d]" />
+                <span className="h-6 w-11 rounded-full bg-[#d6d6d6] transition peer-checked:bg-[#1e3a8a]" />
                 <span className="absolute left-1 h-4 w-4 rounded-full bg-white transition peer-checked:translate-x-5" />
               </label>
             </div>
@@ -2303,7 +2303,7 @@ export function OrgAdminFormsWorkspace({
                 Auto assegna tavolo
               </label>
             </div>
-            <div className="border-l-4 border-emerald-400 bg-emerald-50/20 p-3 sm:p-4">
+            <div className="border-l-4 border-success bg-success/20 p-3 sm:p-4">
               <p className="text-sm font-semibold text-neutral-900">Serate e orari dal blocco prenotazione</p>
               <p className="mt-1 text-xs font-medium leading-5 text-neutral-500">
                 Inserisci il blocco Prenotazione nel builder e seleziona "Blocco prenotazione (serate)" nei menu Data/Ora. Il form utilizza le serate configurate quando disponibili, altrimenti la prenotazione libera.
@@ -2311,13 +2311,13 @@ export function OrgAdminFormsWorkspace({
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="inline-flex rounded-xl bg-white px-3 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="inline-flex rounded-xl bg-white px-3 py-2 text-sm font-semibold text-success ring-1 ring-inset ring-success/30 transition hover:bg-success-soft disabled:cursor-not-allowed disabled:opacity-55"
                   disabled={locked || hasBookingBlockField}
                   onClick={ensureBookingBlockInDraft}
                 >
                   {hasBookingBlockField ? "Blocco inserito" : "Inserisci blocco"}
                 </button>
-                <a className="inline-flex rounded-xl bg-white px-3 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200 transition hover:bg-emerald-50" href="/org-admin/prenotazioni?section=events">
+                <a className="inline-flex rounded-xl bg-white px-3 py-2 text-sm font-semibold text-success ring-1 ring-inset ring-success/30 transition hover:bg-success-soft" href="/org-admin/prenotazioni?section=events">
                   Gestisci serate e default
                 </a>
               </div>
@@ -2330,8 +2330,8 @@ export function OrgAdminFormsWorkspace({
                   { value: "all", label: "Usa tutte le serate/default disponibili", hint: "Il form segue il default orario e le serate aperte." },
                   { value: "selected", label: "Usa solo serate selezionate", hint: "Per offerte dedicate a un giorno o evento specifico." },
                 ].map((option) => (
-                  <label key={option.value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${formDraft.booking_availability_mode === option.value ? "border-emerald-300 bg-emerald-50" : "border-neutral-200 bg-neutral-50 hover:bg-white"}`}>
-                    <input type="radio" name="booking_availability_mode" value={option.value} checked={formDraft.booking_availability_mode === option.value} onChange={() => syncFormDraft("booking_availability_mode", option.value)} disabled={locked} className="mt-1 border-neutral-300 text-emerald-700 focus:ring-emerald-700" />
+                  <label key={option.value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${formDraft.booking_availability_mode === option.value ? "border-success/40 bg-success-soft" : "border-neutral-200 bg-neutral-50 hover:bg-white"}`}>
+                    <input type="radio" name="booking_availability_mode" value={option.value} checked={formDraft.booking_availability_mode === option.value} onChange={() => syncFormDraft("booking_availability_mode", option.value)} disabled={locked} className="mt-1 border-neutral-300 text-success focus:ring-success" />
                     <span>
                       <span className="block text-sm font-semibold text-neutral-900">{option.label}</span>
                       <span className="mt-1 block text-xs font-medium leading-5 text-neutral-500">{option.hint}</span>
@@ -2354,8 +2354,8 @@ export function OrgAdminFormsWorkspace({
                   ) : (
                     <div className="grid max-h-64 gap-2 overflow-y-auto pr-1">
                       {bookingSelectableSeries.map((series) => (
-                        <label key={series.id} className="flex cursor-pointer gap-3 rounded-xl border border-neutral-200 bg-white p-3 transition hover:border-emerald-200 hover:bg-emerald-50/40">
-                          <input type="checkbox" disabled={locked} checked={selectedBookingSeriesIds.has(series.id)} onChange={(event) => toggleBookingSeriesSelection(series.id, event.target.checked)} className="mt-1 rounded border-neutral-300 text-emerald-700 focus:ring-emerald-700" />
+                        <label key={series.id} className="flex cursor-pointer gap-3 rounded-xl border border-neutral-200 bg-white p-3 transition hover:border-success/30 hover:bg-success/40">
+                          <input type="checkbox" disabled={locked} checked={selectedBookingSeriesIds.has(series.id)} onChange={(event) => toggleBookingSeriesSelection(series.id, event.target.checked)} className="mt-1 rounded border-neutral-300 text-success focus:ring-success" />
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-semibold text-neutral-900">{series.title || series.name || `Serata ${series.id}`}</span>
                             <span className="mt-1 block text-xs font-medium leading-5 text-neutral-500">{formatBookingSeriesWhen(series)} - {formatBookingSeriesSlots(series)}{series.is_default ? " - Default" : ""}</span>
@@ -2389,7 +2389,7 @@ export function OrgAdminFormsWorkspace({
         ) : null}
       </section>
       {mode === "surveys" ? (
-        <section className="rounded-[1.35rem] border border-emerald-200 bg-emerald-50/60 p-5 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.12)]">
+        <section className="rounded-[1.35rem] border border-success/30 bg-success/60 p-5 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.12)]">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-neutral-900">Invio post evento</h3>
@@ -2424,7 +2424,7 @@ export function OrgAdminFormsWorkspace({
           <p className="mt-1 text-xs leading-5 text-neutral-500">Seleziona, modifica e controlla la mail che riceve chi compila il form.</p>
         </div>
         {formDraft.send_user_confirmation ? (
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Conferma attiva</span>
+          <span className="rounded-full bg-success-soft px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-success">Conferma attiva</span>
         ) : (
           <span className="rounded-full bg-neutral-100 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-500">Conferma disattiva</span>
         )}
@@ -2445,15 +2445,15 @@ export function OrgAdminFormsWorkspace({
           </select>
         </label>
         {formDraft.booking_enabled ? (
-          <div className="border-l-4 border-emerald-400 bg-emerald-50/20 p-3 sm:p-4">
+          <div className="border-l-4 border-success bg-success/20 p-3 sm:p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-800">Email dopo conferma admin</p>
-                <p className="mt-1 text-xs leading-5 text-emerald-900/75">Questa e separata dalla conferma di invio form e dai sondaggi. Disattivala se vuoi usare solo WhatsApp.</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-success">Email dopo conferma admin</p>
+                <p className="mt-1 text-xs leading-5 text-success/75">Questa e separata dalla conferma di invio form e dai sondaggi. Disattivala se vuoi usare solo WhatsApp.</p>
               </div>
               <label className="relative inline-flex cursor-pointer items-center">
                 <input type="checkbox" disabled={locked} checked={formDraft.booking_admin_confirmation_email_enabled} onChange={(event) => syncFormDraft("booking_admin_confirmation_email_enabled", event.target.checked)} className="peer sr-only" />
-                <span className="h-6 w-11 rounded-full bg-emerald-100 transition peer-checked:bg-brand" />
+                <span className="h-6 w-11 rounded-full bg-success-soft transition peer-checked:bg-brand" />
                 <span className="absolute left-1 h-4 w-4 rounded-full bg-white transition peer-checked:translate-x-5" />
               </label>
             </div>
@@ -2469,7 +2469,7 @@ export function OrgAdminFormsWorkspace({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {["{{nome_contatto}}", "{{data_prenotazione}}", "{{orario_prenotazione}}", "{{numero_persone}}", "{{riepilogo_prenotazione}}"].map((placeholder) => (
-                    <button key={`booking-confirm-${placeholder}`} type="button" className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:border-emerald-300" disabled={locked} onClick={() => syncFormDraft("booking_admin_confirmation_email_body", `${formDraft.booking_admin_confirmation_email_body}${formDraft.booking_admin_confirmation_email_body.endsWith(" ") || formDraft.booking_admin_confirmation_email_body.endsWith("\n") ? "" : " "}${placeholder}`)}>{placeholder}</button>
+                    <button key={`booking-confirm-${placeholder}`} type="button" className="rounded-full border border-success/30 bg-white px-3 py-1.5 text-xs font-semibold text-success transition hover:border-success/40" disabled={locked} onClick={() => syncFormDraft("booking_admin_confirmation_email_body", `${formDraft.booking_admin_confirmation_email_body}${formDraft.booking_admin_confirmation_email_body.endsWith(" ") || formDraft.booking_admin_confirmation_email_body.endsWith("\n") ? "" : " "}${placeholder}`)}>{placeholder}</button>
                   ))}
                 </div>
               </div>
@@ -2604,7 +2604,7 @@ export function OrgAdminFormsWorkspace({
                           <div key={option} className="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
                             <span className="font-semibold text-neutral-700">{option}</span>
                             <span className="h-2.5 overflow-hidden rounded-full bg-neutral-100">
-                              <span className="block h-full rounded-full bg-[#0f6b5f]" style={{ width: `${width}%` }} />
+                              <span className="block h-full rounded-full bg-[var(--oa-brand)]" style={{ width: `${width}%` }} />
                             </span>
                             <span className="text-right font-semibold text-neutral-700">{count}</span>
                           </div>
@@ -3092,7 +3092,7 @@ export function OrgAdminFormsWorkspace({
                           <span
                             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                               form.is_active
-                                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-500"
+                                ? "border-success/35 bg-success/15 text-success"
                                 : "border-[var(--oa-line-strong)] bg-[var(--oa-panel-soft)] text-[var(--oa-muted)]"
                             }`}
                           >
@@ -3282,7 +3282,7 @@ export function OrgAdminFormsWorkspace({
                       <h2 className="text-[1.35rem] font-semibold tracking-tight text-[#182126]">
                         {selectedFormId ? formDraft.title || selectedForm?.title || "Senza titolo" : "Nuovo form"}
                       </h2>
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${formDraft.is_active ? "bg-[#edf9ef] text-[#137847]" : "bg-[#f7f0da] text-[#9b6b09]"}`}>
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${formDraft.is_active ? "bg-success-soft text-success" : "bg-[#f7f0da] text-[#9b6b09]"}`}>
                         {formDraft.is_active ? "Pubblicato" : "Bozza"}
                       </span>
                     </div>
@@ -3291,7 +3291,7 @@ export function OrgAdminFormsWorkspace({
                         href={selectedFormUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#0f5e5d] hover:underline"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#2446c7] hover:underline"
                       >
                         {selectedFormUrl}
                         <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3315,7 +3315,7 @@ export function OrgAdminFormsWorkspace({
                     Anteprima
                   </button>
                   <button
-                    className="inline-flex h-10 items-center justify-center rounded-[0.95rem] bg-[#0f5e5d] px-4 text-sm font-semibold text-white transition hover:bg-[#0c4d4d] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-[0.95rem] bg-[#1e3a8a] px-4 text-sm font-semibold text-white transition hover:bg-[#162b66] disabled:cursor-not-allowed disabled:opacity-60"
                     type="button"
                     onClick={() => void handleSaveForm()}
                     disabled={savingForm || locked}
@@ -3382,7 +3382,7 @@ export function OrgAdminFormsWorkspace({
                     onClick={() => handleEditorTabChange(tab.key)}
                     className={`rounded-[1.15rem] border px-4 py-4 text-left transition ${
                       activeTab === tab.key
-                        ? "border-[#0f5e5d] bg-[#0f5e5d] text-white shadow-[0_18px_36px_-24px_rgba(15,94,93,0.45)]"
+                        ? "border-[#1e3a8a] bg-[#1e3a8a] text-white shadow-[0_18px_36px_-24px_rgba(30,58,138,0.45)]"
                         : "border-[#e5dccd] bg-white text-[#182126] hover:border-[#cdbfa8] hover:bg-[#faf7ef]"
                     }`}
                   >

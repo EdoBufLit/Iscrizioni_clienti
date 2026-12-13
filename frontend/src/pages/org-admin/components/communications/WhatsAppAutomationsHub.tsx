@@ -162,7 +162,7 @@ function StepButton(props: {
         props.active
           ? "border-brand bg-brand text-white shadow-sm"
           : props.done
-            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+            ? "border-success/30 bg-success-soft text-success"
             : "border-neutral-200 bg-white text-slate-500 hover:border-neutral-300 hover:bg-neutral-50 hover:text-slate-900"
       }`}
     >
@@ -171,7 +171,7 @@ function StepButton(props: {
           props.active
             ? "bg-white/20 text-white"
             : props.done
-              ? "bg-white text-emerald-700"
+              ? "bg-white text-success"
               : "bg-neutral-100 text-slate-500"
         }`}
       >
@@ -206,7 +206,7 @@ function RuleCard(props: {
         <span
           className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${
             props.automation.is_active
-              ? "bg-emerald-100 text-emerald-700"
+              ? "bg-success-soft text-success"
               : "bg-neutral-100 text-neutral-600"
           }`}
         >
@@ -607,17 +607,17 @@ export function WhatsAppAutomationsHub({ communicationsLocked }: Props) {
       </section>
 
       {settings ? (
-        <section className="whatsapp-reminder-panel rounded-lg border border-emerald-200 bg-emerald-50/60 p-5 shadow-sm md:p-6">
+        <section className="whatsapp-reminder-panel rounded-lg border border-success/30 bg-success/60 p-5 shadow-sm md:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Reminder prenotazioni</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-success">Reminder prenotazioni</p>
               <h3 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">Promemoria automatico prima dell'evento</h3>
               <p className="mt-2 text-sm leading-6 text-slate-600">
                 Quando una prenotazione e confermata, il worker invia da solo questo messaggio WhatsApp al contatto della prenotazione
                 all'orario configurato. L'org admin non deve inviarlo manualmente.
               </p>
             </div>
-            <label className="inline-flex items-center gap-3 rounded-full border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700">
+            <label className="inline-flex items-center gap-3 rounded-full border border-success/30 bg-white px-4 py-2 text-sm font-semibold text-slate-700">
               <input
                 type="checkbox"
                 className="h-4 w-4 rounded border-neutral-300 text-brand"
@@ -665,12 +665,12 @@ export function WhatsAppAutomationsHub({ communicationsLocked }: Props) {
                 placeholder="Ciao {{nome_contatto}}, ti ricordiamo la prenotazione per {{nome_associazione}} {{data_prenotazione}} alle {{orario_prenotazione}}."
               />
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Link rapidi</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-success">Link rapidi</span>
                 {bookingActionVariables.map((item) => (
                   <button
                     key={item.placeholder}
                     type="button"
-                    className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-full border border-success/30 bg-white px-3 py-1.5 text-xs font-semibold text-success transition hover:bg-success-soft disabled:cursor-not-allowed disabled:opacity-50"
                     title={item.hint}
                     disabled={communicationsLocked}
                     onClick={() => insertReminderVariable(item.placeholder)}
@@ -928,7 +928,7 @@ export function WhatsAppAutomationsHub({ communicationsLocked }: Props) {
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${
-                    draft.is_active ? "bg-emerald-100 text-emerald-700" : "bg-neutral-100 text-neutral-600"
+                    draft.is_active ? "bg-success-soft text-success" : "bg-neutral-100 text-neutral-600"
                   }`}
                 >
                   {draft.is_active ? "Attiva" : "Bozza"}

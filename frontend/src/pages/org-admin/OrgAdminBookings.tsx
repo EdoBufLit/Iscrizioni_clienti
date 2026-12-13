@@ -342,7 +342,7 @@ function occupancyTone(state: string) {
     case "out_of_service":
       return "bg-slate-100 text-slate-700 border-slate-300";
     default:
-      return "bg-emerald-50 text-emerald-800 border-emerald-200";
+      return "bg-success-soft text-success border-success/30";
   }
 }
 
@@ -2625,7 +2625,7 @@ function BookingEventSeriesPanel(props: {
                         </span>
                       ) : null}
                       <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ${
-                        item.is_active ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"
+                        item.is_active ? "bg-success-soft text-success" : "bg-slate-200 text-slate-600"
                       }`}>
                         {item.is_active ? "Attiva" : "Pausa"}
                       </span>

@@ -200,7 +200,7 @@ const isClosedBatch = (batch: OrgBatch): boolean => Boolean(batch.closed_by_year
 
 const batchStatusClassName = (batch: OrgBatch): string => {
   if (batch.status_label === "Attivo") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+    return "border-success/30 bg-success-soft text-success";
   }
   if (batch.status_label === "Disattivo") {
     return "border-amber-200 bg-amber-50 text-amber-700";
@@ -1029,7 +1029,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                       Default iniziale: Condivisa ASSONAM. Il Super Admin può modificarla prima del primo uso reale.
                     </p>
                   </div>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                  <span className="rounded-full border border-success/30 bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success">
                     Default ASSONAM
                   </span>
                 </div>
@@ -1512,7 +1512,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                     <span
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                         numberingConfig?.is_freely_editable
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          ? "border-success/30 bg-success-soft text-success"
                           : "border-amber-200 bg-amber-50 text-amber-700"
                       }`}
                     >
@@ -1785,7 +1785,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                       Caricamento...
                     </span>
                   ) : membershipPaymentFormData.sumup_api_key_configured ? (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                    <span className="rounded-full border border-success/30 bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success">
                       Chiave configurata
                     </span>
                   ) : (
@@ -1986,7 +1986,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                 )}
 
                 {membershipPaymentMessage ? (
-                  <p className="mt-4 text-sm text-emerald-700">{membershipPaymentMessage}</p>
+                  <p className="mt-4 text-sm text-success">{membershipPaymentMessage}</p>
                 ) : null}
               </div>
 
@@ -2005,7 +2005,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                       Caricamento...
                     </span>
                   ) : whatsAppProviderSettings?.provider_configured ? (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                    <span className="rounded-full border border-success/30 bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success">
                       Configurato
                     </span>
                   ) : (
@@ -2221,7 +2221,7 @@ const OrganizationManageModal = memo(function OrganizationManageModal({
                   <p className="mt-4 text-sm text-red-700">{whatsAppProviderSettings.last_error}</p>
                 ) : null}
                 {whatsAppProviderMessage ? (
-                  <p className="mt-4 text-sm text-emerald-700">{whatsAppProviderMessage}</p>
+                  <p className="mt-4 text-sm text-success">{whatsAppProviderMessage}</p>
                 ) : null}
               </div>
             </div>

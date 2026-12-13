@@ -16,7 +16,7 @@ import Skeleton from "../../components/ui/Skeleton";
 const STATUS_META: Record<string, { label: string; className: string }> = {
   new: { label: "Nuova", className: "border-slate-200 bg-slate-50 text-slate-700" },
   pending: { label: "In attesa", className: "border-amber-200 bg-amber-50 text-amber-700" },
-  confirmed: { label: "Confermata", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  confirmed: { label: "Confermata", className: "border-success/30 bg-success-soft text-success" },
   seated: { label: "Seduta", className: "border-blue-200 bg-blue-50 text-blue-700" },
   completed: { label: "Completata", className: "border-neutral-200 bg-neutral-50 text-neutral-700" },
   cancelled: { label: "Annullata", className: "border-red-200 bg-red-50 text-red-700" },

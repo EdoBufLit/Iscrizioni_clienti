@@ -127,8 +127,8 @@ const templateWizardSteps: Array<{ key: TemplateWizardStep; label: string; hint:
 ];
 
 const stylePresetCards = [
-  { key: "istituzionale", label: "Istituzionale", accent: "#0f766e", note: "Pulito, affidabile, molto leggibile." },
-  { key: "moderno", label: "Moderno", accent: "#0f766e", note: "Superfici più fresche e CTA nette." },
+  { key: "istituzionale", label: "Istituzionale", accent: "#2446c7", note: "Pulito, affidabile, molto leggibile." },
+  { key: "moderno", label: "Moderno", accent: "#2446c7", note: "Superfici più fresche e CTA nette." },
   { key: "elegante", label: "Elegante", accent: "#8b5e3c", note: "Più caldo e formale per inviti e comunicazioni premium." },
   { key: "evento", label: "Evento", accent: "#ea580c", note: "Più energico per appuntamenti e convocazioni." },
   { key: "reminder", label: "Reminder", accent: "#ca8a04", note: "Pensato per promemoria e richieste di risposta." },
@@ -183,8 +183,8 @@ function statusLabel(value: string | null | undefined): string {
 
 function createDefaultDesign(): OrgAdminEmailDesign {
   return {
-    accent_color: "#0f766e",
-    button_color: "#0f766e",
+    accent_color: "#2446c7",
+    button_color: "#2446c7",
     hide_logo: false,
     logo_url: "",
     hero_image_url: "",
@@ -427,7 +427,7 @@ function WizardShell<T extends string>(props: {
           </div>
 
           <header className="text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#0f766e]">{props.sectionLabel}</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#2446c7]">{props.sectionLabel}</p>
             <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-950 md:text-6xl">{props.title}</h1>
             <p className="mx-auto mt-5 max-w-3xl text-lg leading-8 text-slate-500 md:text-[1.7rem] md:leading-10">
               {props.description}
@@ -572,7 +572,7 @@ function PreviewCanvas(props: {
               <div className="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-3">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#e76f51]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#f4a261]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#2a9d8f]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#2446c7]" />
                 <span className="ml-3 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Preview email</span>
               </div>
               <div className="max-h-[44rem] overflow-auto bg-white p-3 md:p-5">

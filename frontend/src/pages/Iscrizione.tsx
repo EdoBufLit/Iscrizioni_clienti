@@ -1682,17 +1682,17 @@ const Iscrizione = () => {
                           </div>
                         ) : cashOnlySignupPayment ? (
                           <div
-                            className="md:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-5 py-4"
+                            className="md:col-span-2 rounded-xl border border-success/30 bg-success/70 px-5 py-4"
                             role="status"
                             aria-label="Modalità di pagamento: Contanti"
                           >
-                            <p className="text-sm font-semibold text-emerald-900">
+                            <p className="text-sm font-semibold text-success">
                               Modalità di pagamento
                             </p>
-                            <p className="mt-1 text-base text-emerald-800">
+                            <p className="mt-1 text-base text-success">
                               Contanti
                             </p>
-                            <p className="mt-1 text-sm leading-6 text-emerald-700">
+                            <p className="mt-1 text-sm leading-6 text-success">
                               La quota verrà registrata in contanti direttamente dall&apos;associazione.
                             </p>
                           </div>

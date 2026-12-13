@@ -266,7 +266,7 @@ const OrgAdminInvites = () => {
             {inviteLoading ? "Invio in corso..." : "Invia invito"}
           </button>
           {inviteError ? <p className="text-sm text-red-600">{inviteError}</p> : null}
-          {inviteSuccess ? <p className="text-sm text-emerald-700">{inviteSuccess}</p> : null}
+          {inviteSuccess ? <p className="text-sm text-success">{inviteSuccess}</p> : null}
         </div>
       </div>
 
@@ -593,22 +593,22 @@ const OrgAdminInvites = () => {
             )}
 
             {selectedWheelResult ? (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+              <div className="rounded-lg border border-success/30 bg-success-soft px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-success">
                   Esito ruota registrato
                 </p>
-                <p className="mt-1 text-sm font-semibold text-emerald-800">
+                <p className="mt-1 text-sm font-semibold text-success">
                   {selectedWheelResult.title || "Premio assegnato"}
                 </p>
                 {selectedWheelResult.description ? (
-                  <p className="mt-1 text-sm text-emerald-700">{selectedWheelResult.description}</p>
+                  <p className="mt-1 text-sm text-success">{selectedWheelResult.description}</p>
                 ) : null}
                 {selectedWheelResult.delivery_timing ? (
-                  <p className="mt-1 text-xs text-emerald-700">
+                  <p className="mt-1 text-xs text-success">
                     Erogazione: {selectedWheelResult.delivery_timing}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-emerald-800">
+                <p className="mt-1 text-xs text-success">
                   Girata il {formatDateTime(selectedInvite.wheel_spun_at)} (org admin id{" "}
                   {selectedInvite.wheel_spun_by_org_admin_id ?? "-"}).
                 </p>

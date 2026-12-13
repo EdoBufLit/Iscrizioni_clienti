@@ -141,7 +141,7 @@ export const BUILDER_BLOCKS: BuilderBlockDefinition[] = [
     mjml: `
       <mj-section padding="12px 0 20px 0">
         <mj-column>
-          <mj-button background-color="#17494a" color="#ffffff" border-radius="6px" font-weight="700" href="{{link_form_collegato}}">Apri il modulo</mj-button>
+          <mj-button background-color="#1e3a8a" color="#ffffff" border-radius="6px" font-weight="700" href="{{link_form_collegato}}">Apri il modulo</mj-button>
           <mj-text color="#64748b" font-size="13px" line-height="20px" align="center" padding-top="8px">Se il pulsante non funziona, copia questo link nel browser: {{link_form_collegato}}</mj-text>
         </mj-column>
       </mj-section>
@@ -319,7 +319,7 @@ export function getBuilderInitialMjml(templateType: OrgAdminEmailTemplateType): 
         </mj-section>
         <mj-section background-color="#ffffff" padding="4px 28px 12px 28px">
           <mj-column>
-            <mj-button background-color="#17494a" color="#ffffff" border-radius="6px" font-weight="700" href="${intro.link}">${intro.cta}</mj-button>
+            <mj-button background-color="#1e3a8a" color="#ffffff" border-radius="6px" font-weight="700" href="${intro.link}">${intro.cta}</mj-button>
           </mj-column>
         </mj-section>
         <mj-section background-color="#ffffff" padding="10px 28px 28px 28px">

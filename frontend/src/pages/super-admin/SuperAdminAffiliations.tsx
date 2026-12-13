@@ -500,7 +500,7 @@ const SuperAdminAffiliations = () => {
             </div>
             {doc.status !== "approved" && <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
               <AsyncActionButton
-                className="min-h-11 flex-1 rounded-lg bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-500 hover:text-white"
+                className="min-h-11 flex-1 rounded-lg bg-success-soft px-3 text-sm font-semibold text-success hover:bg-success hover:text-white"
                 disabled={actionLoading}
                 state={actionStates[`doc-approve-${doc.id}`] ?? "idle"}
                 idleLabel="Approva"
@@ -911,7 +911,7 @@ const SuperAdminAffiliations = () => {
                             Stato: {detailReferralStatus.label}
                           </span>
                           {detail.referral.reward_title && (
-                            <span className="inline-flex items-center rounded-lg bg-emerald-100 px-2 py-1 text-[10px] font-bold uppercase text-emerald-700">
+                            <span className="inline-flex items-center rounded-lg bg-success-soft px-2 py-1 text-[10px] font-bold uppercase text-success">
                               Premio: {detail.referral.reward_title}
                             </span>
                           )}

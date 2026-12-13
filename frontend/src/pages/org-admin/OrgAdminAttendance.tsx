@@ -421,7 +421,7 @@ const OrgAdminAttendancePage = () => {
             />
             {scannerState !== "scanning" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/85 px-5 text-center text-white">
-                <svg className="h-10 w-10 text-emerald-400/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
+                <svg className="h-10 w-10 text-success/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
                   <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8V8Zm5 0h3v3h-3V8Zm-5 5h3v3H8v-3Zm6 0h2v2h-2v-2Z" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 <p className="text-xs font-medium text-white/80">
@@ -668,7 +668,7 @@ const OrgAdminAttendancePage = () => {
                         #{displayCardNumber(item)}/{item.card_year} · {membershipLabel(item.membership_type)} · {attendanceSourceLabel(item)}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-emerald-700">
+                    <span className="shrink-0 rounded-full border border-success/30 bg-success-soft px-2.5 py-0.5 text-xs font-bold tabular-nums text-success">
                       {formatTime(item.checked_in_at)}
                     </span>
                   </article>

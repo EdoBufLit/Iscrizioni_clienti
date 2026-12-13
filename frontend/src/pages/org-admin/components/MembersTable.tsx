@@ -182,7 +182,7 @@ const MembersTable = memo(function MembersTable({
                       onSelectMember(m.id);
                     }}
                     className={`org-admin-members-table__row transition hover:bg-slate-50/70 ${onSelectMember ? "cursor-pointer" : ""} ${
-                      isSelected ? "bg-emerald-50/70 ring-1 ring-inset ring-emerald-200" : i % 2 === 1 ? "bg-slate-50/50" : ""
+                      isSelected ? "bg-success/70 ring-1 ring-inset ring-success/30" : i % 2 === 1 ? "bg-slate-50/50" : ""
                     }`}
                   >
                     {onToggleMember && (
@@ -229,7 +229,7 @@ const MembersTable = memo(function MembersTable({
                           </span>
                         )}
                         {m.is_paid && (
-                          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                          <span className="inline-flex items-center rounded-full border border-success/30 bg-success-soft px-2.5 py-0.5 text-xs font-medium text-success">
                             Pagato
                           </span>
                         )}

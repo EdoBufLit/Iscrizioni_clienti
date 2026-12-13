@@ -194,8 +194,8 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem 1.5rem 0.75rem;
-  background: #13785b;
-  color: #f5fff8;
+  background: var(--oa-brand);
+  color: #ffffff;
 }
 
 .org-admin-v2 .booking-day-panel__eyebrow {
@@ -203,7 +203,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #bff4db;
+  color: #c7d3f5;
 }
 
 .org-admin-v2 .booking-day-panel__title {
@@ -249,7 +249,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   padding-inline: 1.5rem;
-  background: #13785b;
+  background: #1e3a8a;
 }
 
 .org-admin-v2 .booking-day-panel__stats {
@@ -303,8 +303,8 @@
 
 .org-admin-v2 .booking-day-row.is-confirmed,
 .org-admin-v2 .booking-mobile-managed-card.is-confirmed {
-  border-color: #86efac;
-  background: #f0fdf4;
+  border-color: color-mix(in srgb, var(--color-success) 35%, var(--theme-border));
+  background: var(--color-success-bg);
 }
 
 .org-admin-v2 .booking-day-row.is-cancelled,
@@ -345,8 +345,8 @@
   justify-content: center;
   flex: none;
   border-radius: 999px;
-  background: #e0fbef;
-  color: #0d755b;
+  background: var(--color-success-bg);
+  color: var(--color-success);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -473,12 +473,12 @@
 }
 
 .org-admin-v2 .booking-reminder-indicator.is-confirmed {
-  background: #dffbec;
-  color: #05603a;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .org-admin-v2 .booking-reminder-indicator.is-confirmed > span {
-  background: #10b981;
+  background: var(--color-success);
 }
 
 .org-admin-v2 .booking-reminder-indicator.is-confirmed > span::before {
@@ -635,8 +635,8 @@
 }
 
 .org-admin-v2 .booking-inline-action:hover:not(:disabled) {
-  border-color: #13785b;
-  background: color-mix(in srgb, #13785b 7%, transparent);
+  border-color: #1e3a8a;
+  background: color-mix(in srgb, #1e3a8a 7%, transparent);
 }
 
 .org-admin-v2 .booking-inline-action:disabled {
@@ -670,11 +670,11 @@
 
 .org-admin-v2 .booking-status-chip--pending { background: #fff2d8; color: #7a4b00; }
 
-.org-admin-v2 .booking-status-chip--confirmed { background: #d9fbe9; color: #075f46; }
+.org-admin-v2 .booking-status-chip--confirmed { background: var(--color-success-bg); color: var(--color-success); }
 
 .org-admin-v2 .booking-status-chip--seated { background: #e5f0ff; color: #124f9d; }
 
-.org-admin-v2 .booking-status-chip--completed { background: #d7fae7; color: #04604a; }
+.org-admin-v2 .booking-status-chip--completed { background: var(--color-success-bg); color: var(--color-success); }
 
 .org-admin-v2 .booking-status-chip--cancelled { background: #ffe4e1; color: #8a1f1a; }
 
@@ -705,10 +705,10 @@
 
 .org-admin-v2 .booking-calendar-day.is-selected {
   z-index: 1;
-  border-color: #13785b;
-  background: #0f6d55;
+  border-color: #1e3a8a;
+  background: var(--oa-brand);
   color: #ffffff;
-  box-shadow: 0 14px 30px rgba(15, 90, 70, 0.22);
+  box-shadow: 0 14px 30px rgba(30, 58, 138, 0.22);
 }
 
 .org-admin-v2 .booking-calendar-day.is-outside {
@@ -783,7 +783,7 @@
 
 .org-admin-v2 .booking-calendar-day.is-selected .booking-calendar-mini-row.is-active {
   background: #ffffff;
-  color: #0f3d3a;
+  color: #1e3a8a;
 }
 
 .org-admin-v2 .booking-service-status-grid {
@@ -856,8 +856,8 @@
 
 .org-admin-v2 .booking-service-status-button:hover,
 .org-admin-v2 .booking-service-status-button.is-active {
-  border-color: #13785b;
-  background: #13785b;
+  border-color: #1e3a8a;
+  background: #1e3a8a;
   color: #ffffff;
 }
 
@@ -895,7 +895,7 @@
 .org-admin-v2 .booking-management-action {
   min-height: 2.45rem;
   border-radius: 10px;
-  background: var(--oa-brand, #0f766e);
+  background: var(--oa-brand, #1e3a8a);
   color: var(--theme-on-brand);
   padding: 0 0.95rem;
   font-size: 0.86rem;
@@ -911,12 +911,12 @@
 .org-admin-v2 .booking-management-editor-hint {
   border: 1px dashed var(--oa-border, #d7dfdc);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--oa-brand, #0f766e) 5%, var(--oa-panel, #ffffff));
+  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 5%, var(--oa-panel, #ffffff));
   padding: 1rem;
 }
 
 .org-admin-v2 .booking-management-editor-hint p {
-  color: var(--oa-text, #17211f);
+  color: var(--oa-text, #152224);
   font-size: 0.92rem;
   font-weight: 600;
 }
@@ -948,13 +948,13 @@
 
 .org-admin-v2 .booking-management-row:hover,
 .org-admin-v2 .booking-management-row.is-selected {
-  border-color: color-mix(in srgb, var(--oa-brand, #0f766e) 45%, var(--oa-border, #d7dfdc));
-  background: color-mix(in srgb, var(--oa-brand, #0f766e) 7%, var(--oa-panel, #ffffff));
+  border-color: color-mix(in srgb, var(--oa-brand, #1e3a8a) 45%, var(--oa-border, #d7dfdc));
+  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 7%, var(--oa-panel, #ffffff));
 }
 
 .org-admin-v2 .booking-management-row strong {
   display: block;
-  color: var(--oa-text, #17211f);
+  color: var(--oa-text, #152224);
   font-size: 0.98rem;
   font-weight: 600;
 }
@@ -986,8 +986,8 @@
 }
 
 .org-admin-v2 .booking-management-badges em {
-  background: color-mix(in srgb, var(--oa-brand, #0f766e) 9%, white);
-  color: var(--oa-brand, #0f766e);
+  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 9%, white);
+  color: var(--oa-brand, #1e3a8a);
 }
 
 .org-admin-v2 .booking-assignment-picker {
@@ -1015,7 +1015,7 @@
   border: 1px solid var(--oa-border, #d7dfdc);
   border-radius: 10px;
   background: var(--oa-panel, #ffffff);
-  color: var(--oa-text, #17211f);
+  color: var(--oa-text, #152224);
   padding: 0.62rem 0.78rem;
   font-size: 0.84rem;
   font-weight: 600;
@@ -1027,9 +1027,9 @@
 }
 
 .org-admin-v2 .booking-assignment-picker button.is-selected {
-  border-color: var(--oa-brand, #0f766e);
-  background: color-mix(in srgb, var(--oa-brand, #0f766e) 10%, var(--oa-panel, #ffffff));
-  color: var(--oa-brand, #0f766e);
+  border-color: var(--oa-brand, #1e3a8a);
+  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 10%, var(--oa-panel, #ffffff));
+  color: var(--oa-brand, #1e3a8a);
 }
 
 .org-admin-v2 .booking-assignment-picker button:disabled {
@@ -1487,7 +1487,7 @@
   }
 
   .org-admin-v2 .booking-request-mobile-card__confirm {
-    background: #13785b;
+    background: #1e3a8a;
     color: #ffffff;
   }
 
@@ -1568,7 +1568,7 @@
 
   .org-admin-v2 .booking-request-mobile-card__assignment-save {
     width: 100%;
-    background: #13785b;
+    background: #1e3a8a;
     color: #ffffff;
   }
 
@@ -1747,8 +1747,8 @@
 
 :root[data-theme="dark"] .org-admin-v2 .booking-day-row.is-confirmed,
 :root[data-theme="dark"] .org-admin-v2 .booking-mobile-managed-card.is-confirmed {
-  border-color: #1f7a5a;
-  background: #162820;
+  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
+  background: var(--color-success-bg);
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-day-row.is-cancelled,
@@ -1769,8 +1769,8 @@
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-day-row__avatar {
-  background: #e4fff4;
-  color: #0d755b;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-day-row__request-badge {
@@ -1783,7 +1783,7 @@
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-mobile-managed-card.is-confirmed .booking-day-row__form-icon::before {
-  background: #162820;
+  background: var(--color-success-bg);
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-mobile-managed-card.is-cancelled .booking-day-row__form-icon::before {
@@ -1795,8 +1795,8 @@
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-reminder-indicator.is-confirmed {
-  background: #0f3326;
-  color: #bbf7d0;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-reminder-indicator.is-cancelled {
@@ -1831,8 +1831,8 @@
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-request-mobile-card__assignment {
-  border-color: #2d5d4f;
-  background: #172923;
+  border-color: var(--oa-line-strong);
+  background: var(--oa-panel);
 }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-day-row__expanded .bg-amber-50\/50:not(:where([data-card-branding], [data-card-branding] *, .form-public-canvas-container, .form-public-canvas-container *)) {
@@ -1848,7 +1848,7 @@
 :root[data-theme="dark"] .org-admin-v2 .booking-status-chip--pending { background: #fff0d2; color: #5f3d00; }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-status-chip--confirmed,
-:root[data-theme="dark"] .org-admin-v2 .booking-status-chip--completed { background: #dcfff0; color: #07563f; }
+:root[data-theme="dark"] .org-admin-v2 .booking-status-chip--completed { background: var(--color-success-bg); color: var(--color-success); }
 
 :root[data-theme="dark"] .org-admin-v2 .booking-status-chip--seated { background: #dfeeff; color: #164478; }
 

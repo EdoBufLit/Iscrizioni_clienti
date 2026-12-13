@@ -101,7 +101,7 @@ const MemberImportModal = ({ open, onClose, onCompleted }: Props) => {
           </form>
         ) : (
           <div className="mt-6 space-y-5">
-            <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-neutral-50 p-4"><p className="text-xs uppercase text-neutral-500">Righe</p><p className="mt-1 text-2xl font-bold">{batch.total_rows}</p></div><div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs uppercase text-emerald-700">Valide</p><p className="mt-1 text-2xl font-bold text-emerald-900">{batch.valid_rows}</p></div><div className="rounded-xl bg-red-50 p-4"><p className="text-xs uppercase text-red-700">Con errori</p><p className="mt-1 text-2xl font-bold text-red-900">{batch.error_rows}</p></div></div>
+            <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-neutral-50 p-4"><p className="text-xs uppercase text-neutral-500">Righe</p><p className="mt-1 text-2xl font-bold">{batch.total_rows}</p></div><div className="rounded-xl bg-success-soft p-4"><p className="text-xs uppercase text-success">Valide</p><p className="mt-1 text-2xl font-bold text-success">{batch.valid_rows}</p></div><div className="rounded-xl bg-red-50 p-4"><p className="text-xs uppercase text-red-700">Con errori</p><p className="mt-1 text-2xl font-bold text-red-900">{batch.error_rows}</p></div></div>
             {batch.error_rows ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>Le righe con errori non saranno mai importate.</span><a className="font-semibold underline" href={`/api/org-admin/members/imports/${batch.id}/errors.csv`}>Scarica errori CSV</a></div> : null}
             <div className="overflow-x-auto rounded-xl border border-neutral-200">
               <table className="w-full min-w-[760px] text-left text-sm">
@@ -121,7 +121,7 @@ const MemberImportModal = ({ open, onClose, onCompleted }: Props) => {
                       <td className="px-3 py-2 tabular-nums">{row.row_number}</td>
                       <th scope="row" className="px-3 py-2 text-left font-medium">{row.preview.first_name} {row.preview.last_name}</th>
                       <td className="px-3 py-2">{row.preview.email || "-"}</td>
-                      <td className="px-3 py-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.status === "valid" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{row.status === "valid" ? "Valida" : "Errore"}</span></td>
+                      <td className="px-3 py-2"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.status === "valid" ? "bg-success-soft text-success" : "bg-red-50 text-red-800"}`}>{row.status === "valid" ? "Valida" : "Errore"}</span></td>
                       <td className="px-3 py-2 text-xs text-red-700">{row.errors.map((item) => item.message).join("; ") || "-"}</td>
                     </tr>
                   ))}

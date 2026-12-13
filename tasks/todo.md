@@ -7412,3 +7412,35 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - [x] Form con riga `Attivo · N risposte, M in attesa` e footer Copia link/Risposte/Modifica; sondaggi con `N domande, M risposte` senza Confermate/Rigettate.
 - [x] Verifiche: build, 693 test frontend, 88 backend mirati, flussi tastiera (tablist, menu, progressbar) e percorsi in modalità bloccata.
 - [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49132199294) completato per `5c5c63a`. Verificati salute HTTPS con DB ok.
+
+## Brand blu ASSONAM al posto del verde, 13 dicembre 2026
+
+Stato: implementato e verificato in locale, non pubblicato.
+
+- [x] Cercare colori in CSS, tema, TSX, SVG inline, meta theme-color, manifest, email backend.
+- [x] Distinguere verde di marca da verde di successo e da aree off-limits (logo, tessera, temi stagionali, errore/avviso).
+- [x] Definire token semantici unici in `theme.css` + `tailwind.config.cjs` (`--color-primary`, `--color-logo-blue`, `--color-success`, ecc.).
+- [x] Sostituire gli hardcoded brand green residui (frontend e backend).
+- [x] Costanti condivise per le email (`app/services/brand_palette.py`) e stili inline.
+- [x] Verifiche: build, typecheck, 693 test frontend, 1533 test backend; contrasto ≥ 4,5:1 su tutte le coppie token.
+
+### Review
+
+- Fonti uniche: `frontend/src/theme.css` (light/dark, più alias `--color-*`), `frontend/tailwind.config.cjs` (scala `neutral` blu-grigia, `success`, `primary`, `logo`), `app/services/brand_palette.py` (email/PDF).
+- Verde di marca → blu: primario `#1E3A8A`, dettagli/link `#2446C7`, accenti gialli `#F5C227` solo su elementi esistenti. Dark: primario `#9DB4FF` su `#0F1A3D`, sfondi `#10131F`/`#181D2E`/`#222940`, bordi `#333C5C`, testata `#151B30`.
+- Verde di successo mantenuto e allineato: `#0B6444` su `#E3F6EC` (light), `#7FE0B0` su `#153D2E` (dark); utility `emerald-*` nei componenti migrata a `success`, `success-soft`, `success/xx`, `text-success-inverse`.
+- Email: layout condiviso, template, campagne, preferenze marketing, azioni prenotazione, mail tessera (solo chrome, non artwork) e guida PDF onboarding usano il blu; tema stagionale Natale/Buon Anno e artwork tessera invariati.
+- Contrasto verificato (campioni): testo `#152224` su `#F5F7F7` 15,2:1; link `#2446C7` su bianco 7,6:1; bianco su `#1E3A8A` 10,4:1; successo 6,4:1; dark testo 16,7:1; primario dark 8,3:1; successo dark 7,6:1.
+
+### Controllo a occhio
+
+- Sito pubblico: Home, Affiliazione (+ info e condizioni), Associazioni, Dettaglio associazione, Iscrizione (tutti gli step, riepilogo, pagamento ed emissione tessera), Contatti, Privacy, Login/Registrazione/Reset.
+- Area socio: dashboard, tessere, prenotazioni, profilo, documenti, correzione documenti.
+- Org Admin: Panoramica, Soci (+ dettaglio), Presenze e scanner, Tessere, Quote, Incassi, Prenotazioni, Documenti, Comunicazioni (tutte le tab, builder email, campagne, form, sondaggi, WhatsApp), contabilità, Associazione, Sicurezza, Registro attività.
+- Super Admin: associazioni, affiliazioni, documenti, comunicazioni, org admins, lotti/crediti tessere, sicurezza, chiusura annuale, registro.
+- Email: accesso socio, invito/rimborso/azioni prenotazione, preferenze marketing, campagna, comunicazione di servizio, tessera (con e senza immagine), guida onboarding PDF.
+- Pubblico: verifica tessera, download tessera (chrome pagina), form pubblico, pagina demo piattaforma, QR iscrizione.
+
+### Off-limits confermati
+
+Logo e icone PWA, artwork tessera (`GoldenAgeCardArtwork`, `MemberCardPreview`, `DedicatedAssociationCardArtwork`, `card_*.py`, wallet), temi email Natale/Buon Anno (`seasonal_email.py`), token `danger`/`warning`, oro della tessera `#c6a04f` dentro il design tessera.

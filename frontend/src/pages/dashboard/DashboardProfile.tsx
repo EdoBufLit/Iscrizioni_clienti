@@ -252,7 +252,7 @@ const ContactChangeSection = ({
             <label className="text-sm font-semibold text-neutral-800" htmlFor="new-contact-value">Nuovo {field === "email" ? "indirizzo email" : "numero di telefono"}</label>
             <input id="new-contact-value" className="theme-input mt-1 w-full rounded-xl border px-4 py-3" type={field === "email" ? "email" : "tel"} autoComplete={field === "email" ? "email" : "tel"} value={value} placeholder={field === "email" ? email : phone || "+39…"} onChange={(event) => setValue(event.target.value)} required />
           </div>
-          {message ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{message}</p> : null}
+          {message ? <p className="rounded-lg border border-success/30 bg-success-soft p-3 text-sm text-success" role="status">{message}</p> : null}
           {error ? <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p> : null}
           <button className="btn-primary px-5 py-3 text-sm" disabled={busy || !value.trim()} type="submit">{busy ? "Invio…" : "Invia conferma"}</button>
         </form>
@@ -320,11 +320,11 @@ const ChangePasswordSection = ({ loginEmail }: { loginEmail?: string | null }) =
         </p>
 
         {success && (
-          <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex items-center gap-3 animate-in slide-in-from-top-2">
-            <svg className="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <div className="mt-6 rounded-xl border border-success/30 bg-success-soft p-4 flex items-center gap-3 animate-in slide-in-from-top-2">
+            <svg className="h-5 w-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
             </svg>
-            <p className="text-sm font-bold text-emerald-900">{success}</p>
+            <p className="text-sm font-bold text-success">{success}</p>
           </div>
         )}
         {error && (

@@ -90,8 +90,8 @@ function resolveFileVisualMeta(document: Pick<OrgSharedDocumentItem, "original_f
       category: "spreadsheet",
       badgeLabel: "XLS",
       extensionLabel: extUpper !== "FILE" ? extUpper : "XLS",
-      badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-500",
-      iconWrapClass: "border-emerald-500/30 bg-emerald-500/12 text-emerald-500",
+      badgeClass: "border-success/35 bg-success/15 text-success",
+      iconWrapClass: "border-success/30 bg-success/12 text-success",
     };
   }
 

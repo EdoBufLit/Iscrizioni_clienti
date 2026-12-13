@@ -9,6 +9,15 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.middleware import get_client_ip
 from app.models import Organization
+from app.services.brand_palette import (
+    BG as BRAND_BG,
+    BORDER as BRAND_BORDER,
+    LOGO_BLUE,
+    PRIMARY as BRAND_PRIMARY,
+    PRIMARY_STRONG as BRAND_PRIMARY_STRONG,
+    TEXT as BRAND_TEXT,
+    TEXT_MUTED as BRAND_TEXT_MUTED,
+)
 from app.services.marketing_consent import (
     resolve_marketing_unsubscribe_member,
     revoke_email_marketing_consent,
@@ -54,14 +63,14 @@ def _render_page(
   <title>{safe_title}</title>
   <style>
     :root {{ color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }}
-    body {{ margin: 0; background: #f4f7f8; color: #17252a; }}
-    main {{ width: min(36rem, calc(100% - 2rem)); margin: 10vh auto; padding: 2rem; box-sizing: border-box; background: #fff; border: 1px solid #d7e1e4; border-radius: 1rem; box-shadow: 0 1rem 3rem rgba(23,37,42,.08); }}
+    body {{ margin: 0; background: {BRAND_BG}; color: {BRAND_TEXT}; }}
+    main {{ width: min(36rem, calc(100% - 2rem)); margin: 10vh auto; padding: 2rem; box-sizing: border-box; background: #fff; border: 1px solid {BRAND_BORDER}; border-radius: 1rem; box-shadow: 0 1rem 3rem rgba(23,37,42,.08); }}
     h1 {{ margin-top: 0; font-size: clamp(1.5rem, 5vw, 2rem); }}
     p {{ line-height: 1.6; }}
-    .org {{ color: #52666d; }}
-    button {{ margin-top: 1rem; width: 100%; border: 0; border-radius: .75rem; padding: .9rem 1.1rem; background: #0f766e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }}
-    button:hover {{ background: #115e59; }}
-    button:focus-visible {{ outline: 3px solid #f59e0b; outline-offset: 3px; }}
+    .org {{ color: {BRAND_TEXT_MUTED}; }}
+    button {{ margin-top: 1rem; width: 100%; border: 0; border-radius: .75rem; padding: .9rem 1.1rem; background: {BRAND_PRIMARY}; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }}
+    button:hover {{ background: {BRAND_PRIMARY_STRONG}; }}
+    button:focus-visible {{ outline: 3px solid {LOGO_BLUE}; outline-offset: 3px; }}
   </style>
 </head>
 <body>

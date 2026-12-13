@@ -135,7 +135,7 @@ export default function AttendanceMemberSearch({ onRegistered, onBusyChange }: {
         <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <p className="break-words text-sm text-slate-700 [overflow-wrap:anywhere]">Socio selezionato: <strong>{selected.name}</strong></p>
           <p className="text-sm leading-6 text-slate-600">{selected.already_checked_in ? "Il primo ingresso di oggi è già registrato." : !selected.is_active ? "La tessera deve essere attiva per registrare la presenza." : "La presenza sarà registrata per oggi, con l'orario attuale."}</p>
-          {registered ? <p className="text-sm font-semibold text-emerald-700" role="status">{registered.created ? `Presenza registrata per ${registered.item.member_name}.` : `${registered.item.member_name} è già presente oggi.`}</p> : null}
+          {registered ? <p className="text-sm font-semibold text-success" role="status">{registered.created ? `Presenza registrata per ${registered.item.member_name}.` : `${registered.item.member_name} è già presente oggi.`}</p> : null}
           {saveError ? <p className="text-sm text-rose-700" role="alert">{saveError}</p> : null}
           <button className="btn-primary w-full justify-center" type="button" disabled={saving || !selected.is_active || selected.already_checked_in} onClick={() => void register()}>
             {saving ? "Registrazione in corso..." : selected.already_checked_in ? "Già presente oggi" : "Registra presenza"}

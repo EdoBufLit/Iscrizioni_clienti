@@ -78,7 +78,7 @@ const StatusChip = ({
   <span
     className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] ${
       active
-        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+        ? "bg-success-soft text-success ring-1 ring-success/30"
         : "bg-neutral-100 text-neutral-500 ring-1 ring-neutral-200"
     }`}
   >

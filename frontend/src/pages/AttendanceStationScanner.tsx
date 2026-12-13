@@ -233,11 +233,11 @@ export default function AttendanceStationScanner() {
         : "var(--theme-danger)";
 
   return (
-    <main className="attendance-station-page min-h-[100svh] bg-[#eef5f2] text-slate-950">
-      <header className="border-b border-emerald-950/10 bg-[#073f36] text-emerald-50">
+    <main className="attendance-station-page min-h-[100svh] bg-[var(--color-bg)] text-slate-950">
+      <header className="border-b border-white/10 bg-[var(--color-primary)] text-white">
         <div className="mx-auto flex min-h-20 w-full max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-success-inverse">
               ASSO.N.A.M. · Presenze
             </p>
             <h1 className="mt-1 truncate text-xl font-semibold">
@@ -245,7 +245,7 @@ export default function AttendanceStationScanner() {
             </h1>
           </div>
           {session ? (
-            <span className="max-w-[42%] truncate rounded-full border border-emerald-100/25 bg-emerald-50/10 px-3 py-2 text-xs font-semibold">
+            <span className="max-w-[42%] truncate rounded-full border border-success/25 bg-success/10 px-3 py-2 text-xs font-semibold">
               {session.station.name}
             </span>
           ) : null}
@@ -281,7 +281,7 @@ export default function AttendanceStationScanner() {
           <>
             <section className="attendance-station-card overflow-hidden rounded-[1.4rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(10,48,41,0.10)]">
               <div className="px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-success">
                   Postazione autorizzata
                 </p>
                 <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
@@ -309,7 +309,7 @@ export default function AttendanceStationScanner() {
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950 px-6 text-center text-white">
                     <svg
-                      className="h-14 w-14 text-emerald-300"
+                      className="h-14 w-14 text-success-inverse"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -343,7 +343,7 @@ export default function AttendanceStationScanner() {
                 ) : (
                   <button
                     type="button"
-                    className="min-h-12 rounded-xl bg-[#086b59] px-5 py-3 font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
+                    className="min-h-12 rounded-xl bg-[var(--color-primary)] px-5 py-3 font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
                     onClick={() => void startScanner()}
                     disabled={scannerState === "starting"}
                   >

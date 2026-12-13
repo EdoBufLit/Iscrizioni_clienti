@@ -190,7 +190,7 @@ const SuperAdminCardLots = () => {
       />
 
       {error ? <div className="rounded-xl border border-red-200/60 bg-red-50 px-5 py-4 text-sm text-red-700">{error}</div> : null}
-      {createdMessage ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">{createdMessage}</div> : null}
+      {createdMessage ? <div role="status" className="rounded-xl border border-success/30 bg-success-soft px-5 py-4 text-sm text-success">{createdMessage}</div> : null}
 
       <section className="sa-kpi-grid sa-kpi-grid--six">
         <SuperAdminKpiCard label="Lotti totali" value={totals.totalLots.toLocaleString("it-IT")} hint="Tutti i lotti registrati" icon="cards" tone="success" />

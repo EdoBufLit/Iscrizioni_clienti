@@ -122,7 +122,7 @@ function MemberDetailContent() {
       const status = meta && typeof meta === "object" ? (meta as Record<string, unknown>).status : null;
       if (status === "approved") {
         label = "Documento approvato";
-        tone = "border-emerald-200 bg-emerald-50 text-emerald-700";
+        tone = "border-success/30 bg-success-soft text-success";
       } else if (status === "rejected") {
         label = "Documento rigettato";
         tone = "border-red-200 bg-red-50 text-red-700";
@@ -142,7 +142,7 @@ function MemberDetailContent() {
       }
     } else if (item.action === "member.payment.manual") {
       category = "Pagamenti";
-      tone = "border-emerald-200 bg-emerald-50 text-emerald-700";
+      tone = "border-success/30 bg-success-soft text-success";
       const amountCents = (meta as Record<string, unknown>)?.amount_cents;
       const method = (meta as Record<string, unknown>)?.method;
       if (typeof amountCents === "number") {
@@ -154,7 +154,7 @@ function MemberDetailContent() {
       }
     } else if (item.action === "member.payment.membership_manual") {
       category = "Pagamenti";
-      tone = "border-emerald-200 bg-emerald-50 text-emerald-700";
+      tone = "border-success/30 bg-success-soft text-success";
     } else if (item.action === "member.access_sent") {
       category = "Accesso";
       tone = "border-blue-200 bg-blue-50 text-blue-700";
@@ -181,7 +181,7 @@ function MemberDetailContent() {
       const decision = (meta as Record<string, unknown>)?.decision;
       if (decision === "approve") {
         label = "Iscrizione approvata";
-        tone = "border-emerald-200 bg-emerald-50 text-emerald-700";
+        tone = "border-success/30 bg-success-soft text-success";
       } else if (decision === "reject") {
         label = "Iscrizione rigettata";
         tone = "border-red-200 bg-red-50 text-red-700";
@@ -786,7 +786,7 @@ function MemberDetailContent() {
       <div><dt>Scadenza</dt><dd>{formatMemberDate(member.valid_until, true)}</dd></div>
     </dl>
     {cardEmailError && <p role="alert" className="mt-3 text-sm text-red-600">{cardEmailError}</p>}
-    {cardEmailMessage && <p role="status" className="mt-3 text-sm text-emerald-600">{cardEmailMessage}</p>}
+    {cardEmailMessage && <p role="status" className="mt-3 text-sm text-success">{cardEmailMessage}</p>}
     {!canUseCardActions && <p className="member-detail-hint">Tessera non ancora assegnata.</p>}
     {canUseCardActions && !member.email && <p className="member-detail-hint">Aggiungi un'email per inviare la tessera.</p>}
     {canUseCardActions && !member.is_active && <p className="member-detail-hint">L'invio è disponibile per i soci attivi.</p>}
@@ -856,7 +856,7 @@ function MemberDetailContent() {
             {canRenewAnnual ? <p className="member-detail-hint">Il socio può accedere con la password o richiedere un link via email per rinnovare, anche con la tessera scaduta.</p> : !member.has_access && !member.is_active && <p className="member-detail-hint">{manualMember ? "Invia il link di completamento per consentire al socio di scegliere la password e caricare i documenti." : "L’accesso completo sarà disponibile dopo l’attivazione."}</p>}
             {!member.has_access && !member.email && <p className="member-detail-hint">Aggiungi un'email per inviare l'accesso.</p>}
             {sendAccessError && <p role="alert" className="mt-3 text-sm text-red-600">{sendAccessError}</p>}
-            {sendAccessMessage && <p role="status" className="mt-3 text-sm text-emerald-600">{sendAccessMessage}</p>}
+            {sendAccessMessage && <p role="status" className="mt-3 text-sm text-success">{sendAccessMessage}</p>}
           </section>
         </div>
         {cardPanel}
@@ -894,7 +894,7 @@ function MemberDetailContent() {
         )}
         {actionMessage && (
           <div className="px-6 pt-4">
-            <div className="rounded-md border border-emerald-200/60 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <div className="rounded-md border border-success/60 bg-success-soft px-4 py-3 text-sm text-success">
               {actionMessage}
             </div>
           </div>
@@ -908,7 +908,7 @@ function MemberDetailContent() {
                   const superseded = member.documents.some(candidate => candidate.replaces_document_id === doc.id);
                   const reviewable = !superseded && (doc.status === "pending" || doc.status === "uploaded");
                   const statusTone = doc.status === "approved"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    ? "border-success/30 bg-success-soft text-success"
                     : doc.status === "rejected"
                       ? "border-red-200 bg-red-50 text-red-700"
                       : "border-amber-200 bg-amber-50 text-amber-700";

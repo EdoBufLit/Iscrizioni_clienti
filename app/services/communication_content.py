@@ -10,14 +10,15 @@ from typing import Annotated, Literal
 from urllib.parse import unquote, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.services.brand_palette import LOGO_BLUE, SURFACE_TINT
 
 STORAGE_PREFIX = "[[ASSONAM_RICH_MESSAGE_V1]]\n"
 MAX_TEXT_LENGTH = 20000
 MAX_STORED_LENGTH = 160000
 STYLES = {
-    "standard": ("Comunicazione", "#006358", "#eef7f5"),
+    "standard": ("Comunicazione", LOGO_BLUE, SURFACE_TINT),
     "notice": ("Avviso", "#955f0b", "#fff7e7"),
-    "status": ("Stato dei servizi", "#006358", "#eef7f5"),
+    "status": ("Stato dei servizi", LOGO_BLUE, SURFACE_TINT),
     "news": ("Novità della piattaforma", "#305e9a", "#edf4ff"),
 }
 
@@ -190,7 +191,7 @@ def document_email_html(document: CommunicationDocument) -> str:
             if span.highlight:
                 text = f'<mark style="background:#fff0b8;color:#362b12;padding:0 2px;">{text}</mark>'
             if span.href:
-                text = f'<a href="{escape(span.href, quote=True)}" style="color:#006358;text-decoration:underline;">{text}</a>'
+                text = f'<a href="{escape(span.href, quote=True)}" style="color:{LOGO_BLUE};text-decoration:underline;">{text}</a>'
             content += text
         if block.type == "heading":
             blocks.append(f'<h2 class="email-ink" style="margin:24px 0 12px;font-size:21px;line-height:29px;color:#172b4d;">{content}</h2>')

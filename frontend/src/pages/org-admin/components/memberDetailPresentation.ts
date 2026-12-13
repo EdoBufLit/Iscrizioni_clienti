@@ -3,7 +3,7 @@ import { memberLifecycleStatusMeta, memberWorkflowStatusMeta, type StatusMeta } 
 
 const neutral = "border-neutral-200 bg-neutral-100 text-neutral-600";
 const warning = "border-amber-200 bg-amber-50 text-amber-700";
-const success = "border-emerald-200 bg-emerald-50 text-emerald-700";
+const success = "border-success/30 bg-success-soft text-success";
 const danger = "border-red-200 bg-red-50 text-red-700";
 
 export function displayMemberName(first: string, last: string) {

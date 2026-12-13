@@ -212,7 +212,7 @@ const OrgAdminQuote = () => {
 
       <CampaignSegmentActions source="quote" query={new URLSearchParams({ year: String(year), status, q: search, ...(memberId ? { member_id: String(memberId) } : {}) }).toString()} loadPage={async offset => { const result = await fetchOrgAdminQuotes({ year, status, q: search, memberId, offset, limit: 100 }); return { ids: result.items.map(item => item.member_id), total: result.total }; }} />
       {!renewalsAvailable && <p role="status" className="text-sm text-[var(--theme-text-muted)]">{renewalOpeningMessage(data?.renewal_opens_on)}</p>}
-      {notice ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800" role="status">{notice}</div> : null}
+      {notice ? <div className="rounded-xl border border-success/30 bg-success-soft px-5 py-4 text-sm font-semibold text-success" role="status">{notice}</div> : null}
       {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800" role="alert">{error}</div> : null}
 
       {loading && !data ? (

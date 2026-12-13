@@ -272,7 +272,7 @@ const SuperAdminCardCredits = () => {
       />
 
       {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800">{error}</div> : null}
-      {message ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-800">{message}</div> : null}
+      {message ? <div role="status" className="rounded-xl border border-success/30 bg-success-soft px-5 py-4 text-sm text-success">{message}</div> : null}
 
       <section className="sa-kpi-grid" aria-label="Riepilogo crediti filtrati" aria-busy={loading}>
         <SuperAdminKpiCard label="Richieste" value={loading ? "…" : summary.total.toLocaleString("it-IT")} hint="Tutti i risultati dei filtri" icon="cards" tone="info" />
@@ -301,7 +301,7 @@ const SuperAdminCardCredits = () => {
             <button className="sa-btn" type="submit" disabled={busy || !stepUpCode.trim()}>Verifica</button>
           </form>
         </div>
-        <p className={`mt-3 text-xs font-semibold ${stepUpActive ? "text-emerald-700" : "text-amber-700"}`}>
+        <p className={`mt-3 text-xs font-semibold ${stepUpActive ? "text-success" : "text-amber-700"}`}>
           {stepUpActive ? "Modifiche abilitate per questa sessione." : "Modifiche bloccate finché non confermi MFA."}
         </p>
       </section>

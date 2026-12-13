@@ -1175,9 +1175,9 @@ def _render_card_status_html(
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Verifica Tessera</title>
   </head>
-  <body style="margin:0;padding:0;background:#f3f6fb;font-family:Arial,sans-serif;color:#10253f;">
+  <body style="margin:0;padding:0;background:#F5F7F7;font-family:Arial,sans-serif;color:#152224;">
     <main style="max-width:560px;margin:0 auto;padding:24px 16px 42px;">
-      <section style="background:#ffffff;border:1px solid #d8e0ea;border-radius:18px;padding:22px 20px;box-shadow:0 10px 28px rgba(16,37,63,0.08);">
+      <section style="background:#ffffff;border:1px solid #D9E0E2;border-radius:18px;padding:22px 20px;box-shadow:0 10px 28px rgba(16,37,63,0.08);">
         <h1 style="margin:0;font-size:31px;line-height:1.1;color:{status_color};">{status_title}</h1>
         <p style="margin:18px 0 0 0;font-size:15px;"><strong>Associazione:</strong> {safe_org}</p>
         <p style="margin:8px 0 0 0;font-size:15px;"><strong>Socio:</strong> {safe_member}</p>
@@ -1185,15 +1185,15 @@ def _render_card_status_html(
         <p style="margin:8px 0 0 0;font-size:15px;"><strong>Tipo tessera:</strong> {safe_membership_type}</p>
         {f'<p style="margin:8px 0 0 0;font-size:15px;"><strong>Scadenza reale:</strong> {safe_valid_until}</p>' if safe_valid_until else ''}
         <p style="margin:14px 0 0 0;">
-          <span style="display:inline-flex;align-items:center;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;background:{payment_tone};color:#10253f;">
+          <span style="display:inline-flex;align-items:center;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;background:{payment_tone};color:#152224;">
             Stato pagamento: {safe_payment_label}
           </span>
         </p>
-        <p style="margin:8px 0 0 0;font-size:13px;color:#41566f;"><strong>Ultimo aggiornamento:</strong> {checked_at_label}</p>
+        <p style="margin:8px 0 0 0;font-size:13px;color:#52636B;"><strong>Ultimo aggiornamento:</strong> {checked_at_label}</p>
         {reason_block}
       </section>
       <p style="margin:14px 4px 0;font-size:13px;">
-        <a href="{json_link}" style="color:#1f4f96;text-decoration:underline;">Mostra dati tecnici (JSON)</a>
+        <a href="{json_link}" style="color:#2446C7;text-decoration:underline;">Mostra dati tecnici (JSON)</a>
       </p>
     </main>
   </body>
@@ -1260,7 +1260,7 @@ def _render_card_download_html(
         else (
             '<div style="width:184px;height:184px;border-radius:14px;background:#f3f6f5;'
             "border:1px solid #dbe3e1;display:inline-flex;align-items:center;justify-content:center;"
-            'font-size:13px;color:#526a67;font-weight:600;">QR non disponibile</div>'
+            'font-size:13px;color:#52636B;font-weight:600;">QR non disponibile</div>'
         )
     )
 
@@ -1368,38 +1368,38 @@ def _render_card_download_html(
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Download Tessera</title>
   </head>
-  <body style="margin:0;padding:0;background:#eef4f3;font-family:Arial,sans-serif;color:#123330;">
+  <body style="margin:0;padding:0;background:#F5F7F7;font-family:Arial,sans-serif;color:#152224;">
     <main style="max-width:760px;margin:0 auto;padding:24px 16px 40px;">
       <header style="text-align:center;margin-bottom:16px;">
-        <h1 style="margin:0;font-size:28px;color:#123330;">{safe_club}</h1>
-        <p style="margin:8px 0 0;font-size:14px;color:#506865;">Conferma tessera aggiornata al {safe_checked_at}</p>
+        <h1 style="margin:0;font-size:28px;color:#152224;">{safe_club}</h1>
+        <p style="margin:8px 0 0;font-size:14px;color:#52636B;">Conferma tessera aggiornata al {safe_checked_at}</p>
       </header>
 
       {card_front}
       {non_active_block}
 
-      <section style="margin-top:18px;background:#ffffff;border:1px solid #dce5e3;border-radius:18px;padding:16px 18px;">
-        <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#526a67;font-weight:700;">Dettagli tessera</p>
-        <p style="margin:10px 0 0;font-size:15px;color:#123330;"><strong>Tipo tessera:</strong> {safe_membership_type}</p>
-        {f'<p style="margin:8px 0 0;font-size:15px;color:#123330;"><strong>Scadenza reale:</strong> {safe_valid_until}</p>' if safe_valid_until else ''}
+      <section style="margin-top:18px;background:#ffffff;border:1px solid #D9E0E2;border-radius:18px;padding:16px 18px;">
+        <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#52636B;font-weight:700;">Dettagli tessera</p>
+        <p style="margin:10px 0 0;font-size:15px;color:#152224;"><strong>Tipo tessera:</strong> {safe_membership_type}</p>
+        {f'<p style="margin:8px 0 0;font-size:15px;color:#152224;"><strong>Scadenza reale:</strong> {safe_valid_until}</p>' if safe_valid_until else ''}
       </section>
 
-      <section style="margin-top:18px;background:#ffffff;border:1px solid #dce5e3;border-radius:18px;padding:16px 16px 20px;text-align:center;">
+      <section style="margin-top:18px;background:#ffffff;border:1px solid #D9E0E2;border-radius:18px;padding:16px 16px 20px;text-align:center;">
         {qr_block}
-        <p style="margin:10px 0 0;font-size:13px;color:#526a67;">Scansiona il QR per verificare lo stato della tessera.</p>
+        <p style="margin:10px 0 0;font-size:13px;color:#52636B;">Scansiona il QR per verificare lo stato della tessera.</p>
         <div style="margin-top:14px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-          <a href="{safe_download_pdf_url}" style="display:inline-block;cursor:pointer;border:0;border-radius:10px;padding:12px 18px;background:#0f5b53;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+          <a href="{safe_download_pdf_url}" style="display:inline-block;cursor:pointer;border:0;border-radius:10px;padding:12px 18px;background:#1E3A8A;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
             Scarica tessera (PDF)
           </a>
-          <a href="{safe_verify_url}" style="display:inline-block;border-radius:10px;padding:12px 18px;background:#f2f6f5;border:1px solid #ccd9d7;color:#123330;text-decoration:none;font-size:14px;font-weight:700;">
+          <a href="{safe_verify_url}" style="display:inline-block;border-radius:10px;padding:12px 18px;background:#EEF1F9;border:1px solid #D9E0E2;color:#152224;text-decoration:none;font-size:14px;font-weight:700;">
             Verifica tessera
           </a>
         </div>
         {pdf_hint}
       </section>
 
-      <p style="margin:14px 4px 0;font-size:12px;color:#566f6c;">
-        Link diretto download: <a href="{safe_download_url}" style="color:#1f4f96;text-decoration:underline;">{safe_download_url}</a>
+      <p style="margin:14px 4px 0;font-size:12px;color:#52636B;">
+        Link diretto download: <a href="{safe_download_url}" style="color:#2446C7;text-decoration:underline;">{safe_download_url}</a>
       </p>
     </main>
   </body>

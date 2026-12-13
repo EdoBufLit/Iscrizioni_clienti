@@ -28,7 +28,7 @@ const formatDateTime = (value: string | null | undefined) => {
 const notificationTone = (type: string) => {
   if (type === "member_document" || type === "capacity_warning") return "bg-amber-50 text-amber-700 ring-amber-200/60";
   if (type === "booking_request") {
-    return "bg-emerald-50 text-emerald-700 ring-emerald-200/60";
+    return "bg-success-soft text-success ring-success/60";
   }
   if (type === "form_submission") {
     return "bg-cyan-50 text-cyan-700 ring-cyan-200/60";
@@ -244,7 +244,7 @@ const OrgAdminNotificationBell = () => {
           <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 0 1-5.714 0M18 8.25a6 6 0 1 0-12 0v2.132a4 4 0 0 1-.924 2.54L3.75 14.5h16.5l-1.326-1.578A4 4 0 0 1 18 10.382V8.25Z" />
         </svg>
         {unreadCount > 0 && (
-          <span className="pointer-events-none absolute -right-1.5 -top-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-md ring-2 ring-[#0f3d3a]">
+          <span className="pointer-events-none absolute -right-1.5 -top-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-md ring-2 ring-[#1e3a8a]">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

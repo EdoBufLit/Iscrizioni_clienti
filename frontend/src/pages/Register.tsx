@@ -221,7 +221,7 @@ const Register = () => {
               className="absolute inset-0 h-full w-full object-cover"
               aria-hidden="true"
             />
-            <div className="absolute inset-0 bg-gradient-to-br from-[#12383d]/88 via-[#1f5b61]/78 to-[#0c2a2e]/86" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#1e3a8a]/88 via-[#2446c7]/78 to-[#10131f]/86" />
             <div className="relative flex h-full flex-col justify-end p-10 text-white">
               <p className="text-xs uppercase tracking-[0.2em] text-white/70">Nuovo socio</p>
               <p className="mt-3 font-display text-2xl leading-tight">Attiva il tuo profilo in pochi minuti.</p>

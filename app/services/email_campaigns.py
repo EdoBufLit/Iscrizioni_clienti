@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import EmailCampaign, EmailCampaignRecipient, EmailTemplate, Form, Member, Organization
 from app.services.annual_memberships import as_rome_datetime
+from app.services.brand_palette import LOGO_BLUE
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.email_templates import (
@@ -251,7 +252,7 @@ def _append_marketing_unsubscribe_footer(
         'box-sizing:border-box;color:#52666d;font-size:12px;line-height:1.6;'
         'font-family:Arial,sans-serif">'
         'Ricevi questa email perché hai acconsentito alle comunicazioni promozionali. '
-        f'<a href="{safe_url}" style="color:#0f766e;text-decoration:underline">'
+        f'<a href="{safe_url}" style="color:{LOGO_BLUE};text-decoration:underline">'
         "Disattiva le email promozionali</a>. Le comunicazioni di servizio restano attive."
         "</div>"
     )

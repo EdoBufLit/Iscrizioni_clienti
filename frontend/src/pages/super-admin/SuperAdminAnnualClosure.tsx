@@ -69,7 +69,7 @@ const SuperAdminAnnualClosure = () => {
       />
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</div> : null}
-      {result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">Operazione registrata: {result.deactivated_count} tessere disattivate.</div> : null}
+      {result ? <div className="rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm text-success" role="status">Operazione registrata: {result.deactivated_count} tessere disattivate.</div> : null}
 
       <section className="surface p-5" aria-busy={busy}>
         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={loadPreview}>
@@ -90,7 +90,7 @@ const SuperAdminAnnualClosure = () => {
           <div className="grid gap-4 border-b border-neutral-200 p-5 sm:grid-cols-3">
             <div><p className="text-xs uppercase tracking-wide text-neutral-500">Tessere interessate</p><p className="mt-1 text-2xl font-semibold tabular-nums">{preview.total_count}</p></div>
             <div><p className="text-xs uppercase tracking-wide text-neutral-500">Associazioni</p><p className="mt-1 text-2xl font-semibold tabular-nums">{preview.organizations.length}</p></div>
-            <div><p className="text-xs uppercase tracking-wide text-neutral-500">Eseguibile ora</p><p className={`mt-1 text-sm font-semibold ${preview.can_execute ? "text-emerald-700" : "text-amber-700"}`}>{preview.can_execute ? "Sì" : "No, la validità non è terminata"}</p></div>
+            <div><p className="text-xs uppercase tracking-wide text-neutral-500">Eseguibile ora</p><p className={`mt-1 text-sm font-semibold ${preview.can_execute ? "text-success" : "text-amber-700"}`}>{preview.can_execute ? "Sì" : "No, la validità non è terminata"}</p></div>
           </div>
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">

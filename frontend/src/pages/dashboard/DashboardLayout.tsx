@@ -25,7 +25,7 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   inactive: { label: "Tessera non attiva", color: "border-amber-200 bg-amber-50 text-amber-700" },
   active: {
     label: "Attiva",
-    color: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    color: "border-success/30 bg-success-soft text-success",
   },
   pending_docs: {
     label: "In attesa documenti",

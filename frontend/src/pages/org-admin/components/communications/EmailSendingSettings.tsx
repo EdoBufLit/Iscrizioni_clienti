@@ -236,7 +236,7 @@ export function EmailSendingSettings({ communicationsLocked }: EmailSendingSetti
             <span
               className={`inline-flex rounded-full px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] ${
                 moduleActive
-                  ? "bg-emerald-100/50 text-emerald-700 ring-1 ring-inset ring-emerald-500/20"
+                  ? "bg-success/50 text-success ring-1 ring-inset ring-success/20"
                   : "bg-amber-100/50 text-amber-700 ring-1 ring-inset ring-amber-500/20"
               }`}
             >

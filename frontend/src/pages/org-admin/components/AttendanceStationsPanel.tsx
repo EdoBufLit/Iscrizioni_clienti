@@ -189,7 +189,7 @@ export default function AttendanceStationsPanel() {
 
         {pairing ? (
           <div
-            className="attendance-station-pairing grid gap-5 border border-emerald-200 bg-emerald-50 p-5 md:grid-cols-[180px_minmax(0,1fr)] md:p-6"
+            className="attendance-station-pairing grid gap-5 border border-success/30 bg-success-soft p-5 md:grid-cols-[180px_minmax(0,1fr)] md:p-6"
             aria-live="polite"
           >
             <div className="mx-auto w-full max-w-[180px] rounded-xl bg-white p-3">

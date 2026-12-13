@@ -518,19 +518,19 @@ const OrgAdminMembers = () => {
       {admin && <CampaignSegmentActions source="soci" query={new URLSearchParams({ q: debouncedSearch, status, access, source, docs, order }).toString()} loadPage={async offset => { const result = await fetchOrgAdminMembers({ q: debouncedSearch, status, access, source, docs, order, offset, limit: 100 }); return { ids: result.items.map(item => item.id), total: result.total }; }} />}</div>
       {reviewOpen && <DocumentReviewQueue onClose={() => { setReviewOpen(false); setSearchParams(params => { const next = new URLSearchParams(params); next.delete("review"); return next; }, { replace: true }); }} onChanged={() => { void loadMembers(); void loadMetrics(); }} />}
       {successMessage && (
-        <div className="rounded-xl border border-emerald-200/50 bg-emerald-50/50 p-4 md:p-5 flex items-center justify-between gap-4 animate-in slide-in-from-top-2 duration-300">
+        <div className="rounded-xl border border-success/50 bg-success/50 p-4 md:p-5 flex items-center justify-between gap-4 animate-in slide-in-from-top-2 duration-300">
           <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <div className="h-8 w-8 rounded-full bg-success-soft text-success flex items-center justify-center">
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
               </svg>
             </div>
-            <p className="text-sm font-bold text-emerald-900">{successMessage}</p>
+            <p className="text-sm font-bold text-success">{successMessage}</p>
           </div>
           {createdMemberId && (
             <button
               type="button"
-              className="text-xs font-bold uppercase tracking-widest text-emerald-700 hover:text-emerald-900 transition-colors"
+              className="text-xs font-bold uppercase tracking-widest text-success hover:text-success transition-colors"
               onClick={() => navigate(`/org-admin/soci/${createdMemberId}`)}
             >
               Vedi profilo

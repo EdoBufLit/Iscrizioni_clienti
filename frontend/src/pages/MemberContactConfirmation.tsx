@@ -48,7 +48,7 @@ const MemberContactConfirmation = () => {
           {isAuthorization ? "Autorizza modifica email" : "Conferma modifica contatto"}
         </h1>
         {status === "success" ? (
-          <div className={`mt-6 rounded-xl p-4 text-sm font-medium ${annualPreview ? "auth-note" : "border border-emerald-200 bg-emerald-50 text-emerald-900"}`} role="status">{message}</div>
+          <div className={`mt-6 rounded-xl p-4 text-sm font-medium ${annualPreview ? "auth-note" : "border border-success/30 bg-success-soft text-success"}`} role="status">{message}</div>
         ) : (
           <>
             <p className={`mt-3 text-sm leading-6 ${annualPreview ? "auth-copy" : "text-neutral-600"}`}>

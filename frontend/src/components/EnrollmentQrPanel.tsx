@@ -21,14 +21,14 @@ export function buildEnrollmentPoster(data: EnrollmentQr): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${height}" viewBox="0 0 1200 ${height}">
     <rect width="1200" height="${height}" fill="#f0f5f3"/>
     <rect x="48" y="48" width="1104" height="${height - 96}" rx="40" fill="#ffffff"/>
-    <rect x="96" y="110" width="112" height="10" rx="5" fill="#0f5c50"/>
+    <rect x="96" y="110" width="112" height="10" rx="5" fill="#1e3a8a"/>
     <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
-      <text x="600" y="180" fill="#52665f" font-size="24" letter-spacing="5">ENTRA A FAR PARTE DEL CLUB</text>
-      <text x="600" y="270" fill="#0f5c50" font-size="54" font-weight="700">Iscriviti ora a</text>
-      ${lines.map((line, index) => `<text x="600" y="${346 + index * 64}" fill="#142f28" font-size="${Math.min(54, Math.floor(1008 / line.length))}" font-weight="700">${escapeXml(line)}</text>`).join("")}
+      <text x="600" y="180" fill="#52636b" font-size="24" letter-spacing="5">ENTRA A FAR PARTE DEL CLUB</text>
+      <text x="600" y="270" fill="#1e3a8a" font-size="54" font-weight="700">Iscriviti ora a</text>
+      ${lines.map((line, index) => `<text x="600" y="${346 + index * 64}" fill="#152224" font-size="${Math.min(54, Math.floor(1008 / line.length))}" font-weight="700">${escapeXml(line)}</text>`).join("")}
       <image x="240" y="${qrY}" width="720" height="720" href="${escapeXml(data.qr_data_uri)}"/>
-      <text x="600" y="${qrY + 760}" fill="#142f28" font-size="30" font-weight="700">Inquadra il QR e completa l'iscrizione</text>
-      <text x="600" y="${qrY + 810}" fill="#52665f" font-size="23">Con la fotocamera del tuo smartphone</text>
+      <text x="600" y="${qrY + 760}" fill="#152224" font-size="30" font-weight="700">Inquadra il QR e completa l'iscrizione</text>
+      <text x="600" y="${qrY + 810}" fill="#52636b" font-size="23">Con la fotocamera del tuo smartphone</text>
     </g>
   </svg>`;
 }

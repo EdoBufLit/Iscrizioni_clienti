@@ -4,19 +4,19 @@
   --cc-text: var(--sa-text, #172b36);
   --cc-muted: var(--sa-muted, #5d6d78);
   --cc-line: var(--sa-line, #e1e8eb);
-  --cc-brand: var(--sa-brand, #006358);
+  --cc-brand: var(--sa-brand, #1e3a8a);
   color: var(--cc-text);
   display: grid;
   gap: 1.5rem;
   min-width: 0;
 }
 :root[data-theme="dark"] .org-admin-v2 .central-comms {
-  --cc-panel: #172332;
-  --cc-muted-panel: #111c28;
-  --cc-text: #edf3f7;
-  --cc-muted: #bfccd7;
-  --cc-line: #354555;
-  --cc-brand: #75d6c8;
+  --cc-panel: #181d2e;
+  --cc-muted-panel: #222940;
+  --cc-text: #eef5f4;
+  --cc-muted: #c0cbdb;
+  --cc-line: #333c5c;
+  --cc-brand: #9db4ff;
 }
 .central-comms__panel { border: 1px solid var(--cc-line); border-radius: 1rem; background: var(--cc-panel); overflow: hidden; min-width: 0; }
 .central-comms__section { padding: 1.5rem; }

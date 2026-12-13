@@ -15,7 +15,7 @@ const SceneBackground = () => (
         background: [
           "linear-gradient(135deg, #fdfcf9 0%, #f6f3ee 45%, #fbfaf7 100%)",
           "radial-gradient(ellipse 90% 70% at 10% 0%, rgba(198,160,79,0.10) 0%, transparent 65%)",
-          "radial-gradient(ellipse 70% 60% at 85% 20%, rgba(15,61,58,0.10) 0%, transparent 70%)",
+          "radial-gradient(ellipse 70% 60% at 85% 20%, rgba(30,58,138,0.10) 0%, transparent 70%)",
           "radial-gradient(ellipse 80% 60% at 50% 100%, rgba(210,112,90,0.08) 0%, transparent 70%)",
         ].join(", "),
       }}
@@ -34,7 +34,7 @@ const SceneBackground = () => (
       className="absolute -right-[8%] top-[18%] h-[48vh] w-[48vh] rounded-full animate-float"
       style={{
         background:
-          "radial-gradient(circle, rgba(15,61,58,0.18) 0%, rgba(15,61,58,0.05) 45%, transparent 72%)",
+          "radial-gradient(circle, rgba(30,58,138,0.18) 0%, rgba(30,58,138,0.05) 45%, transparent 72%)",
         filter: "blur(60px)",
       }}
     />
@@ -52,7 +52,7 @@ const SceneBackground = () => (
       className="absolute inset-0 opacity-[0.25]"
       style={{
         backgroundImage:
-          "radial-gradient(circle, rgba(15,61,58,0.15) 1px, transparent 1px)",
+          "radial-gradient(circle, rgba(30,58,138,0.15) 1px, transparent 1px)",
         backgroundSize: "32px 32px",
       }}
     />

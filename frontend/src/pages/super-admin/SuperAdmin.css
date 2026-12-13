@@ -4,9 +4,9 @@
 .super-admin-v2 select:focus-visible,
 .super-admin-v2 input:focus-visible,
 .super-admin-v2 textarea:focus-visible {
-  outline: 2px solid var(--sa-brand, #006358);
+  outline: 2px solid var(--sa-brand, #1e3a8a);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--sa-brand, #006358) 16%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--sa-brand, #1e3a8a) 16%, transparent);
 }
 .super-admin-v2 {
   --sa-bg: var(--theme-bg);
@@ -1008,7 +1008,7 @@
 .sa-switch.is-on {
   justify-content: flex-start;
   border-color: color-mix(in srgb, var(--sa-success) 55%, var(--sa-line));
-  background: linear-gradient(180deg, #24b37d, #078c68);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sa-success) 82%, white), var(--sa-success));
   color: white;
 }
 .sa-switch.is-on::after {

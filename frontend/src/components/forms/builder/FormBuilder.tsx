@@ -99,7 +99,7 @@ function PaletteBottomSheetContent({ mode, onSelect }: PaletteBottomSheetProps) 
                   className="flex w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left transition active:scale-[0.98] hover:border-brand hover:bg-brand/5"
                   onClick={() => onSelect(item.type, item.label)}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 text-sm font-bold">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success-soft text-success text-sm font-bold">
                     {item.icon}
                   </span>
                   <p className="text-sm font-semibold text-neutral-900">{item.label}</p>

@@ -41,14 +41,14 @@ type SidebarItem = {
 const statusCopy: Record<OrgAdminWhatsAppConnection["status"], { label: string; tone: string }> = {
   not_connected: { label: "Non connesso", tone: "ring-1 ring-inset ring-slate-700 bg-slate-800 text-slate-200" },
   qr_required: { label: "QR richiesto", tone: "ring-1 ring-inset ring-amber-500/30 bg-amber-500/10 text-amber-200" },
-  connected: { label: "Connesso", tone: "ring-1 ring-inset ring-emerald-500/30 bg-emerald-500/10 text-emerald-200" },
+  connected: { label: "Connesso", tone: "ring-1 ring-inset ring-success/30 bg-success/10 text-success-inverse" },
   error: { label: "Errore", tone: "ring-1 ring-inset ring-rose-500/30 bg-rose-500/10 text-rose-200" },
 };
 
 const lightStatusCopy: Record<OrgAdminWhatsAppConnection["status"], string> = {
   not_connected: "border-slate-200 bg-slate-100 text-slate-700",
   qr_required: "border-amber-200 bg-amber-50 text-amber-700",
-  connected: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  connected: "border-success/30 bg-success-soft text-success",
   error: "border-rose-200 bg-rose-50 text-rose-700",
 };
 

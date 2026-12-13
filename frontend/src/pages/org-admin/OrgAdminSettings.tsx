@@ -831,7 +831,7 @@ const OrgAdminSettings = () => {
             >
               <span>{tab.label}</span>
               {tab.key === "documenti" && org?.has_statute && (
-                <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600">
+                <span className="inline-flex items-center rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-bold text-success">
                   {org.statute_version || "PDF"}
                 </span>
               )}
@@ -1002,8 +1002,8 @@ const OrgAdminSettings = () => {
           </div>
 
           {saveMsg && (
-            <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
-              <p className="text-sm font-medium text-emerald-700">{saveMsg}</p>
+            <div className="mt-5 rounded-xl border border-success/30 bg-success/10 px-4 py-3" role="status">
+              <p className="text-sm font-medium text-success">{saveMsg}</p>
             </div>
           )}
           {saveError && (
@@ -1034,7 +1034,7 @@ const OrgAdminSettings = () => {
           {org?.has_statute ? (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--oa-line-strong)] bg-[var(--oa-panel-soft)] p-4">
               <div className="flex min-w-0 items-center gap-3.5">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
                   <svg
                     className="h-6 w-6"
                     viewBox="0 0 24 24"
@@ -1055,7 +1055,7 @@ const OrgAdminSettings = () => {
                     <p className="text-sm font-semibold text-[var(--oa-text)]">
                       Statuto attuale: {org.statute_version}
                     </p>
-                    <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-600">
+                    <span className="inline-flex items-center rounded-full border border-success/30 bg-success/15 px-2 py-0.5 text-[11px] font-bold text-success">
                       {org.statute_version}
                     </span>
                   </div>
@@ -1185,8 +1185,8 @@ const OrgAdminSettings = () => {
           </div>
 
           {uploadMsg && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
-              <p className="text-sm font-medium text-emerald-700">{uploadMsg}</p>
+            <div className="rounded-xl border border-success/30 bg-success/10 px-4 py-3" role="status">
+              <p className="text-sm font-medium text-success">{uploadMsg}</p>
             </div>
           )}
           {uploadError && (
@@ -1224,7 +1224,7 @@ const OrgAdminSettings = () => {
                 className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${
                   communicationsLocked
                     ? "border-amber-500/35 bg-amber-500/15 text-amber-700"
-                    : "border-emerald-500/35 bg-emerald-500/15 text-emerald-700"
+                    : "border-success/35 bg-success/15 text-success"
                 }`}
               >
                 {communicationsLocked ? "Modulo non attivo" : `Mode attuale: ${emailPreview.selectedMode}`}
@@ -1338,7 +1338,7 @@ const OrgAdminSettings = () => {
                   className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                     communicationsLocked
                       ? "border-amber-500/35 bg-amber-500/15 text-amber-700"
-                      : "border-emerald-500/35 bg-emerald-500/15 text-emerald-700"
+                      : "border-success/35 bg-success/15 text-success"
                   }`}
                 >
                   {communicationsLocked ? "Non attivo" : "Attivo"}
@@ -1379,7 +1379,7 @@ const OrgAdminSettings = () => {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Fallback usato</span>
-                <strong className={emailPreview.fallbackUsed ? "text-amber-600" : "text-emerald-600"}>
+                <strong className={emailPreview.fallbackUsed ? "text-amber-600" : "text-success"}>
                   {emailPreview.fallbackUsed ? "Si, system mode" : "No, association mode"}
                 </strong>
               </div>
@@ -1654,8 +1654,8 @@ const OrgAdminSettings = () => {
           </fieldset>
 
           {walletSaveMsg && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3" role="status">
-              <p className="text-sm font-medium text-emerald-700">{walletSaveMsg}</p>
+            <div className="rounded-xl border border-success/30 bg-success/10 px-4 py-3" role="status">
+              <p className="text-sm font-medium text-success">{walletSaveMsg}</p>
             </div>
           )}
           {walletSaveError && (
@@ -1803,7 +1803,7 @@ const OrgAdminSettings = () => {
 
           {appleWalletFeedback && (
             <p
-              className={`text-sm font-medium ${appleWalletFeedback.error ? "text-rose-700" : "text-emerald-700"}`}
+              className={`text-sm font-medium ${appleWalletFeedback.error ? "text-rose-700" : "text-success"}`}
               role={appleWalletFeedback.error ? "alert" : "status"}
             >
               {appleWalletFeedback.message}

@@ -123,7 +123,7 @@ type PreviewState = {
 };
 
 const inputClass =
-  "mt-2 w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#17494a] focus:ring-4 focus:ring-[#17494a]/10";
+  "mt-2 w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1e3a8a] focus:ring-4 focus:ring-[#1e3a8a]/10";
 const labelClass = "block text-sm font-semibold text-slate-900";
 const panelClass = "rounded-lg border border-neutral-200 bg-white p-4 shadow-none md:p-5";
 const subtlePanelClass = "rounded-lg border border-neutral-200 bg-neutral-50 p-4";
@@ -315,7 +315,7 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
   const normalized = String(value || "").toLowerCase();
   const className =
     normalized === "ready" || normalized === "sent"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      ? "border-success/30 bg-success-soft text-success"
       : normalized === "scheduled"
         ? "border-sky-200 bg-sky-50 text-sky-700"
         : normalized === "failed"
@@ -466,7 +466,7 @@ function CampaignSummaryPanel({
 
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
         <div className="grid grid-cols-[2.4rem_minmax(0,1fr)] gap-3 p-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-[#0f5e5d]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#eef1f9] text-[#2446c7]">
             <CampaignTypeIcon value={draft.templateType} />
           </span>
           <div className="min-w-0">
@@ -538,7 +538,7 @@ function WizardHero({
         <div className="relative px-2">
           <div className="absolute left-[10%] right-[10%] top-6 hidden h-[2px] rounded-full bg-[#e4dbc9] md:block" />
           <div
-            className="absolute left-[10%] top-6 hidden h-[2px] rounded-full bg-[#17494a] transition-[width] duration-300 md:block"
+            className="absolute left-[10%] top-6 hidden h-[2px] rounded-full bg-[#1e3a8a] transition-[width] duration-300 md:block"
             style={{
               width: steps.length > 1 ? `${(activeIndex / (steps.length - 1)) * 80}%` : "0%",
             }}
@@ -558,9 +558,9 @@ function WizardHero({
                   <div
                     className={`relative z-[1] flex h-12 w-12 items-center justify-center rounded-full border text-base font-semibold transition ${
                       active || complete
-                        ? "border-[#17494a] bg-[#17494a] text-white shadow-[0_16px_30px_rgba(23,73,74,0.18)]"
+                        ? "border-[#1e3a8a] bg-[#1e3a8a] text-white shadow-[0_16px_30px_rgba(30,58,138,0.18)]"
                         : "border-[#ded6c8] bg-white text-slate-400"
-                    } ${onStepSelect ? "hover:-translate-y-0.5 hover:border-[#17494a] hover:text-[#17494a]" : ""}`}
+                    } ${onStepSelect ? "hover:-translate-y-0.5 hover:border-[#1e3a8a] hover:text-[#1e3a8a]" : ""}`}
                   >
                     {index + 1}
                   </div>
@@ -654,7 +654,7 @@ function MemberPicker({
             type="button"
             className={`flex items-center justify-between rounded-[1rem] border px-4 py-3 text-left transition ${
               selectedIds.has(member.id)
-                ? "border-[#17494a] bg-[#ecf6f6]"
+                ? "border-[#1e3a8a] bg-[#eef1f9]"
                 : "border-[#e5ddcf] bg-white hover:border-[#cbbba0]"
             }`}
             onClick={() => onToggle(member)}
@@ -1510,7 +1510,7 @@ export function MessagesHub({
                 </div>
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {TEMPLATE_TYPE_OPTIONS.map((option) => (
-                    <button key={option.value} type="button" className={`rounded-[1.25rem] border p-4 text-left transition ${templateDraft.templateType === option.value ? "border-[#17494a] bg-[#eef7f7]" : "border-[#e4dccd] bg-[#fbfaf6] hover:border-[#cdbca2]"}`} onClick={() => setTemplateDraft((prev) => ({ ...prev, templateType: option.value }))}>
+                    <button key={option.value} type="button" className={`rounded-[1.25rem] border p-4 text-left transition ${templateDraft.templateType === option.value ? "border-[#1e3a8a] bg-[#eef1f9]" : "border-[#e4dccd] bg-[#fbfaf6] hover:border-[#cdbca2]"}`} onClick={() => setTemplateDraft((prev) => ({ ...prev, templateType: option.value }))}>
                       <span className="text-sm font-semibold text-slate-950">{option.label}</span>
                       <span className="mt-2 block text-sm leading-6 text-slate-500">{option.description}</span>
                     </button>
@@ -1633,7 +1633,7 @@ export function MessagesHub({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-                <button className="text-[#0f5e5d] hover:underline" type="button" onClick={backToLibrary}>
+                <button className="text-[#2446c7] hover:underline" type="button" onClick={backToLibrary}>
                   Comunicazioni
                 </button>
                 <span>›</span>
@@ -1707,11 +1707,11 @@ export function MessagesHub({
                       <p className="text-sm font-semibold text-slate-950">Programmazione</p>
                       <div className="mt-3 grid gap-2">
                         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                          <input type="radio" checked={!campaignDraft.scheduledAt} onChange={() => setCampaignDraft((prev) => ({ ...prev, scheduledAt: "" }))} className="text-[#0f5e5d]" />
+                          <input type="radio" checked={!campaignDraft.scheduledAt} onChange={() => setCampaignDraft((prev) => ({ ...prev, scheduledAt: "" }))} className="text-[#2446c7]" />
                           Invia ora
                         </label>
                         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                          <input type="radio" checked={Boolean(campaignDraft.scheduledAt)} onChange={() => setCampaignDraft((prev) => ({ ...prev, scheduledAt: prev.scheduledAt || new Date().toISOString().slice(0, 16) }))} className="text-[#0f5e5d]" />
+                          <input type="radio" checked={Boolean(campaignDraft.scheduledAt)} onChange={() => setCampaignDraft((prev) => ({ ...prev, scheduledAt: prev.scheduledAt || new Date().toISOString().slice(0, 16) }))} className="text-[#2446c7]" />
                           Programma per dopo
                         </label>
                         <input type="datetime-local" className={inputClass} value={campaignDraft.scheduledAt} onChange={(event) => setCampaignDraft((prev) => ({ ...prev, scheduledAt: event.target.value }))} />
@@ -1728,15 +1728,15 @@ export function MessagesHub({
                         type="button"
                         className={`relative rounded-xl border p-4 text-center transition ${
                           campaignDraft.templateType === option.value
-                            ? "border-[#0f5e5d] bg-[#eef8f5] shadow-[0_18px_36px_-30px_rgba(15,94,93,0.5)]"
+                            ? "border-[#1e3a8a] bg-[#eef1f9] shadow-[0_18px_36px_-30px_rgba(30,58,138,0.5)]"
                             : "border-slate-200 bg-white hover:border-[#a9bfbc]"
                         }`}
                         onClick={() => setCampaignDraft((prev) => ({ ...prev, templateType: option.value }))}
                       >
                         {campaignDraft.templateType === option.value ? (
-                          <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#0f5e5d] text-xs text-white">✓</span>
+                          <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#1e3a8a] text-xs text-white">✓</span>
                         ) : null}
-                        <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-[#0f5e5d]">
+                        <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-[#eef1f9] text-[#2446c7]">
                           <CampaignTypeIcon value={option.value} />
                         </span>
                         <span className="mt-3 block text-sm font-semibold text-slate-950">{option.label}</span>
@@ -1764,7 +1764,7 @@ export function MessagesHub({
                           type="button"
                           className={`relative rounded-xl border p-4 text-center transition ${
                             selected
-                              ? "border-[#0f5e5d] bg-[#eef8f5] shadow-[0_18px_36px_-30px_rgba(15,94,93,0.5)]"
+                              ? "border-[#1e3a8a] bg-[#eef1f9] shadow-[0_18px_36px_-30px_rgba(30,58,138,0.5)]"
                               : "border-slate-200 bg-white hover:border-[#a9bfbc]"
                           }`}
                           onClick={() =>
@@ -1776,7 +1776,7 @@ export function MessagesHub({
                           }
                         >
                           {selected ? (
-                            <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#0f5e5d] text-xs text-white">✓</span>
+                            <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-[#1e3a8a] text-xs text-white">✓</span>
                           ) : null}
                           <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50 text-slate-700">
                             {option.key === "custom" ? "▽" : option.key === "renewal" ? "◷" : option.key === "expired" ? "!" : "◎"}
@@ -1930,7 +1930,7 @@ export function MessagesHub({
             <div className="inline-flex rounded-[1rem] border border-[#ddd4c3] bg-[#f6f2e8] p-1">
               <button
                 className={`rounded-[0.8rem] px-4 py-2 text-sm font-semibold transition ${
-                  subtab === "campaigns" ? "bg-[#17494a] text-white shadow-sm" : "text-[#31484a] hover:bg-white"
+                  subtab === "campaigns" ? "bg-[#1e3a8a] text-white shadow-sm" : "text-[#33454d] hover:bg-white"
                 }`}
                 type="button"
                 onClick={() => setSubtab("campaigns")}
@@ -1939,7 +1939,7 @@ export function MessagesHub({
               </button>
               <button
                 className={`rounded-[0.8rem] px-4 py-2 text-sm font-semibold transition ${
-                  subtab === "templates" ? "bg-[#17494a] text-white shadow-sm" : "text-[#31484a] hover:bg-white"
+                  subtab === "templates" ? "bg-[#1e3a8a] text-white shadow-sm" : "text-[#33454d] hover:bg-white"
                 }`}
                 type="button"
                 onClick={() => setSubtab("templates")}

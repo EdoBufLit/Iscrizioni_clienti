@@ -273,7 +273,7 @@ export function CommunicationsOverview({
                   <span className="block text-sm font-semibold text-slate-950">{row.label}</span>
                   <span className="mt-0.5 block truncate text-xs text-slate-500">{row.detail}</span>
                 </span>
-                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-emerald-700">
+                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-success">
                   {row.status}
                   <span aria-hidden="true">›</span>
                 </span>

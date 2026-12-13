@@ -286,7 +286,7 @@ const PublicFormPage = () => {
   }
 
   if (successMessage && form) {
-    const accentColor = form.accent_color || "#0f766e";
+    const accentColor = form.accent_color || "#2446c7";
     return (
       <div className="public-form-page-shell min-h-screen flex items-center justify-center">
         <div className="public-form-status-card max-w-xl w-full mx-4 rounded-3xl border p-8 text-center shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05)]">

@@ -147,21 +147,21 @@ export default function CreateCardLotModal({ open, onClose, onCreated, onAuthErr
             onChange={(event) => { setQuantity(event.target.value); setError(""); }} />
           <div className="mt-2 flex gap-2" aria-label="Quantità rapide">
             {[100, 300, 500].map((amount) => <button key={amount} type="button" disabled={saving} aria-pressed={quantityNumber === amount}
-              className={`rounded-lg border px-3 py-1.5 text-sm transition ${quantityNumber === amount ? "border-emerald-600 bg-emerald-50 font-semibold text-emerald-800" : "border-neutral-200 text-neutral-600 hover:border-emerald-600"}`}
+              className={`rounded-lg border px-3 py-1.5 text-sm transition ${quantityNumber === amount ? "border-success bg-success-soft font-semibold text-success" : "border-neutral-200 text-neutral-600 hover:border-success"}`}
               onClick={() => { setQuantity(String(amount)); setError(""); }}>{amount}</button>)}
           </div>
           {!quantityValid ? <p id="new-lot-quantity-error" className="mt-2 text-sm text-red-700">Inserisci un numero intero da 1 a 100.000.</p> : null}
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4" aria-live="polite" aria-busy={loadingPreview}>
-          <div className="flex items-center justify-between gap-3 text-sm text-emerald-900">
+        <div className="rounded-xl border border-success/30 bg-success/70 p-4" aria-live="polite" aria-busy={loadingPreview}>
+          <div className="flex items-center justify-between gap-3 text-sm text-success">
             <span className="flex items-center gap-2 font-semibold"><SuperAdminIcon name="cards" className="h-4 w-4" />Intervallo previsto</span>
             {currentPreview ? <span>Anno {currentPreview.year}</span> : null}
           </div>
-          {loadingPreview ? <p className="mt-3 text-sm text-emerald-800">Calcolo dell'intervallo…</p> : currentPreview ? <>
-            <p className="mt-3 text-2xl font-semibold tabular-nums text-emerald-950">{currentPreview.range_start_label} <span className="font-normal text-emerald-700">–</span> {currentPreview.range_end_label}</p>
-            <p className="mt-2 text-sm text-emerald-800">{currentPreview.quantity.toLocaleString("it-IT")} tessere · {selectedOrg?.numbering_mode === "shared_assonam" ? "Numerazione condivisa ASSONAM" : "Numerazione dell'associazione"}</p>
-            <p className="mt-2 text-xs leading-5 text-emerald-800">L'intervallo definitivo viene confermato alla creazione.</p>
-          </> : <p className="mt-3 text-sm text-emerald-800">Seleziona l'associazione e la quantità per vedere i numeri del nuovo lotto.</p>}
+          {loadingPreview ? <p className="mt-3 text-sm text-success">Calcolo dell'intervallo…</p> : currentPreview ? <>
+            <p className="mt-3 text-2xl font-semibold tabular-nums text-success">{currentPreview.range_start_label} <span className="font-normal text-success">–</span> {currentPreview.range_end_label}</p>
+            <p className="mt-2 text-sm text-success">{currentPreview.quantity.toLocaleString("it-IT")} tessere · {selectedOrg?.numbering_mode === "shared_assonam" ? "Numerazione condivisa ASSONAM" : "Numerazione dell'associazione"}</p>
+            <p className="mt-2 text-xs leading-5 text-success">L'intervallo definitivo viene confermato alla creazione.</p>
+          </> : <p className="mt-3 text-sm text-success">Seleziona l'associazione e la quantità per vedere i numeri del nuovo lotto.</p>}
         </div>
         {previewError ? <p role="alert" className="text-sm text-red-700">{previewError} <button type="button" className="underline" onClick={() => setReload((value) => value + 1)}>Ricalcola</button></p> : null}
         {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}

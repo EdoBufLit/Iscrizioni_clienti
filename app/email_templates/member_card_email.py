@@ -26,7 +26,7 @@ def _badge_action(url: str, badge_url: str, alt: str, width: int, height: int, c
              style="display:inline-block;vertical-align:middle;width:{width}px;height:auto;max-width:100%;border:0;">"""
     return f"""<p class="{css_class}" style="margin:4px 0 0;text-align:center;">
       <a class="member-link" href="{url}" title="{_escaped(alt)}"
-         style="display:inline-block;max-width:100%;color:#174d9d;font-size:14px;line-height:44px;text-decoration:none;">{content}</a>
+         style="display:inline-block;max-width:100%;color:#2446C7;font-size:14px;line-height:44px;text-decoration:none;">{content}</a>
     </p>"""
 
 
@@ -47,7 +47,7 @@ def _pdf_download_action(url: str, icon_url: str) -> str:
              style="display:inline-block;vertical-align:middle;width:22px;height:22px;border:0;"> """
     return f"""<p class="member-pdf-badge" style="margin:8px 0 0;text-align:center;">
       <a href="{url}"
-         style="display:inline-block;box-sizing:border-box;max-width:100%;background-color:#111827;color:#ffffff;
+         style="display:inline-block;box-sizing:border-box;max-width:100%;background-color:#1E3A8A;color:#ffffff;
                 border-radius:8px;padding:10px 16px;font-size:14px;line-height:24px;
                 font-weight:700;text-decoration:none;">{icon}Scarica il PDF</a>
     </p>"""
@@ -55,7 +55,7 @@ def _pdf_download_action(url: str, icon_url: str) -> str:
 
 def _secondary_link(url: str, label: str) -> str:
     return f"""<a class="member-link" href="{url}" style="display:inline-block;margin:0 7px 5px;
-                   color:#174d9d;font-size:14px;line-height:22px;text-decoration:underline;">{label}</a>"""
+                   color:#2446C7;font-size:14px;line-height:22px;text-decoration:underline;">{label}</a>"""
 
 
 def build_member_card_email(
@@ -151,7 +151,7 @@ def build_member_card_email(
             <p style="margin:3px 0 0;font-size:21px;font-weight:700;line-height:27px;">{_escaped(member_full_name)}</p>
             <p style="margin:0;font-size:14px;line-height:20px;">{_escaped(association)}</p>
         </div>"""
-    validity_note = f"""<p class="member-muted" style="margin:9px 0 0;color:#526174;font-size:13px;
+    validity_note = f"""<p class="member-muted" style="margin:9px 0 0;color:#52636B;font-size:13px;
                          line-height:20px;">{_escaped(validity)}</p>""" if validity else ""
 
     asset_base = _escaped(frontend_base_url.rstrip("/"))
@@ -183,12 +183,12 @@ def build_member_card_email(
         if escaped_url and escaped_url not in used_urls:
             secondary_links.append(_secondary_link(escaped_url, label))
             used_urls.add(escaped_url)
-    footer = f"""<p class="member-rule" style="margin:15px 0 0;padding-top:10px;border-top:1px solid #dfe7ef;text-align:center;">
+    footer = f"""<p class="member-rule" style="margin:15px 0 0;padding-top:10px;border-top:1px solid #D9E0E2;text-align:center;">
             {"".join(secondary_links)}
           </p>""" if secondary_links else ""
     if access_hint:
-        footer += f'<p class="member-muted" style="margin:4px 0 0;font-size:12px;line-height:18px;color:#526174;text-align:center;">{_escaped(access_hint)}</p>'
-    subtitle_note = f"""<p class="member-muted" style="margin:6px 0 0;color:#526174;font-size:14px;line-height:21px;">{_escaped(subtitle)}</p>""" if subtitle else ""
+        footer += f'<p class="member-muted" style="margin:4px 0 0;font-size:12px;line-height:18px;color:#52636B;text-align:center;">{_escaped(access_hint)}</p>'
+    subtitle_note = f"""<p class="member-muted" style="margin:6px 0 0;color:#52636B;font-size:14px;line-height:21px;">{_escaped(subtitle)}</p>""" if subtitle else ""
 
     html_body = f"""<!doctype html>
 <html lang="it">
@@ -205,34 +205,34 @@ def build_member_card_email(
       .member-content {{ padding:27px 26px !important; }}
     }}
     @media (prefers-color-scheme: dark) {{
-      .member-canvas {{ background-color:#101a2b !important; }}
-      .member-surface {{ background-color:#19263a !important; }}
-      .member-panel {{ background-color:#223753 !important;color:#f1f5fb !important; }}
-      .member-panel p {{ color:#f1f5fb !important; }}
-      .member-ink {{ color:#f1f5fb !important; }}
-      .member-muted {{ color:#bdcadc !important; }}
-      .member-link {{ color:#a5c4ff !important; }}
-      .member-rule {{ border-color:#35435b !important; }}
+      .member-canvas {{ background-color:#10131F !important; }}
+      .member-surface {{ background-color:#181D2E !important; }}
+      .member-panel {{ background-color:#222940 !important;color:#EEF5F4 !important; }}
+      .member-panel p {{ color:#EEF5F4 !important; }}
+      .member-ink {{ color:#EEF5F4 !important; }}
+      .member-muted {{ color:#C0CBDB !important; }}
+      .member-link {{ color:#9DB4FF !important; }}
+      .member-rule {{ border-color:#333C5C !important; }}
     }}
   </style>
 </head>
-<body class="member-canvas" style="margin:0;background-color:#f1f5fa;color:#172b4d;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-  <div style="display:none;font-size:1px;color:#f1f5fa;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{_escaped(title)}</div>
-  <table role="presentation" class="member-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5fa" style="background-color:#f1f5fa;">
+<body class="member-canvas" style="margin:0;background-color:#F5F7F7;color:#152224;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <div style="display:none;font-size:1px;color:#F5F7F7;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{_escaped(title)}</div>
+  <table role="presentation" class="member-canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F5F7F7" style="background-color:#F5F7F7;">
     <tr><td align="center" style="padding:10px 4px;">
       <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
              style="width:100%;max-width:600px;table-layout:fixed;">
         <tr><td class="member-surface member-content" data-assonam-email-surface bgcolor="#ffffff"
                 style="background-color:#ffffff;border-radius:12px;padding:17px 13px 15px;overflow-wrap:anywhere;word-break:break-word;">
-          <h1 class="member-ink" style="margin:0;color:#172b4d;font-size:24px;font-size:clamp(23px,5vw,29px);line-height:1.2;font-weight:700;">{_escaped(title)}</h1>
-          <p class="member-ink" style="margin:8px 0 0;color:#172b4d;font-size:16px;line-height:23px;">{_escaped(greeting)}</p>
+          <h1 class="member-ink" style="margin:0;color:#152224;font-size:24px;font-size:clamp(23px,5vw,29px);line-height:1.2;font-weight:700;">{_escaped(title)}</h1>
+          <p class="member-ink" style="margin:8px 0 0;color:#152224;font-size:16px;line-height:23px;">{_escaped(greeting)}</p>
           {subtitle_note}
           <div style="margin-top:14px;">{card_visual}{validity_note}</div>
           <div style="padding:8px 0 0;">{wallet_and_download}</div>
           <div style="margin-top:16px;text-align:center;">
             {qr_image}
-            <p class="member-muted" style="margin:0 0 3px;color:#526174;font-size:14px;line-height:21px;">{qr_help}</p>
+            <p class="member-muted" style="margin:0 0 3px;color:#52636B;font-size:14px;line-height:21px;">{qr_help}</p>
             {verification_link}
           </div>
           {footer}

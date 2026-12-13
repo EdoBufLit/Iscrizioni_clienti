@@ -47,7 +47,7 @@ export default function MemberPaymentsPanel({ member, paymentStatus, onRegisterP
   const paid = Boolean(member.card_is_paid || ["completed", "manual_completed"].includes(member.payment_status ?? "") || (balance && balance.expected_cents > 0 && balance.paid_cents >= balance.expected_cents));
   const quotaStatus = reversed ? paymentStatus : partial
     ? { label: "Parzialmente pagata", tone: "border-amber-200 bg-amber-50 text-amber-700" }
-    : paid ? { label: "Pagata", tone: "border-emerald-200 bg-emerald-50 text-emerald-700" }
+    : paid ? { label: "Pagata", tone: "border-success/30 bg-success-soft text-success" }
       : balance && balance.outstanding_cents > 0 ? { label: "In attesa", tone: "border-amber-200 bg-amber-50 text-amber-700" }
         : paymentStatus;
   // payment_required governs online payment before card issue; cash-only clubs can still have a fee due.

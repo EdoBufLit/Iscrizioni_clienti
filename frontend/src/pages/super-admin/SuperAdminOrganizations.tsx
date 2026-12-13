@@ -358,11 +358,11 @@ const SuperAdminOrganizations = () => {
           </div>
           )}
           {!error && deleteSuccess && (
-          <div className="rounded-xl border border-emerald-200/50 bg-emerald-50/50 p-5 flex items-center gap-3 animate-in slide-in-from-top-2 duration-300">
-            <svg className="h-5 w-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <div className="rounded-xl border border-success/50 bg-success/50 p-5 flex items-center gap-3 animate-in slide-in-from-top-2 duration-300">
+            <svg className="h-5 w-5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
             </svg>
-            <p className="text-sm font-bold text-emerald-900">{deleteSuccess}</p>
+            <p className="text-sm font-bold text-success">{deleteSuccess}</p>
           </div>
           )}
         </div>

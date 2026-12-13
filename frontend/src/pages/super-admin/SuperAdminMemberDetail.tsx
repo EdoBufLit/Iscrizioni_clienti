@@ -56,7 +56,7 @@ function formatDate(value: string | null | undefined): string {
 
 function getMemberStatusTone(status: string): string {
   const normalized = status.toLowerCase();
-  if (normalized === "active") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (normalized === "active") return "border-success/30 bg-success-soft text-success";
   if (normalized === "expired") return "border-red-200 bg-red-50 text-red-700";
   if (normalized === "rejected") return "border-rose-200 bg-rose-50 text-rose-700";
   if (normalized.includes("pending")) return "border-amber-200 bg-amber-50 text-amber-700";

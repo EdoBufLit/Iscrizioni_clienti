@@ -14,6 +14,7 @@ from app.models import EmailTemplate
 from app.services.annual_memberships import as_rome_datetime
 from app.services.managed_renewal_email import MANAGED_RENEWAL_MARKER, canonical_renewal_preset_html, refresh_untouched_system_renewal_templates
 from app.services.member_membership import resolve_member_valid_until
+from app.services.brand_palette import LOGO_BLUE
 
 
 EMAIL_TEMPLATE_CHANNEL = "email"
@@ -219,8 +220,8 @@ AVAILABLE_TEMPLATE_VARIABLES = [
 ]
 
 DEFAULT_EMAIL_DESIGN = {
-    "accent_color": "#0f766e",
-    "button_color": "#0f766e",
+    "accent_color": LOGO_BLUE,
+    "button_color": LOGO_BLUE,
     "hide_logo": False,
     "logo_url": "",
     "hero_image_url": "",
@@ -824,7 +825,7 @@ def decorate_rendered_email(
 
     cta_html = ""
     cta_text = ""
-    note_html = f"<p style=\"margin:16px 0 0;color:#475569;font-size:14px\">{html.escape(cta_note)}</p>" if cta_note else ""
+    note_html = f"<p style=\"margin:16px 0 0;color:#52636B;font-size:14px\">{html.escape(cta_note)}</p>" if cta_note else ""
     hero_html = (
         f"<div style=\"height:180px;background:url('{html.escape(hero_image_url, quote=True)}') center/cover no-repeat;"
         f"border-radius:24px 24px 0 0\"></div>"
@@ -838,7 +839,7 @@ def decorate_rendered_email(
         else ""
     )
     association_name_html = (
-        f"<div style=\"font-size:18px;font-weight:700;color:#0f172a\">{html.escape(association_name)}</div>"
+        f"<div style=\"font-size:18px;font-weight:700;color:#152224\">{html.escape(association_name)}</div>"
         if resolved_design["show_association_name"]
         else ""
     )
@@ -851,9 +852,9 @@ def decorate_rendered_email(
     }.get(style_preset, "#f8fafc")
     layout_styles = {
         "modern": {
-            "outer_bg": "#f3f7f9",
+            "outer_bg": "#F5F7F7",
             "card_bg": "#ffffff",
-            "border": "#dce7ec",
+            "border": "#D9E0E2",
             "badge_bg": "#ecfeff",
             "badge_fg": accent_color,
         },
@@ -862,7 +863,7 @@ def decorate_rendered_email(
             "card_bg": "#ffffff",
             "border": "#cbd5e1",
             "badge_bg": "#e2e8f0",
-            "badge_fg": "#334155",
+            "badge_fg": "#52636B",
         },
         "elegant": {
             "outer_bg": "#faf7f2",
@@ -886,9 +887,9 @@ def decorate_rendered_email(
             "badge_fg": "#1d4ed8",
         },
     }.get(layout_key, {
-        "outer_bg": "#f3f7f9",
+        "outer_bg": "#F5F7F7",
         "card_bg": "#ffffff",
-        "border": "#dce7ec",
+        "border": "#D9E0E2",
         "badge_bg": "#ecfeff",
         "badge_fg": accent_color,
     })
@@ -933,7 +934,7 @@ def decorate_rendered_email(
         "body_size": "15px",
     })
     title_html = (
-        f"<h1 style=\"margin:0 0 18px;font-size:30px;line-height:1.15;color:#0f172a;font-weight:800;font-family:{font_styles['title']}\">"
+        f"<h1 style=\"margin:0 0 18px;font-size:30px;line-height:1.15;color:#152224;font-weight:800;font-family:{font_styles['title']}\">"
         f"{html.escape(email_title)}</h1>"
         if email_title
         else ""
@@ -967,14 +968,14 @@ def decorate_rendered_email(
     )
     legacy_highlight_html = (
         f"<div style=\"margin:0 0 24px;padding:18px 20px;border-radius:18px;background:{layout_styles['badge_bg']};border:1px solid {layout_styles['border']}\">"
-        f"<div style=\"font-size:16px;font-weight:800;color:#0f172a;margin-bottom:8px\">{html.escape(highlight_title or 'In evidenza')}</div>"
-        f"<div style=\"color:#334155;font-size:14px;line-height:1.7\">{html.escape(highlight_body)}</div></div>"
+        f"<div style=\"font-size:16px;font-weight:800;color:#152224;margin-bottom:8px\">{html.escape(highlight_title or 'In evidenza')}</div>"
+        f"<div style=\"color:#52636B;font-size:14px;line-height:1.7\">{html.escape(highlight_body)}</div></div>"
         if highlight_body
         else ""
     )
     modern_highlight_html = (
         f"<div style=\"margin:24px 0;padding:18px 20px;border-radius:20px;background:{surface_tint};"
-        f"border:1px solid rgba(15,23,42,0.08);color:#0f172a;font-weight:600\">{html.escape(highlight_box)}</div>"
+        f"border:1px solid rgba(15,23,42,0.08);color:#152224;font-weight:600\">{html.escape(highlight_box)}</div>"
         if highlight_box
         else ""
     )
@@ -982,17 +983,17 @@ def decorate_rendered_email(
     event_html = (
         f"<div style=\"margin:0 0 24px;padding:18px 20px;border-radius:18px;background:#ffffff;border:1px dashed {layout_styles['border']}\">"
         f"<div style=\"font-size:12px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:{layout_styles['badge_fg']};margin-bottom:10px\">Dettagli evento</div>"
-        f"<div style=\"color:#0f172a;font-size:14px;line-height:1.75;white-space:pre-line\">{html.escape(event_details)}</div></div>"
+        f"<div style=\"color:#152224;font-size:14px;line-height:1.75;white-space:pre-line\">{html.escape(event_details)}</div></div>"
         if event_details
         else ""
     )
     signature_role_html = (
-        f"<div style=\"color:#64748b\">{html.escape(signature_role)}</div>"
+        f"<div style=\"color:#52636B\">{html.escape(signature_role)}</div>"
         if signature_role
         else ""
     )
     signature_html = (
-        f"<div style=\"margin:28px 0 0;color:#0f172a;font-size:15px;line-height:1.6\">"
+        f"<div style=\"margin:28px 0 0;color:#152224;font-size:15px;line-height:1.6\">"
         f"<div style=\"font-weight:700\">{html.escape(signature_name)}</div>"
         f"{signature_role_html}"
         "</div>"
@@ -1001,10 +1002,10 @@ def decorate_rendered_email(
     )
     if signature:
         signature_html = (
-            f"<p style=\"margin:28px 0 0;color:#0f172a;font-weight:600;white-space:pre-line\">{html.escape(signature)}</p>"
+            f"<p style=\"margin:28px 0 0;color:#152224;font-weight:600;white-space:pre-line\">{html.escape(signature)}</p>"
         )
     final_note_html = (
-        f"<div style=\"margin-top:24px;padding-top:18px;border-top:1px solid {layout_styles['border']};color:#64748b;font-size:13px;line-height:1.7\">{html.escape(final_note)}</div>"
+        f"<div style=\"margin-top:24px;padding-top:18px;border-top:1px solid {layout_styles['border']};color:#52636B;font-size:13px;line-height:1.7\">{html.escape(final_note)}</div>"
         if final_note
         else ""
     )
@@ -1014,7 +1015,7 @@ def decorate_rendered_email(
     )
     section_html = {
         "hero": f"{kicker_html}{title_html}{content_image_html}{secondary_image_html}",
-        "body": f"<div style=\"color:#0f172a;font-size:{font_styles['body_size']};line-height:1.7\">{body_html}</div>",
+        "body": f"<div style=\"color:#152224;font-size:{font_styles['body_size']};line-height:1.7\">{body_html}</div>",
         "cta": f"{note_html}{cta_html}",
         "highlight": highlight_html,
         "event": event_html,

@@ -134,7 +134,7 @@ export default function OrgAdminStripeDemoBilling() {
     return [
       {
         label: state.account.onboarding_complete ? "Onboarding completo" : "Onboarding incompleto",
-        tone: state.account.onboarding_complete ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200",
+        tone: state.account.onboarding_complete ? "bg-success-soft text-success ring-success/30" : "bg-amber-50 text-amber-700 ring-amber-200",
       },
       {
         label: state.account.ready_to_process_payments ? "Card payments attivi" : "Card payments inattivi",

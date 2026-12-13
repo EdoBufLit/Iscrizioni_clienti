@@ -47,7 +47,7 @@ const baseInputClass =
   "mt-1 w-full rounded-xl border border-black/10 bg-white px-4 py-3 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-brand/40 focus:ring-2 focus:ring-brand/10 shadow-sm";
 
 function getAccentColor(form: FormCanvasForm): string {
-  return form.accent_color || "#0f766e";
+  return form.accent_color || "#2446c7";
 }
 
 function getPageTheme(pageStyle: string | null | undefined) {

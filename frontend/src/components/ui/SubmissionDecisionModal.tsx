@@ -58,7 +58,7 @@ const SubmissionDecisionModal = ({
           </div>
         ) : null}
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-900">
+        <div className="rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm leading-6 text-success">
           Il messaggio WhatsApp al socio viene inviato dalle regole configurate in Comunicazioni &gt; WhatsApp &gt; Automazioni.
           Questa azione aggiorna lo stato operativo della richiesta.
         </div>

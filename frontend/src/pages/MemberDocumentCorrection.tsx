@@ -139,7 +139,7 @@ const MemberDocumentCorrection = () => {
           <div className="auth-shell mx-auto max-w-3xl p-5 sm:p-8 md:p-10">
             <p className="section-title">Documento inviato</p>
             <h1 className="section-heading auth-title">Nuova versione ricevuta</h1>
-            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm leading-7 text-emerald-800" role="status">
+            <div className="mt-6 rounded-2xl border border-success/30 bg-success-soft p-5 text-sm leading-7 text-success" role="status">
               Il documento è tornato in revisione. Riceverai le successive comunicazioni
               dalla tua associazione.
             </div>

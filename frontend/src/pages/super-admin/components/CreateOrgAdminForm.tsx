@@ -51,8 +51,8 @@ const CreateOrgAdminForm = memo(function CreateOrgAdminForm({
           </div>
         )}
         {createSuccess && (
-          <div className="rounded-md border border-emerald-200/60 bg-emerald-50 px-4 py-3">
-            <p className="text-sm text-emerald-700">{createSuccess}</p>
+          <div className="rounded-md border border-success/60 bg-success-soft px-4 py-3">
+            <p className="text-sm text-success">{createSuccess}</p>
           </div>
         )}
       </div>

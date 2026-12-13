@@ -96,11 +96,11 @@ const ManualPaymentForm = memo(function ManualPaymentForm({
       )}
 
       {!embedded && payments && payments.length > 0 && (
-        <div className="mt-4 rounded-lg border border-emerald-200/70 bg-emerald-50 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+        <div className="mt-4 rounded-lg border border-success/70 bg-success-soft px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-success">
             Ultimo pagamento
           </p>
-          <div className="mt-1 text-sm text-emerald-900">
+          <div className="mt-1 text-sm text-success">
             <p className="font-medium">
               {payments[0].amount.toFixed(2)} EUR · {payments[0].method}
             </p>
@@ -166,7 +166,7 @@ const ManualPaymentForm = memo(function ManualPaymentForm({
 
       <div className="mt-4 min-h-[24px]">
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {message && <p role="status" className="text-sm text-emerald-600">{message}</p>}
+        {message && <p role="status" className="text-sm text-success">{message}</p>}
       </div>
 
       <button
