@@ -1972,7 +1972,7 @@ export function MessagesHub({
                 </select>
               </label>
             </div>
-            <div className="overflow-hidden rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
+            <div className="rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
               {templateOptions.length === 0 ? (
                 <div className="px-5 py-10 text-center text-sm text-slate-500">
                   Nessun modello trovato con questi filtri.
@@ -2027,7 +2027,7 @@ export function MessagesHub({
                 </button>
               ))}
             </div>
-            <ul className="overflow-hidden rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
+            <ul className="rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
               {campaignOptions.length === 0 ? (
                 <li className="px-5 py-10 text-center text-sm text-slate-500">
                   Nessuna campagna in questo stato.

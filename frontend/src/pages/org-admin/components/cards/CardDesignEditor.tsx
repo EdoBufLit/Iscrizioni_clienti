@@ -72,7 +72,7 @@ export default function CardDesignEditor({ style, logoUrl, orgName, orgSlug, loc
           <div className="card-design-editor__stage" data-flipped={flipped}>
             <div className="card-design-editor__face" aria-hidden={flipped}>
               {standard2027Preview
-                ? <ConnessioniCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" />
+                ? <ConnessioniCardFront name="Mario Rossi" association={orgName || "Associazione"} number="12345" year={year} />
                 : <CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="front" year={year} dedicated={dedicated} />}
             </div>
             <div className="card-design-editor__face card-design-editor__face--back" aria-hidden={!flipped}><CardDesignPreview style={style} logoUrl={logoUrl} orgName={orgName} side="back" year={year} dedicated={dedicated} /></div>

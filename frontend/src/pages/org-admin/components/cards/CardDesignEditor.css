@@ -61,7 +61,7 @@
 .card-design-editor__face .card-builder-preview[data-card-side="front"] .card-builder-preview__chip { width: 16%; height: auto; aspect-ratio: 1.36; }
 .card-design-editor__face .card-builder-preview[data-card-side="back"] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: clamp(54px, 24cqw, 110px) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(6px, 2cqw, 14px);
   padding: 6% 7%;
@@ -72,6 +72,7 @@
   grid-column: 1 / -1;
   max-width: 78%;
   gap: clamp(2px, 0.8cqw, 6px);
+  overflow-wrap: anywhere;
 }
 .card-design-editor__face .card-builder-preview[data-card-side="back"] .card-builder-preview__back-copy span {
   font-size: clamp(8px, 2.3cqw, 11px);
@@ -82,7 +83,7 @@
 }
 .card-design-editor__face .card-builder-preview[data-card-side="back"] .card-builder-preview__qr {
   position: static;
-  width: clamp(54px, 24cqw, 110px);
+  width: 100%;
   height: auto;
   aspect-ratio: 1;
   font-size: clamp(10px, 3cqw, 14px);
@@ -90,7 +91,14 @@
 .card-design-editor__face .card-builder-preview[data-card-side="back"] .card-builder-preview__back-data {
   position: static;
   justify-self: end;
+  width: min(100%, 12rem);
+  min-width: 0;
+  gap: clamp(2px, 1cqw, 7px);
+}
+.card-design-editor__face .card-builder-preview[data-card-side="back"] .card-builder-preview__back-data span {
   font-size: clamp(8px, 2.4cqw, 12px);
+  gap: clamp(4px, 2cqw, 12px);
+  padding-bottom: clamp(2px, 0.8cqw, 6px);
 }
 .card-design-editor__flip-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 12px auto 0; padding: 10px 16px; font-size: 14px; }
 .card-design-editor__flip-action svg { width: 19px; height: 19px; }

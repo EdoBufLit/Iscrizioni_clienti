@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthError, type MemberProfile } from "./api";
-import { fetchMemberCards, linkMemberCard, selectMemberCard } from "./memberCards";
+import { confirmMemberCardLink, fetchMemberCards, requestMemberCardLink, selectMemberCard } from "./memberCards";
 import { readMemberSnapshot, saveMemberSnapshot } from "./memberSnapshot";
 import { invalidateSwrCache, readCachedApi, withSwrCache } from "./swrCache";
 
@@ -34,10 +34,13 @@ describe("Cambio iscrizione", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 401 })));
     await expect(fetchMemberCards()).rejects.toBeInstanceOf(AuthError);
   });
-  it("trasmette numero e password nel corpo della richiesta di collegamento", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+  it("invia i dati di iscrizione e il token in richieste POST distinte", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response("{}")));
     vi.stubGlobal("fetch", fetchMock);
-    await linkMemberCard({ org_slug: "altro-club", card_number: "001234", password: "SyntheticOther123!" });
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/member/cards/link", expect.objectContaining({ method: "POST", body: JSON.stringify({ org_slug: "altro-club", card_number: "001234", password: "SyntheticOther123!" }) }));
+    const input = { org_slug: "altro-club", card_number: "001234", email: "altra@example.com" };
+    await requestMemberCardLink(input);
+    await confirmMemberCardLink("token-di-prova");
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/member/cards/link/email", expect.objectContaining({ method: "POST", body: JSON.stringify(input) }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/member/cards/link/confirm", expect.objectContaining({ method: "POST", body: JSON.stringify({ token: "token-di-prova" }) }));
   });
 });

@@ -60,7 +60,7 @@ const Register = () => {
       if (result.authenticated) {
         navigate("/dashboard", { replace: true });
       } else {
-        navigate("/login", { replace: true });
+        navigate(result.email_confirmation_required ? "/login?joined=confirm" : "/login", { replace: true });
       }
     } catch {
       setError("Errore nella registrazione. Verifica i dati e riprova.");

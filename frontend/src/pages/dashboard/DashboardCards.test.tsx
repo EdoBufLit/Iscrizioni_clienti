@@ -6,14 +6,14 @@ import * as cardsApi from "../../lib/memberCards";
 import type { DashboardContext } from "./DashboardLayout";
 import DashboardCards from "./DashboardCards";
 
-vi.mock("../../lib/memberCards", async original => ({ ...await original<typeof import("../../lib/memberCards")>(), fetchMemberCards: vi.fn(), selectMemberCard: vi.fn(), linkMemberCard: vi.fn(), openSelectedMemberCard: vi.fn() }));
+vi.mock("../../lib/memberCards", async original => ({ ...await original<typeof import("../../lib/memberCards")>(), fetchMemberCards: vi.fn(), selectMemberCard: vi.fn(), requestMemberCardLink: vi.fn(), confirmMemberCardLink: vi.fn(), openSelectedMemberCard: vi.fn() }));
 vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), fetchOrganizations: vi.fn() }));
 const member: cardsApi.MemberCardItem = { id: 1, first_name: "Anna", last_name: "Collaudo", email: "anna@example.test", phone: null, fiscal_code: null, status: "active", card_no: 123, card_status: "attiva", card_year: 2026, membership_type: "annual", joined_at: "2026-07-01", valid_until: "2027-01-01T22:59:59Z", organization: { id: 2, name: "Club Uno", slug: "club-uno" }, can_select: true };
 const other: cardsApi.MemberCardItem = { ...member, id: 2, card_no: 456, organization: { id: 3, name: "Nome legale", club_display_name: "Club Due", slug: "club-due" } };
 const response: cardsApi.MemberCardsResponse = { account: { id: 9, email: "anna@example.test" }, selected_member_id: 1, items: [member, other] };
-function mount(offline = false) {
+function mount(offline = false, initialPath = "/dashboard/tessere") {
   const context: DashboardContext = { user: member, loading: false, profileError: null, reloadProfile: vi.fn(), offline };
-  return render(<MemoryRouter><Routes><Route element={<Outlet context={context} />}><Route path="*" element={<DashboardCards />} /></Route></Routes></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[initialPath]}><Routes><Route element={<Outlet context={context} />}><Route path="*" element={<DashboardCards />} /></Route></Routes></MemoryRouter>);
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -70,32 +70,31 @@ describe("Le mie tessere", () => {
     expect(screen.queryByRole("button", { name: "Apri tessera Club 20" })).not.toBeInTheDocument();
     expect(screen.getByText("In verifica")).toBeVisible();
   });
-  it("collega solo dopo invio esplicito delle credenziali dell’altra iscrizione", async () => {
-    vi.mocked(cardsApi.linkMemberCard).mockResolvedValue();
+  it("chiede il link senza collegare la tessera al primo invio", async () => {
+    vi.mocked(cardsApi.requestMemberCardLink).mockResolvedValue();
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Collega una tessera" }));
     const dialog = screen.getByRole("dialog");
     await within(dialog).findByRole("option", { name: "Club Due" });
     fireEvent.change(within(dialog).getByLabelText("Associazione"), { target: { value: "club-due" } });
     fireEvent.change(within(dialog).getByLabelText("Numero tessera"), { target: { value: "000456" } });
-    fireEvent.change(within(dialog).getByLabelText("Password dell’altra iscrizione"), { target: { value: "PasswordOther123!" } });
-    expect(cardsApi.linkMemberCard).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Collega al mio account" }));
-    await waitFor(() => expect(cardsApi.linkMemberCard).toHaveBeenCalledExactlyOnceWith({ org_slug: "club-due", card_number: "000456", password: "PasswordOther123!" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Tessera collegata al tuo account.");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Email dell’altra iscrizione"), { target: { value: "altra@example.com" } });
+    expect(cardsApi.requestMemberCardLink).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Invia link di conferma" }));
+    await waitFor(() => expect(cardsApi.requestMemberCardLink).toHaveBeenCalledExactlyOnceWith({ org_slug: "club-due", card_number: "000456", email: "altra@example.com" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Se i dati corrispondono");
+    expect(cardsApi.confirmMemberCardLink).not.toHaveBeenCalled();
   });
-  it("mostra l’errore di collegamento e cancella la password al fallimento", async () => {
-    vi.mocked(cardsApi.linkMemberCard).mockRejectedValue(new Error("Credenziali non valide."));
-    mount(); fireEvent.click(await screen.findByRole("button", { name: "Collega una tessera" }));
-    const dialog = screen.getByRole("dialog");
-    await within(dialog).findByRole("option", { name: "Club Due" });
-    fireEvent.change(within(dialog).getByLabelText("Associazione"), { target: { value: "club-due" } });
-    fireEvent.change(within(dialog).getByLabelText("Numero tessera"), { target: { value: "456" } });
-    fireEvent.change(within(dialog).getByLabelText("Password dell’altra iscrizione"), { target: { value: "wrong" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Collega al mio account" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Credenziali non valide.");
-    expect(within(dialog).getByLabelText("Password dell’altra iscrizione")).toHaveValue("");
+
+  it("collega la tessera soltanto dopo conferma esplicita nella pagina del link", async () => {
+    const token = "token-di-prova-per-il-collegamento";
+    vi.mocked(cardsApi.confirmMemberCardLink).mockResolvedValue();
+    mount(false, `/dashboard/tessere#collega=${token}`);
+    const dialog = await screen.findByRole("dialog", { name: "Conferma collegamento" });
+    expect(cardsApi.confirmMemberCardLink).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Conferma collegamento" }));
+    await waitFor(() => expect(cardsApi.confirmMemberCardLink).toHaveBeenCalledExactlyOnceWith(token));
+    expect(await screen.findByRole("status")).toHaveTextContent("Tessera collegata al tuo account.");
   });
   it("offline mostra soltanto la tessera salvata e non propone collegamenti", async () => {
     mount(true);

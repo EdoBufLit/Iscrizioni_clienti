@@ -119,11 +119,11 @@ const sectionTabs: Array<{ key: SectionTab; label: string; hint: string }> = [
 ];
 
 const weekdayOptions = [
-  { value: 0, label: "Lunedi" },
-  { value: 1, label: "Martedi" },
-  { value: 2, label: "Mercoledi" },
-  { value: 3, label: "Giovedi" },
-  { value: 4, label: "Venerdi" },
+  { value: 0, label: "Lunedì" },
+  { value: 1, label: "Martedì" },
+  { value: 2, label: "Mercoledì" },
+  { value: 3, label: "Giovedì" },
+  { value: 4, label: "Venerdì" },
   { value: 5, label: "Sabato" },
   { value: 6, label: "Domenica" },
 ];
@@ -365,6 +365,12 @@ function emptyRoomDraft() {
   return { id: null as number | null, name: "", is_active: true };
 }
 
+const tableShapeLabels: Record<string, string> = {
+  round: "Rotondo",
+  square: "Quadrato",
+  rectangle: "Rettangolare",
+};
+
 function emptyTableDraft(roomId: number | null = null) {
   return {
     id: null as number | null,
@@ -549,7 +555,7 @@ export default function OrgAdminBookings() {
     [searchParams, setSearchParams],
   );
 
-  const openEventOverlay = useCallback((item?: OrgAdminBookingEventSeries) => {
+  const openEventOverlay = useCallback((item?: OrgAdminBookingEventSeries, weekday = 0) => {
     setEventSeriesDraft(item ? {
       id: item.id,
       name: item.name,
@@ -561,7 +567,7 @@ export default function OrgAdminBookings() {
       is_default: Boolean(item.is_default),
       is_closed: Boolean(item.is_closed),
       time_slots_text: item.time_slots.map((slot) => slot.time.slice(0, 5)).join(", "),
-    } : emptyEventSeriesDraft());
+    } : { ...emptyEventSeriesDraft(), weekday });
     setManagementOverlay("event");
   }, []);
 
@@ -743,6 +749,7 @@ export default function OrgAdminBookings() {
     () => (selectedCalendarDate ? bookingsByDay.get(selectedCalendarDate) ?? [] : []),
     [bookingsByDay, selectedCalendarDate],
   );
+  const selectedRoomTables = roomTables.filter(table => table.room_id === selectedRoomId);
   const selectedRoom = useMemo(
     () => rooms.find((room) => room.id === selectedRoomId) ?? null,
     [rooms, selectedRoomId],
@@ -1456,7 +1463,7 @@ export default function OrgAdminBookings() {
   return (
     <div className="container-shell py-8 md:py-10">
       <div className="booking-admin-page mx-auto max-w-[92rem] space-y-6" data-section={section}>
-        <div className="booking-admin-mobile-head">
+        {(section === "agenda" || section === "map") && <div className="booking-admin-mobile-head">
           <div>
             <p>Prenotazioni</p>
             <h1>{sectionTabs.find((tab) => tab.key === section)?.label || "Agenda"}</h1>
@@ -1466,23 +1473,8 @@ export default function OrgAdminBookings() {
               + Prenotazione
             </button>
           ) : null}
-          {section === "events" ? (
-            <button type="button" onClick={() => openEventOverlay()}>
-              + Serata
-            </button>
-          ) : null}
-          {section === "rooms" ? (
-            <div className="booking-admin-mobile-head__actions">
-              <button type="button" onClick={() => openRoomOverlay()}>
-                + Sala
-              </button>
-              <button type="button" onClick={() => openTableOverlay()}>
-                + Tavolo
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <div className="booking-admin-page-header">
+        </div>}
+        {(section === "agenda" || section === "map") && <div className="booking-admin-page-header">
           <PageHeader
             eyebrow="Prenotazioni"
             title="Agenda prenotazioni"
@@ -1493,15 +1485,16 @@ export default function OrgAdminBookings() {
               </button>
             }
           />
-        </div>
+        </div>}
 
         <section className="booking-admin-tabs-shell rounded-[0.85rem] border border-slate-200 bg-white p-3 shadow-sm">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-center">
+          <div className={section === "agenda" || section === "map" ? "grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-center" : undefined}>
             <nav className="booking-admin-tabs flex gap-1 overflow-x-auto rounded-[0.7rem] bg-slate-50 p-1 scrollbar-hide">
               {sectionTabs.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
+                  aria-pressed={section === tab.key}
                   onClick={() => setSection(tab.key)}
                   className={`whitespace-nowrap rounded-[0.6rem] px-5 py-2.5 text-sm font-semibold transition ${
                     section === tab.key ? "bg-brand text-white shadow-sm" : "text-slate-600 hover:bg-white hover:text-slate-900"
@@ -1511,12 +1504,12 @@ export default function OrgAdminBookings() {
                 </button>
               ))}
             </nav>
-            <div className="booking-top-kpis grid gap-3 sm:grid-cols-4">
+            {(section === "agenda" || section === "map") && <div className="booking-top-kpis grid gap-3 sm:grid-cols-4">
               <KpiCard label="Form booking" value={forms.length} tone="success" />
               <KpiCard label="Prenotazioni mese" value={monthOccupancy.total} tone="info" />
               <KpiCard label="Da confermare" value={monthOccupancy.pending} tone="warning" />
               <KpiCard label="Sale attive" value={rooms.filter((room) => room.is_active).length} tone="success" />
-            </div>
+            </div>}
           </div>
         </section>
 
@@ -1569,101 +1562,48 @@ export default function OrgAdminBookings() {
         {section === "events" && (
           <BookingEventSeriesPanel
             items={eventSeries}
-            draft={eventSeriesDraft}
-            setDraft={setEventSeriesDraft}
-            onSave={handleEventSeriesSave}
-            onDelete={handleEventSeriesDelete}
-            onCreate={() => openEventOverlay()}
+            onCreate={(weekday) => openEventOverlay(undefined, weekday)}
             onEdit={openEventOverlay}
-            saving={saving}
           />
         )}
 
         {section === "rooms" && (
-          <div className="booking-management-stack">
-            <ManagementShell
-              title="Sale"
-              subtitle="Spazi disponibili"
-              action={
-                <button
-                  type="button"
-                  onClick={() => openRoomOverlay()}
-                  className="booking-management-action"
-                >
-                  + Nuova sala
-                </button>
-              }
-              main={
-                <div className="booking-management-list">
-                {rooms.map((room) => (
-                  <button
-                    key={room.id}
-                    type="button"
-                    onClick={() => openRoomOverlay(room)}
-                    className={`booking-management-row ${roomDraft.id === room.id ? "is-selected" : ""}`}
-                  >
-                    <span>
-                      <strong>{room.name}</strong>
-                      <small>{room.is_active ? "Sala attiva" : "Sala in pausa"}</small>
-                    </span>
+          <section className="booking-catalog">
+            <header className="booking-catalog__header">
+              <h1>Sale/Tavoli</h1>
+              <button type="button" className="btn-primary" onClick={() => openTableOverlay()} disabled={!selectedRoom}>+ Tavolo</button>
+            </header>
+            <div className="booking-catalog__room-bar">
+              <div role="group" aria-label="Filtra tavoli per sala" className="booking-catalog__chips">
+                {rooms.map(room => (
+                  <button type="button" key={room.id} aria-pressed={selectedRoomId === room.id} onClick={() => setSelectedRoomId(room.id)}>
+                    {room.name}{!room.is_active && " · Disattivata"}
                   </button>
-                  ))
-                }
+                ))}
               </div>
-            }
-            side={
-              <ManagementEditorHint title="Sale" message="Tocca una sala o usa + Nuova sala per aprire l'overlay di modifica." />
-            }
-            />
-            <ManagementShell
-              title="Tavoli"
-              subtitle="Capienza e stato operativo"
-              action={
-                <button
-                  type="button"
-                  onClick={() => openTableOverlay()}
-                  className="booking-management-action"
-                >
-                  + Nuovo tavolo
-                </button>
-              }
-              main={
-                <div className="space-y-4">
-                <Field label="Sala">
-                  <select className={inputClass} value={selectedRoomId ?? ""} onChange={(event) => setSelectedRoomId(event.target.value ? Number(event.target.value) : null)}>
-                    <option value="">Seleziona una sala</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>{room.name}</option>
-                    ))}
-                  </select>
-                </Field>
-                {roomTables.length === 0 ? (
-                  <EmptyState message="Nessun tavolo configurato per questa sala." />
-                ) : (
-                  <div className="booking-management-list">
-                  {roomTables.map((table) => (
-                    <button
-                    key={table.id}
-                    type="button"
-                      onClick={() => openTableOverlay(table)}
-                      className={`booking-management-row ${tableDraft.id === table.id ? "is-selected" : ""}`}
-                    >
-                      <span>
-                        <strong>{table.name}</strong>
-                        <small>{table.shape} &bull; {table.capacity} posti</small>
-                      </span>
-                      <em className={occupancyTone(table.occupancy_state)}>{occupancyLabel(table.occupancy_state)}</em>
+              <button type="button" className="btn-secondary" onClick={() => openRoomOverlay()}>+ Sala</button>
+            </div>
+            {selectedRoom && (
+              <div className="booking-catalog__header">
+                <h2>Tavoli di {selectedRoom.name}</h2>
+                <button type="button" className="btn-ghost" onClick={() => openRoomOverlay(selectedRoom)}>Modifica sala</button>
+              </div>
+            )}
+            {selectedRoomTables.length ? (
+              <ul className="booking-catalog__tables">
+                {selectedRoomTables.map(table => (
+                  <li key={table.id}>
+                    <button type="button" className="booking-catalog__table" onClick={() => openTableOverlay(table)}>
+                      <strong>{table.name}</strong>
+                      <small>{tableShapeLabels[table.shape] ?? "Forma non specificata"}</small>
+                      <small>{table.capacity} {table.capacity === 1 ? "posto" : "posti"}</small>
+                      {(!table.is_active || table.is_out_of_service) && <span className="booking-catalog__inactive">{table.is_active ? "Fuori servizio" : "Disattivato"}</span>}
                     </button>
-                  ))}
-                  </div>
-                )}
-              </div>
-            }
-            side={
-              <ManagementEditorHint title="Tavoli" message="Tocca un tavolo o usa + Nuovo tavolo per aprire l'overlay di modifica." />
-            }
-            />
-          </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="booking-catalog__empty">{selectedRoom ? "Nessun tavolo in questa sala." : "Aggiungi una sala per configurare i tavoli."}</p>}
+          </section>
         )}
 
         {section === "map" && (
@@ -1725,7 +1665,7 @@ export default function OrgAdminBookings() {
                 {selectedMapTable ? (
                   <div className="mt-4 space-y-2 text-sm text-slate-700">
                     <p className="text-lg font-semibold text-slate-950">{selectedMapTable.name}</p>
-                    <p>{selectedMapTable.shape} - {selectedMapTable.capacity} posti</p>
+                    <p>{tableShapeLabels[selectedMapTable.shape] ?? "Forma non specificata"} - {selectedMapTable.capacity} posti</p>
                     <p>Stato: {occupancyLabel(selectedMapTable.occupancy_state)}</p>
                     <p>Posti: {selectedMapTable.occupied_seats ?? 0}/{selectedMapTable.capacity} occupati, {selectedMapTable.remaining_seats ?? selectedMapTable.capacity} residui</p>
                     <p>Coordinate: {selectedMapTable.pos_x} / {selectedMapTable.pos_y}</p>
@@ -1747,7 +1687,7 @@ export default function OrgAdminBookings() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/60 text-sm text-slate-700">
                       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Forma</p>
-                      <p className="mt-1 font-medium text-slate-900 capitalize">{selectedMapTable.shape}</p>
+                      <p className="mt-1 font-medium text-slate-900 capitalize">{tableShapeLabels[selectedMapTable.shape] ?? "Forma non specificata"}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/60 text-sm text-slate-700">
                       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Capienza</p>
@@ -2071,9 +2011,9 @@ export default function OrgAdminBookings() {
             </Field>
             <Field label="Forma">
               <select className={inputClass} value={tableDraft.shape} onChange={(event) => setTableDraft((current) => ({ ...current, shape: event.target.value }))}>
-                <option value="round">Round</option>
-                <option value="square">Square</option>
-                <option value="rectangle">Rectangle</option>
+                <option value="round">{tableShapeLabels.round}</option>
+                <option value="square">{tableShapeLabels.square}</option>
+                <option value="rectangle">{tableShapeLabels.rectangle}</option>
               </select>
             </Field>
           </div>
@@ -2185,47 +2125,6 @@ function ActionRow({ primaryLabel, secondaryLabel, onPrimary, onSecondary, busy 
         {secondaryLabel}
       </button>
     </div>
-  );
-}
-
-function ManagementEditorHint({ title, message }: { title: string; message: string }) {
-  return (
-    <div className="booking-management-editor-hint">
-      <p>{title}</p>
-      <span>{message}</span>
-    </div>
-  );
-}
-
-function ManagementShell({
-  title,
-  subtitle,
-  main,
-  side,
-  action,
-}: {
-  title: string;
-  subtitle?: string;
-  main: React.ReactNode;
-  side: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <section className="grid gap-8 xl:grid-cols-[minmax(0,1.2fr)_360px]">
-      <div className="rounded-[1.25rem] bg-slate-50 p-8 ring-1 ring-inset ring-slate-200/60 shadow-sm">
-        <div className="booking-management-head">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">{title}</p>
-            {subtitle ? <h2 className="mt-2 text-2xl font-light tracking-tight text-slate-900">{subtitle}</h2> : null}
-          </div>
-          {action ? <div className="booking-management-head__action">{action}</div> : null}
-        </div>
-        <div className="mt-8">{main}</div>
-      </div>
-      <aside className="rounded-[1.25rem] bg-slate-50/50 p-6 ring-1 ring-inset ring-slate-200/60 h-fit sticky top-6">
-        {side}
-      </aside>
-    </section>
   );
 }
 
@@ -2561,86 +2460,66 @@ function AgendaSection(props: {
   );
 }
 
-function BookingEventSeriesPanel(props: {
+function summarizeEventSlots(item: OrgAdminBookingEventSeries) {
+  if (item.is_closed) return "Nessuna prenotazione";
+  const times = [...item.time_slots].sort((a, b) => a.sort_order - b.sort_order).map(slot => slot.time.slice(0, 5));
+  if (times.length < 2) return times[0] ?? "Nessun orario";
+  const minutes = times.map(time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
+  const intervals = minutes.slice(1).map((minute, index) => (minute - minutes[index] + 1440) % 1440);
+  const step = intervals[0];
+  const cadence = times.length > 2 && step > 0 && intervals.every(interval => interval === step)
+    ? `ogni ${step} minuti`
+    : `${times.length} orari`;
+  return `${times[0]}–${times[times.length - 1]}, ${cadence}`;
+}
+
+function BookingEventSeriesPanel({ items, onCreate, onEdit }: {
   items: OrgAdminBookingEventSeries[];
-  draft: ReturnType<typeof emptyEventSeriesDraft>;
-  setDraft: (value: ReturnType<typeof emptyEventSeriesDraft> | ((current: ReturnType<typeof emptyEventSeriesDraft>) => ReturnType<typeof emptyEventSeriesDraft>)) => void;
-  onSave: () => void;
-  onDelete: () => void;
-  onCreate: () => void;
+  onCreate: (weekday?: number) => void;
   onEdit: (item: OrgAdminBookingEventSeries) => void;
-  saving: string;
 }) {
-  const weekdayOptions = [
-    { value: 0, label: "Lunedi" },
-    { value: 1, label: "Martedi" },
-    { value: 2, label: "Mercoledi" },
-    { value: 3, label: "Giovedi" },
-    { value: 4, label: "Venerdi" },
-    { value: 5, label: "Sabato" },
-    { value: 6, label: "Domenica" },
-  ];
+  const otherEvents = items.filter(item => item.recurrence_type !== "weekly" || item.weekday === null || !weekdayOptions[item.weekday])
+    .sort((a, b) => (a.specific_date ?? "").localeCompare(b.specific_date ?? ""));
+  const renderEvent = (item: OrgAdminBookingEventSeries, showDate = false) => (
+    <button key={item.id} type="button" className="booking-catalog__event" onClick={() => onEdit(item)}>
+      <span>
+        <strong>{item.name}{item.is_default && !item.is_closed ? ", predefinita" : ""}</strong>
+        <small>{showDate && item.specific_date ? `${formatDateTime(item.specific_date)} · ` : ""}{summarizeEventSlots(item)}</small>
+        {!item.is_active && <span className="booking-catalog__inactive">Disattivata</span>}
+      </span>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+
   return (
-    <ManagementShell
-      title="Serate"
-      subtitle="Date, serate e orari"
-      action={
-        <button type="button" className="booking-management-action booking-management-action--desktop-only" onClick={props.onCreate}>
-          + Nuova serata
-        </button>
-      }
-      main={
-        <div className="booking-management-list">
-          {props.items.length === 0 ? (
-            <EmptyState message="Nessuna serata configurata." />
-          ) : (
-            props.items.map((item) => {
-              const selected = props.draft.id === item.id;
-              const when = item.recurrence_type === "date"
-                ? item.specific_date || "Data specifica"
-                : weekdayOptions.find((option) => option.value === item.weekday)?.label || "Settimanale";
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`booking-management-row ${selected ? "is-selected" : ""}`}
-                  onClick={() => props.onEdit(item)}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-lg font-semibold">{item.name}</p>
-                      <p className={`mt-1 text-sm ${selected ? "text-slate-300" : "text-slate-500"}`}>
-                        {when} - {item.is_closed ? "Chiuso" : item.time_slots.map((slot) => slot.time.slice(0, 5)).join(", ") || "Nessuno slot"}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      {item.is_closed ? (
-                        <span className="rounded-full bg-rose-100 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-rose-700">
-                          Chiusura
-                        </span>
-                      ) : null}
-                      {item.is_default ? (
-                        <span className="rounded-full bg-amber-100 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-800">
-                          Default
-                        </span>
-                      ) : null}
-                      <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] ${
-                        item.is_active ? "bg-success-soft text-success" : "bg-slate-200 text-slate-600"
-                      }`}>
-                        {item.is_active ? "Attiva" : "Pausa"}
-                      </span>
-                    </div>
-                  </div>
+    <section className="booking-catalog">
+      <header className="booking-catalog__header">
+        <h1>Serate</h1>
+        <button type="button" className="btn-primary" onClick={() => onCreate()}>+ Serata</button>
+      </header>
+      <div className="booking-catalog__week">
+        {weekdayOptions.map(({ label: day, value: weekday }) => {
+          const events = items.filter(item => item.recurrence_type === "weekly" && item.weekday === weekday);
+          return (
+            <section key={day} className="booking-catalog__day" aria-label={day}>
+              <h2>{day}</h2>
+              {events.length ? events.map(item => renderEvent(item)) : (
+                <button type="button" className="booking-catalog__event" onClick={() => onCreate(weekday)} aria-label={`Aggiungi serata per ${day.toLowerCase()}`}>
+                  <span><strong>Nessuna serata</strong><small>Aggiungi una serata</small></span>
+                  <span aria-hidden="true">+</span>
                 </button>
-              );
-            })
-          )}
-        </div>
-      }
-      side={
-        <ManagementEditorHint title="Serate" message="Tocca una serata o usa + Nuova serata per aprire l'overlay di modifica." />
-      }
-    />
+              )}
+            </section>
+          );
+        })}
+        {otherEvents.length > 0 && (
+          <section className="booking-catalog__day booking-catalog__day--dates" aria-label="Date singole">
+            <h2>Date singole</h2>
+            {otherEvents.map(item => renderEvent(item, true))}
+          </section>
+        )}
+      </div>
+    </section>
   );
 }
 

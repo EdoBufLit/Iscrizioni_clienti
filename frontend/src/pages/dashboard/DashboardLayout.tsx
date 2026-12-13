@@ -12,6 +12,7 @@ import "./MemberDashboard.css";
 import { prefetchDashboardRoute } from "../../lib/apiPrefetch";
 import { clearMemberSnapshot, readMemberSnapshot, saveMemberSnapshot } from "../../lib/memberSnapshot";
 import { memberAccountStatus } from "../../lib/memberAccount";
+import { memberCardLinkToken } from "../../lib/memberCards";
 
 export type DashboardContext = {
   user: MemberProfile | null;
@@ -111,12 +112,27 @@ const DashboardLayout = () => {
       setUser(profile);
       saveMemberSnapshot(profile);
       setOfflineSavedAt(null);
+      if (profile.account) {
+        try {
+          const hash = sessionStorage.getItem("member-card-link");
+          if (hash && memberCardLinkToken(hash)) {
+            sessionStorage.removeItem("member-card-link");
+            navigate(`/dashboard/tessere${hash}`, { replace: true });
+          }
+        } catch { /* The original email link can be reopened after login. */ }
+      }
     } catch (err) {
       if (requestId !== profileRequest.current) return;
       if (err instanceof AuthError) {
         clearMemberSnapshot();
         setUser(null);
-        navigate("/login", { replace: true });
+        const { pathname, hash } = window.location;
+        const hasCardLink = pathname === "/dashboard/tessere" && memberCardLinkToken(hash);
+        if (hasCardLink) {
+          try { sessionStorage.setItem("member-card-link", hash); }
+          catch { /* The original email link can be reopened after login. */ }
+        }
+        navigate(hasCardLink ? "/login?personal=1" : "/login", { replace: true });
         return;
       }
       const cached = readMemberSnapshot();

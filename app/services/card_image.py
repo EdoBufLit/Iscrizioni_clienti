@@ -6,6 +6,7 @@ import io
 import logging
 import os
 import re
+from functools import partial
 
 from app.services.card_connessioni import render_connessioni
 from app.services.card_design import CONNESSIONI_2027, DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, card_artwork_style
@@ -520,7 +521,11 @@ def generate_card_image_bytes(
         and not card_style
     ):
         try:
-            renderer = render_connessioni if design_variant == CONNESSIONI_2027 else render_oro_diagonale
+            renderer = (
+                partial(render_connessioni, card_year=card_year)
+                if design_variant == CONNESSIONI_2027
+                else render_oro_diagonale
+            )
             front = renderer(
                 member_full_name=member_full_name,
                 association_name=association_label,

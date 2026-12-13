@@ -28,12 +28,25 @@ export async function selectMemberCard(memberId: number): Promise<void> {
   }));
 }
 
-export async function linkMemberCard(input: { org_slug: string; card_number: string; password: string }): Promise<void> {
-  await readResponse(await apiFetch("/api/member/cards/link", {
+export async function requestMemberCardLink(input: { org_slug: string; card_number: string; email: string }): Promise<void> {
+  await readResponse(await apiFetch("/api/member/cards/link/email", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   }));
+}
+
+export async function confirmMemberCardLink(token: string): Promise<void> {
+  await readResponse(await apiFetch("/api/member/cards/link/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  }));
+}
+
+export function memberCardLinkToken(hash: string): string | null {
+  const token = new URLSearchParams(hash.slice(1)).get("collega");
+  return token && /^[\w.-]{20,1024}$/.test(token) ? token : null;
 }
 
 /** Recreate every club-specific view after changing the server session. */

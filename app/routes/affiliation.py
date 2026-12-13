@@ -2060,34 +2060,31 @@ def list_affiliations(
     request: Request,
     q: str | None = Query(default=None),
     status: str | None = Query(default=None),
+    order: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
     _ensure_super_admin(request, db)
 
-    query = db.query(AffiliationApplication)
+    base_query = db.query(AffiliationApplication)
     normalized_q = _normalize_text(q)
     if normalized_q:
         pattern = f"%{normalized_q}%"
-        query = query.filter(
+        base_query = base_query.filter(
             or_(
                 AffiliationApplication.organization_name.ilike(pattern),
                 AffiliationApplication.organization_legal_name.ilike(pattern),
                 AffiliationApplication.applicant_email.ilike(pattern),
+                AffiliationApplication.applicant_full_name.ilike(pattern),
                 AffiliationApplication.city.ilike(pattern),
             )
         )
 
-    normalized_status = (_normalize_text(status) or "").lower()
-    if normalized_status:
-        query = query.filter(AffiliationApplication.status == normalized_status)
-
-    total = int(query.count())
     summary = {
-        "total": total,
+        "total": int(base_query.count()),
         "in_review": int(
-            query.filter(
+            base_query.filter(
                 AffiliationApplication.status.in_(
                     [
                         AffiliationApplicationStatus.UNDER_REVIEW.value,
@@ -2097,17 +2094,17 @@ def list_affiliations(
             ).count()
         ),
         "approved": int(
-            query.filter(
+            base_query.filter(
                 AffiliationApplication.status == AffiliationApplicationStatus.APPROVED.value
             ).count()
         ),
         "rejected": int(
-            query.filter(
+            base_query.filter(
                 AffiliationApplication.status == AffiliationApplicationStatus.REJECTED.value
             ).count()
         ),
         "payment_pending": int(
-            query.filter(
+            base_query.filter(
                 AffiliationApplication.payment_status.in_(
                     [
                         AffiliationPaymentStatus.PAYMENT_UNDER_REVIEW.value,
@@ -2117,17 +2114,66 @@ def list_affiliations(
             ).count()
         ),
     }
+
+    query = base_query
+    normalized_status = (_normalize_text(status) or "").lower()
+    if normalized_status == "todo":
+        query = query.filter(
+            AffiliationApplication.status.in_(
+                [
+                    AffiliationApplicationStatus.UNDER_REVIEW.value,
+                    AffiliationApplicationStatus.CHANGES_REQUESTED.value,
+                ]
+            )
+        )
+    elif normalized_status:
+        query = query.filter(AffiliationApplication.status == normalized_status)
+
+    total = int(query.count())
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
-    items = (
-        query.order_by(
+    oldest_first = (_normalize_text(order) or "").lower() == "oldest"
+    ordering = (
+        (
+            AffiliationApplication.submitted_at.asc().nullslast(),
+            AffiliationApplication.created_at.asc(),
+            AffiliationApplication.id.asc(),
+        )
+        if oldest_first
+        else (
             AffiliationApplication.submitted_at.desc().nullslast(),
             AffiliationApplication.created_at.desc(),
             AffiliationApplication.id.desc(),
         )
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
     )
+    items = query.order_by(*ordering).offset((page - 1) * page_size).limit(page_size).all()
+
+    item_ids = [item.id for item in items]
+    documents_approved: dict[int, int] = {}
+    if item_ids:
+        latest_documents: dict[tuple[int, str], tuple[datetime, int, str]] = {}
+        document_rows = (
+            db.query(
+                AffiliationDocument.application_id,
+                AffiliationDocument.doc_type,
+                AffiliationDocument.status,
+                AffiliationDocument.uploaded_at,
+                AffiliationDocument.id,
+            )
+            .filter(AffiliationDocument.application_id.in_(item_ids))
+            .all()
+        )
+        for row in document_rows:
+            uploaded_at = row.uploaded_at or datetime.min
+            key = (row.application_id, row.doc_type)
+            current = latest_documents.get(key)
+            if current is None or (uploaded_at, row.id) >= (current[0], current[1]):
+                latest_documents[key] = (uploaded_at, row.id, row.status)
+        for (application_id, doc_type), (_, _, doc_status) in latest_documents.items():
+            if (
+                doc_type in REQUIRED_DOCUMENT_TYPES
+                and doc_status == AffiliationDocumentStatus.APPROVED.value
+            ):
+                documents_approved[application_id] = documents_approved.get(application_id, 0) + 1
 
     return {
         "items": [
@@ -2135,6 +2181,7 @@ def list_affiliations(
                 "id": item.id,
                 "public_token": None,
                 "organization_name": item.organization_name,
+                "applicant_full_name": item.applicant_full_name,
                 "applicant_email": item.applicant_email,
                 "status": item.status,
                 "docs_status": item.docs_status,
@@ -2144,6 +2191,8 @@ def list_affiliations(
                 "created_at": _safe_iso(item.created_at),
                 "can_approve": _can_approve(item),
                 "activation_pending": item.pending_org_admin_id is not None,
+                "documents_approved": documents_approved.get(item.id, 0),
+                "documents_required": len(REQUIRED_DOCUMENT_TYPES),
             }
             for item in items
         ],

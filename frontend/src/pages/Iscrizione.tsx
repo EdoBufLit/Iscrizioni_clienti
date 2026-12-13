@@ -131,6 +131,7 @@ function validateStep1(
   requireOnlinePayment: boolean,
   cashOnlySignupPayment: boolean,
   adultsOnlyEnabled: boolean,
+  requirePassword: boolean,
 ): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.nome.trim()) e.nome = "Il campo nome è obbligatorio.";
@@ -172,7 +173,7 @@ function validateStep1(
   if (!requireOnlinePayment && !cashOnlySignupPayment && !f.modalitaPagamento) {
     e.modalitaPagamento = "Seleziona la modalità di pagamento.";
   }
-  if (!f.password || f.password.length < MEMBER_PASSWORD_MIN_LENGTH) {
+  if (requirePassword && f.password.length < MEMBER_PASSWORD_MIN_LENGTH) {
     e.password = `La password deve avere almeno ${MEMBER_PASSWORD_MIN_LENGTH} caratteri.`;
   }
   return e;
@@ -562,6 +563,9 @@ const Iscrizione = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [submittedAppleWalletUrl, setSubmittedAppleWalletUrl] = useState<string | null>(null);
+  const [submittedCardPageUrl, setSubmittedCardPageUrl] = useState<string | null>(null);
+  const [accountConfirmationRequired, setAccountConfirmationRequired] = useState(false);
+  const [signupWithEmail, setSignupWithEmail] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [confirmReady, setConfirmReady] = useState(step !== STEPS.length);
@@ -932,6 +936,7 @@ const Iscrizione = () => {
         membershipPaymentRequired,
         cashOnlySignupPayment,
         adultsOnlyBannerEnabled,
+        !signupWithEmail,
       );
     } else if (step === 2) {
       newErrors = validateStep2(form, Boolean(org?.has_statute), membershipDocumentRequired);
@@ -1072,6 +1077,13 @@ const Iscrizione = () => {
           fiscal_code: normalizeCodiceFiscale(form.codiceFiscale),
           org_slug: slug!,
         });
+        if (registrationResult.email_confirmation_required) {
+          setAccountConfirmationRequired(true);
+          setSubmittedAppleWalletUrl(appleWalletUrl);
+          setSubmittedCardPageUrl(joinResult.active_card_page_url ?? null);
+          setSubmitted(true);
+          return;
+        }
         authenticated = Boolean(registrationResult.authenticated);
       } catch {
         console.warn("Credential setup failed after signup save");
@@ -1199,20 +1211,19 @@ const Iscrizione = () => {
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-[var(--theme-text-muted)]">
               La richiesta di iscrizione a <span className="font-semibold text-[var(--theme-text)]">{associationName}</span> è stata inviata correttamente.
-              {!submittedAppleWalletUrl && " Se l'account è stato creato, verrai reindirizzato alla tua area riservata."}
+              {accountConfirmationRequired && " Controlla la tua email e apri il link ricevuto per aggiungere l’iscrizione al tuo account."}
             </p>
             <div className="mt-8 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] px-6 py-5">
               <p className="text-sm leading-7 text-[var(--theme-text-muted)]">
-                {submittedAppleWalletUrl
+                {submittedAppleWalletUrl || submittedCardPageUrl
                   ? "La tua tessera digitale è pronta."
                   : "La verifica dei dati e dei documenti avviene entro pochi giorni lavorativi."}
               </p>
               <AppleWalletButton href={submittedAppleWalletUrl} />
             </div>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <Link className={primaryActionClass} to="/dashboard">
-                Vai alla tua area
-              </Link>
+              {submittedCardPageUrl ? <a className={primaryActionClass} href={submittedCardPageUrl}>Apri la tessera</a>
+                : <Link className={primaryActionClass} to="/dashboard">Vai alla tua area</Link>}
               <Link className={secondaryActionClass} to="/associazioni">
                 Torna alle associazioni
               </Link>
@@ -1719,14 +1730,14 @@ const Iscrizione = () => {
                       <div className="mt-10 border-t border-[var(--theme-border)] pt-8">
                         <div className="max-w-3xl">
                           <h3 className="text-2xl font-semibold tracking-tight text-[var(--theme-text)]">
-                            Crea un accesso
+                            Accesso all’area socio
                           </h3>
                           <p className="mt-2 text-base leading-7 text-[var(--theme-text-muted)]">
-                            Scegli una password per poter accedere subito alla tua area riservata dopo l'invio della richiesta.
+                            Hai già un account con questa email? Usa la password che usi per accedere. Puoi anche scegliere il link via email.
                           </p>
                         </div>
                         <div className="mt-6 max-w-2xl">
-                          <div className="relative">
+                          {!signupWithEmail && <div className="relative">
                             <TextField
                               id="password"
                               label="Password"
@@ -1749,7 +1760,18 @@ const Iscrizione = () => {
                                 ? iconFor("M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88", "h-5 w-5")
                                 : iconFor("M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z", "h-5 w-5")}
                             </button>
-                          </div>
+                          </div>}
+                          <button
+                            type="button"
+                            className="mt-3 min-h-11 text-sm font-semibold text-[var(--theme-brand)] underline"
+                            onClick={() => {
+                              setSignupWithEmail(current => !current);
+                              setForm(current => ({ ...current, password: "" }));
+                            }}
+                          >
+                            {signupWithEmail ? "Usa la password" : "Continua con un link via email"}
+                          </button>
+                          {signupWithEmail && <p className="text-sm text-[var(--theme-text-muted)]">Riceverai il link dopo aver inviato l’iscrizione.</p>}
                         </div>
                       </div>
                     </div>
@@ -2108,7 +2130,7 @@ const Iscrizione = () => {
                         </div>
                       ) : (
                         <div className="mt-10 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface-2)] px-6 py-5 text-base leading-7 text-[var(--theme-text-muted)]">
-                          Confermando l&apos;invio dichiari che i dati inseriti sono corretti e completi. Se la registrazione password andrà a buon fine, l&apos;accesso all&apos;area riservata sarà disponibile subito.
+                          Confermando l&apos;invio dichiari che i dati inseriti sono corretti e completi.
                         </div>
                       )}
                     </div>

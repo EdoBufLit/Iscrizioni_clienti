@@ -87,6 +87,37 @@ def _link_b(client, clubs, password=PASSWORD_B):
     return response
 
 
+def test_link_card_email_requires_matching_mail_and_explicit_confirmation(client, clubs):
+    source_cookie = _login(client, clubs["email"], PASSWORD_A)
+    target_email = clubs["other_email"].replace(".test", ".com")
+    with SessionLocal() as db:
+        db.get(Member, clubs["ids"][2]).email = target_email
+        db.commit()
+    request_data = {"org_slug": clubs["slugs"][2], "card_number": "000810002", "email": target_email}
+    endpoint = "/api/member/cards/link/email"
+    wrong = client.post(endpoint, json={**request_data, "email": "wrong@example.com"})
+    assert wrong.status_code == 200 and wrong.json() == {"status": "ok"}
+    with SessionLocal() as db:
+        assert db.query(EmailOutbox).filter(EmailOutbox.to_email == target_email).count() == 0
+    requested = client.post(endpoint, json=request_data)
+    assert requested.status_code == 200 and requested.json() == wrong.json()
+    with SessionLocal() as db:
+        mail = db.query(EmailOutbox).filter(
+            EmailOutbox.to_email == target_email,
+            EmailOutbox.email_type == "member_card_link_confirmation",
+        ).one()
+        token = mail.payload_json["text_body"].split("#collega=", 1)[1].split()[0]
+    assert [item["id"] for item in _cards(client)["items"]] == [clubs["ids"][0]]
+    _login(client, clubs["email"], PASSWORD_B)
+    confirm = "/api/member/cards/link/confirm"
+    assert client.post(confirm, json={"token": token}).status_code == 403
+    _set_cookie(client, source_cookie)
+    result = client.post(confirm, json={"token": token})
+    assert result.status_code == 200, result.text
+    assert [item["id"] for item in _cards(client)["items"]] == [clubs["ids"][0], clubs["ids"][2]]
+    assert client.post(confirm, json={"token": token}).status_code == 400
+
+
 def _set_cookie(client, cookie):
     client.cookies.clear()
     client.cookies.set("session", cookie, domain="testserver.local", path="/")
@@ -100,6 +131,81 @@ def _payload(cookie):
 def _signed(payload):
     value = base64.b64encode(json.dumps(payload).encode("utf-8"))
     return TimestampSigner(settings.SECRET_KEY).sign(value).decode("utf-8")
+
+
+@pytest.mark.parametrize("existing_password", [True, False])
+def test_new_signup_with_shared_email_uses_existing_personal_account(client, clubs, existing_password):
+    _login(client, clubs["email"], PASSWORD_A)
+    account_id = _cards(client)["account"]["id"]
+    target_id = clubs["ids"][2]
+    with SessionLocal() as db:
+        target = db.get(Member, target_id)
+        target.email = clubs["email"]
+        target.password_hash = None
+        target.status = MemberStatus.PENDING_VERIFICATION
+        token, _ = issue_member_auth_token(
+            db, member=target, purpose=TokenType.REGISTRATION_CONTINUATION,
+            expires_at=datetime.utcnow() + timedelta(minutes=5),
+        )
+        db.commit()
+    _set_cookie(client, _signed({"registration_continuations": {str(target_id): token}}))
+    result = client.post("/api/auth/register", data={
+        "email": clubs["email"], "org_slug": clubs["slugs"][2],
+        "first_name": "Ada", "last_name": "Account",
+        "password": PASSWORD_A if existing_password else PASSWORD_C,
+    })
+    assert result.status_code == 200, result.text
+    with SessionLocal() as db:
+        target = db.get(Member, target_id)
+        if existing_password:
+            assert result.json()["authenticated"] is True
+            assert target.account_id == account_id
+        else:
+            assert result.json()["email_confirmation_required"] is True
+            assert target.account_id is None and target.password_hash is None
+            mail = db.query(EmailOutbox).filter(
+                EmailOutbox.to_email == clubs["email"], EmailOutbox.email_type == "member_magic_link",
+            ).one()
+            login_token = mail.payload_json["text_body"].split("token=", 1)[1].split("&", 1)[0]
+    if not existing_password:
+        verify = client.get("/member/auth", params={"token": login_token}, follow_redirects=False)
+        assert verify.headers["location"] == "/dashboard"
+        assert {item["id"] for item in _cards(client)["items"]} == set(clubs["ids"])
+    assert _cards(client)["account"]["id"] == account_id
+    assert target_id in {item["id"] for item in _cards(client)["items"]}
+    _login(client, clubs["email"], PASSWORD_A)
+    assert _cards(client)["account"]["id"] == account_id
+
+
+def test_new_passwordless_signup_verifies_pending_membership_without_opening_a_session(client, clubs):
+    target_id = clubs["ids"][2]
+    with SessionLocal() as db:
+        target = db.get(Member, target_id)
+        target.status = MemberStatus.PENDING_VERIFICATION
+        target.password_hash = None
+        continuation, _ = issue_member_auth_token(
+            db, member=target, purpose=TokenType.REGISTRATION_CONTINUATION,
+            expires_at=datetime.utcnow() + timedelta(minutes=5),
+        )
+        db.commit()
+    _set_cookie(client, _signed({"registration_continuations": {str(target_id): continuation}}))
+    result = client.post("/api/auth/register", data={
+        "email": clubs["other_email"], "org_slug": clubs["slugs"][2],
+        "first_name": "Ada", "last_name": "Account", "password": "",
+    })
+    assert result.status_code == 200 and result.json()["email_confirmation_required"] is True
+    with SessionLocal() as db:
+        mail = db.query(EmailOutbox).filter(
+            EmailOutbox.to_email == clubs["other_email"], EmailOutbox.email_type == "member_magic_link",
+        ).one()
+        token = mail.payload_json["text_body"].split("token=", 1)[1].split("&", 1)[0]
+    verified = client.get("/member/auth", params={"token": token}, follow_redirects=False)
+    assert verified.headers["location"] == "/login?joined=pending"
+    assert client.get("/api/auth/me").status_code == 401
+    with SessionLocal() as db:
+        target = db.get(Member, target_id)
+        assert target.account_id is not None
+        assert target.account.password_hash is None
 
 
 def test_legacy_password_can_select_its_own_membership_without_automatic_email_merge(client, clubs):

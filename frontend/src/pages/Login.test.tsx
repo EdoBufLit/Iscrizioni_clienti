@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWhoAmI, loginWithPassword, requestMagicLink } from "../lib/api";
+import { fetchWhoAmI, loginWithPassword, MemberLoginError, requestMagicLink } from "../lib/api";
 import Login from "./Login";
 import PasswordReset from "./PasswordReset";
 
@@ -49,6 +49,27 @@ describe("Accesso personale da sessione riservata al club", () => {
     expect(await screen.findByRole("heading", { name: "Area socio autenticata" })).toBeVisible();
     expect(fetchWhoAmI).toHaveBeenCalledOnce();
     expect(loginWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("segnala la password errata e richiede il link solo su conferma esplicita", async () => {
+    vi.mocked(loginWithPassword).mockRejectedValueOnce(new MemberLoginError(401));
+    vi.mocked(requestMagicLink).mockResolvedValue({ status: "ok", message: "Link requested." });
+    mount("/login?personal=1");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "socio@example.it" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "errata" } });
+    fireEvent.click(screen.getByRole("button", { name: "Accedi" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Password errata.");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(requestMagicLink).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Controlla la tua email" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Usa link via email" }));
+    expect(screen.getByLabelText("Email")).toHaveValue("socio@example.it");
+    expect(requestMagicLink).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Ricevi link di accesso" }));
+    expect(await screen.findByRole("heading", { name: "Controlla la tua email" })).toBeVisible();
+    expect(requestMagicLink).toHaveBeenCalledExactlyOnceWith("socio@example.it");
   });
 
   it("ignora una verifica sessione tardiva dopo che la pagina di accesso è stata lasciata", async () => {

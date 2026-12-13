@@ -80,9 +80,28 @@ def test_member_magic_link_flow(client, drain_email_outbox, caplog):
             member.card_no = member.card_no or next_card
             member.card_year = datetime.utcnow().year
             member.deleted_at = None
+        member.password_hash = get_password_hash("ValidPassword123!")
         db.commit()
     finally:
         db.close()
+
+    for login_email in (email, "nonexistent@example.com"):
+        invalid = client.post(
+            "/api/auth/login", data={"email": login_email, "password": "incorrect"}
+        )
+        assert invalid.status_code == 401
+        assert invalid.json()["detail"] == "Password errata."
+        assert client.get("/api/auth/me").status_code == 401
+    drain_email_outbox()
+    assert get_captured_emails() == []
+
+    valid = client.post(
+        "/api/auth/login", data={"email": email, "password": "ValidPassword123!"}
+    )
+    assert valid.status_code == 200 and valid.json()["authenticated"] is True
+    drain_email_outbox()
+    assert get_captured_emails() == []
+    client.cookies.clear()
 
     # Now valid login request (case insensitive)
     clear_captured_emails()
@@ -102,7 +121,7 @@ def test_member_magic_link_flow(client, drain_email_outbox, caplog):
 
     # Extract token
     import re
-    match = re.search(r"token=([a-zA-Z0-9_-]+)", body)
+    match = re.search(r"token=([a-zA-Z0-9_.-]+)", body)
     assert match
     token = match.group(1)
     route_logs = "\n".join(

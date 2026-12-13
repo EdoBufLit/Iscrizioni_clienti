@@ -27,6 +27,7 @@ function show(path: string, strict = false) {
     <Route path="/org-admin" element={<h1>Home associazione</h1>} />
     <Route path="/org-admin/comunicazioni-assonam" element={<h1>Comunicazione richiesta</h1>} />
     <Route path="/dashboard" element={<h1>Home socio</h1>} />
+    <Route path="/login" element={<h1>Login socio</h1>} />
     <Route path="/wallet/google/add" element={<h1>Google Wallet</h1>} />
   </Routes><Position /></MemoryRouter>;
   render(strict ? <StrictMode>{tree}</StrictMode> : tree);
@@ -62,6 +63,14 @@ it("consuma una sola volta il token della vecchia email Google Wallet e raggiung
   show("/auth/verify?role=member&token=legacy-member&next=/wallet/google/add", true);
   expect(await screen.findByRole("heading", { name: "Google Wallet" })).toBeVisible();
   expect(api.verifyMemberToken).toHaveBeenCalledExactlyOnceWith("legacy-member");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("mostra l’esito di una conferma email quando l’iscrizione è ancora in attesa", async () => {
+  vi.mocked(api.verifyMemberToken).mockResolvedValue("pending");
+  show("/auth/verify?role=member&token=personal-verification");
+  expect(await screen.findByRole("heading", { name: "Login socio" })).toBeVisible();
+  expect(screen.getByLabelText("Destinazione")).toHaveTextContent("/login?joined=pending");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 

@@ -290,13 +290,19 @@ export async function ingestPienissimoMember(
   return res.json();
 }
 
+export class MemberLoginError extends Error {
+  constructor(public readonly status: number) {
+    super("Richiesta di accesso non riuscita.");
+  }
+}
+
 export async function requestMagicLink(
   email: string,
 ): Promise<{ status: string; message: string }> {
   const body = new FormData();
   body.append("email", email);
   const res = await fetch("/api/auth/login", { method: "POST", body });
-  if (!res.ok) throw new Error("Request failed");
+  if (!res.ok) throw new MemberLoginError(res.status);
   return res.json();
 }
 
@@ -336,7 +342,7 @@ export async function loginWithPassword(
   body.append("email", email);
   body.append("password", password);
   const res = await fetch("/api/auth/login", { method: "POST", body });
-  if (!res.ok) throw new Error("Login failed");
+  if (!res.ok) throw new MemberLoginError(res.status);
   return res.json();
 }
 
@@ -348,7 +354,7 @@ export async function registerMember(data: {
   phone?: string;
   fiscal_code?: string;
   org_slug?: string;
-}): Promise<{ status: string; message: string; authenticated?: boolean }> {
+}): Promise<{ status: string; message: string; authenticated?: boolean; email_confirmation_required?: boolean }> {
   const body = new FormData();
   body.append("email", data.email);
   body.append("password", data.password);
@@ -1089,13 +1095,17 @@ export async function revokeOtherOrgAdminSessions(): Promise<{
   return res.json();
 }
 
-export async function verifyMemberToken(token: string): Promise<void> {
+export async function verifyMemberToken(token: string): Promise<"pending" | void> {
   // We use normal fetch which follows redirects.
   // Success: redirects to /app/dashboard
   // Failure: redirects to /app/login
   const res = await fetch(`/member/auth?token=${encodeURIComponent(token)}`);
+  const redirect = new URL(res.url, window.location.origin);
 
-  if (res.url.includes("/dashboard") || res.url.includes("/app/dashboard")) {
+  if (redirect.pathname === "/login" && redirect.searchParams.get("joined") === "pending") {
+    return "pending";
+  }
+  if (redirect.pathname === "/dashboard" || redirect.pathname === "/app/dashboard") {
     return;
   }
 
@@ -6192,6 +6202,7 @@ export type SuperAdminAffiliationListItem = {
   id: number;
   public_token: string | null;
   organization_name: string | null;
+  applicant_full_name?: string | null;
   applicant_email: string | null;
   status: string;
   docs_status: string;
@@ -6201,6 +6212,8 @@ export type SuperAdminAffiliationListItem = {
   created_at: string | null;
   can_approve: boolean;
   activation_pending?: boolean;
+  documents_approved?: number;
+  documents_required?: number;
 };
 
 export type SuperAdminAffiliationsResponse = {
@@ -6229,13 +6242,14 @@ export type SuperAdminAffiliationDetail = Omit<
 };
 
 export async function fetchSuperAdminAffiliations(
-  params?: { page?: number; pageSize?: number; q?: string; status?: string },
+  params?: { page?: number; pageSize?: number; q?: string; status?: string; order?: "oldest" | "newest" },
 ): Promise<SuperAdminAffiliationsResponse> {
   const sp = new URLSearchParams();
   sp.set("page", String(params?.page ?? 1));
   sp.set("page_size", String(params?.pageSize ?? 20));
   if (params?.q) sp.set("q", params.q);
   if (params?.status) sp.set("status", params.status);
+  if (params?.order) sp.set("order", params.order);
   const query = sp.toString();
   const res = await fetch(`/api/super-admin/affiliations${query ? `?${query}` : ""}`);
   if (res.status === 401) throw new AuthError("Not authenticated");

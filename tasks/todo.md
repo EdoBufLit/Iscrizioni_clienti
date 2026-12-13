@@ -7445,3 +7445,54 @@ Stato: implementato e verificato in locale, non pubblicato.
 ### Off-limits confermati
 
 Logo e icone PWA, artwork tessera (`GoldenAgeCardArtwork`, `MemberCardPreview`, `DedicatedAssociationCardArtwork`, `card_*.py`, wallet), temi email Natale/Buon Anno (`seasonal_email.py`), token `danger`/`warning`, oro della tessera `#c6a04f` dentro il design tessera.
+
+## Affiliazioni mobile e fronte Connessioni
+
+- [x] Completare e verificare Affiliazioni Super Admin su mobile.
+- [x] Aggiornare fronte web e immagine generata con anno dinamico.
+- [x] Verificare layout e regressioni per retro e personalizzazioni.
+
+### Verifica
+
+Edge a 320, 390, 768 e 1440 px per fronte tessera, cambio lato e modali Affiliazioni. Verificati anno dinamico, nomi lunghi, apertura dei documenti e visibilità dei comandi. Suite frontend con 696 test superati e 74 test backend mirati superati.
+
+## Retro tessere
+
+- [x] Correggere la griglia del retro nell’editor.
+- [x] Adattare QR e dati nella tessera condivisa alla larghezza effettiva.
+- [x] Verificare l’anteprima e il componente condiviso da area socio e dettaglio a più larghezze.
+
+Verifica in Edge a 320, 390, 768 e 1440 px, incluso un testo lungo sul retro. Superati 75 test frontend mirati e build di produzione.
+
+## Menu Modelli
+
+- [x] Correggere il ritaglio del menu in fondo all’elenco.
+- [x] Verificare conferma ed eliminazione di un modello associativo con dati di prova a 320, 390 e 1440 px, mantenendo la protezione dei modelli di sistema.
+
+## Prenotazioni, Sale/Tavoli e Serate
+
+- [x] Sostituire liste e azioni duplicate con filtri per sala e griglia tavoli.
+- [x] Raggruppare le serate settimanali e riassumere gli orari, conservando le date singole.
+- [x] Verificare azioni, dati e layout responsive.
+
+Edge a 320, 390, 768 e 1440 px con dati di prova per cambio sala, nuova serata con giorno precompilato, orari a cavallo della mezzanotte e date singole. Build e test agenda riusciti.
+
+## Accesso socio, collegamento tessera e grafica 2027
+
+- [x] Ripristinare la distinzione tra accesso con password e link volontario.
+- [x] Collegare tessere con verifica dell’indirizzo usato per l’iscrizione.
+- [x] Verificare tessera 2027, PDF, email, viste socio e associazione e demo pubblica.
+
+Verificati richiesta e conferma del collegamento in Edge a 320, 390 e 1440 px, con email non corrispondente, account diverso e riutilizzo coperti dai test backend. Verificati cambio della demo all’inizio del 2027 a Roma, fronte e retro, QR del PDF e anteprima dell’email con dati sintetici.
+
+## Un account socio per indirizzo di accesso
+
+- [x] In iscrizione, riusare l’account provato con password o tramite conferma email.
+- [x] Riunire le iscrizioni storiche dopo verifica della casella di accesso e conservare tessere, dati associativi e credenziale dell’account verificato.
+- [x] Verificare che un’iscrizione in attesa resti inaccessibile dopo la sola conferma dell’indirizzo.
+
+## Rilascio account socio e aggiornamenti Org Admin
+
+- [ ] Pubblicare le modifiche locali verificate su Main.
+- [ ] Attendere la pipeline Hetzner e confrontare il tag delle immagini.
+- [ ] Verificare su mobile login e unificazione con dati isolati, poi ripulire i dati di prova.

@@ -19,10 +19,12 @@ describe("Anteprima tessera socio", () => {
     vi.setSystemTime(new Date("2026-12-31T23:00:00Z"));
     const { container } = render(<MemberCardPreview cardData={{ ...cardData, cardDesignVariant: "connessioni-2027" }} />);
     const front = container.querySelector(approvedFront);
-    expect(front?.querySelector("image")).toHaveAttribute("href", "/api/public/annual-edition/artwork/connessioni-card-2027.webp");
+    expect(front?.querySelector("image")).toHaveAttribute("href", "/api/public/annual-edition/artwork/connessioni-card-2027.webp?v=2");
     expect(front).toHaveTextContent("Giulia Bianchi");
     expect(front).toHaveTextContent("Circolo Culturale San Lorenzo");
     expect(front).toHaveTextContent("027314");
+    expect(front).toHaveTextContent("Tema 2027 · Connessioni");
+    expect(front).toHaveTextContent("Anno 2027");
     fireEvent.click(screen.getByRole("button", { name: "Mostra il retro e il codice QR della tessera" }));
     expect(screen.getByRole("button", { name: "Mostra il fronte della tessera" })).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector(".member-card-face-back img")).toHaveAttribute("src", "/api/cards/signed-token/qr.png");
@@ -40,6 +42,18 @@ describe("Anteprima tessera socio", () => {
     const { container } = render(<MemberCardPreview cardData={cardData} />);
     expect(container.querySelector(approvedFront)).not.toBeInTheDocument();
     expect(container.querySelector(".member-card-face-front")).toHaveTextContent("Tessera Socio");
+  });
+
+  it("mostra un motivo QR solo sulle tessere dimostrative senza codice", () => {
+    const data = { ...cardData, verificationUrl: null };
+    const { container, rerender } = render(<MemberCardPreview cardData={data} flipped demo />);
+    expect(container.querySelector(".member-card-back-qr svg")).toBeVisible();
+    expect(screen.getByRole("button")).toHaveAccessibleDescription(/Motivo QR dimostrativo, non scansionabile/);
+    expect(screen.queryByText("QR non disponibile")).not.toBeInTheDocument();
+
+    rerender(<MemberCardPreview cardData={data} flipped />);
+    expect(container.querySelector(".member-card-back-qr svg")).not.toBeInTheDocument();
+    expect(screen.getByText("QR non disponibile")).toBeVisible();
   });
 
   it("mantiene il fronte dedicato Golden Age", () => {

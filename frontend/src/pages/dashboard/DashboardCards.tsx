@@ -1,12 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import ModalShell from "../../components/ui/ModalShell";
 import Skeleton from "../../components/ui/Skeleton";
 import { AuthError, fetchOrganizations, type OrganizationListItem } from "../../lib/api";
 import { memberAccountStatus } from "../../lib/memberAccount";
 import { formatMemberDate } from "../../lib/memberDates";
 import { displayCardNumber } from "../../lib/cardIdentity";
-import { fetchMemberCards, linkMemberCard, openSelectedMemberCard, selectMemberCard, type MemberCardItem, type MemberCardsResponse } from "../../lib/memberCards";
+import { confirmMemberCardLink, fetchMemberCards, memberCardLinkToken, openSelectedMemberCard, requestMemberCardLink, selectMemberCard, type MemberCardItem, type MemberCardsResponse } from "../../lib/memberCards";
 import type { DashboardContext } from "./DashboardLayout";
 import "./MemberDashboard.css";
 
@@ -23,6 +23,8 @@ function clubName(item: MemberCardItem): string {
 const DashboardCards = () => {
   const { user, loading: profileLoading, reloadProfile, offline = false } = useOutletContext<DashboardContext>();
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const confirmationToken = memberCardLinkToken(hash);
   const [cards, setCards] = useState<MemberCardsResponse | null>(null);
   const [loading, setLoading] = useState(!offline);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,7 @@ const DashboardCards = () => {
   const [orgLoading, setOrgLoading] = useState(false);
   const [orgSlug, setOrgSlug] = useState("");
   const [cardNumber, setCardNumber] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const linkLock = useRef(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -64,7 +66,7 @@ const DashboardCards = () => {
   const closeLink = useCallback(() => {
     if (linkLock.current) return;
     setLinkOpen(false);
-    setPassword("");
+    setEmail("");
     setLinkError(null);
   }, []);
 
@@ -103,11 +105,35 @@ const DashboardCards = () => {
     setLinkBusy(true);
     setLinkError(null);
     try {
-      await linkMemberCard({ org_slug: orgSlug, card_number: cardNumber.trim(), password });
-      setPassword("");
+      await requestMemberCardLink({ org_slug: orgSlug, card_number: cardNumber.trim(), email: email.trim() });
+      setEmail("");
       setLinkOpen(false);
       setCardNumber("");
       setOrgSlug("");
+      setSuccess("Se i dati corrispondono, riceverai un link per confermare il collegamento.");
+    } catch (err) {
+      if (err instanceof AuthError) navigate("/login", { replace: true });
+      else setLinkError(err instanceof Error ? err.message : "Impossibile inviare il link. Riprova.");
+    } finally {
+      linkLock.current = false;
+      setLinkBusy(false);
+    }
+  };
+
+  const closeConfirmation = () => {
+    if (linkLock.current) return;
+    navigate("/dashboard/tessere", { replace: true });
+    setLinkError(null);
+  };
+
+  const confirmLink = async () => {
+    if (!confirmationToken || linkLock.current || switchLock.current) return;
+    linkLock.current = true;
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      await confirmMemberCardLink(confirmationToken);
+      navigate("/dashboard/tessere", { replace: true });
       setSuccess("Tessera collegata al tuo account.");
       try {
         await reloadProfile();
@@ -116,9 +142,7 @@ const DashboardCards = () => {
       }
       await loadCards();
     } catch (err) {
-      setPassword("");
-      if (err instanceof AuthError) navigate("/login", { replace: true });
-      else setLinkError(err instanceof Error ? err.message : "Impossibile collegare la tessera.");
+      setLinkError(err instanceof Error ? err.message : "Impossibile collegare la tessera.");
     } finally {
       linkLock.current = false;
       setLinkBusy(false);
@@ -160,18 +184,29 @@ const DashboardCards = () => {
       {!loading && !profileLoading && !items.length && !error && <p className="member-cards__hint">Non ci sono tessere collegate.</p>}
       {items.some(item => item.card_namespace === "paper_exception") && <p className="member-cards__hint">* Tessera cartacea collegata in via eccezionale, con numerazione distinta dalle tessere digitali ordinarie.</p>}
       <p className="member-cards__hint">Seleziona un club per vedere la sua tessera, i documenti, le prenotazioni e i rinnovi.</p>
-      <ModalShell open={linkOpen} title="Collega una tessera" description="Hai già un’iscrizione digitale in un altro club? Usa la password di quell’iscrizione per collegarla al tuo account." onClose={closeLink} closeDisabled={linkBusy} closeOnEscape={!linkBusy} closeOnOverlay={!linkBusy}>
+      <ModalShell open={linkOpen} title="Collega una tessera" description="Inserisci l’email usata per l’altra iscrizione. Ti invieremo un link per confermare il collegamento." onClose={closeLink} closeDisabled={linkBusy} closeOnEscape={!linkBusy} closeOnOverlay={!linkBusy}>
         <form className="member-cards__form" onSubmit={event => void submitLink(event)}>
           <label htmlFor="link-card-club">Associazione</label>
           <select id="link-card-club" required disabled={orgLoading || linkBusy} value={orgSlug} onChange={event => setOrgSlug(event.target.value)}><option value="">{orgLoading ? "Caricamento…" : "Scegli l’associazione"}</option>{organizations.map(org => <option key={org.id} value={org.slug}>{org.name}</option>)}</select>
           <label htmlFor="link-card-number">Numero tessera</label>
           <input id="link-card-number" required inputMode="numeric" pattern="[0-9]+" maxLength={12} autoComplete="off" disabled={linkBusy} value={cardNumber} onChange={event => setCardNumber(event.target.value)} />
-          <label htmlFor="link-card-password">Password dell’altra iscrizione</label>
-          <input id="link-card-password" required type="password" autoComplete="off" maxLength={256} disabled={linkBusy} value={password} onChange={event => setPassword(event.target.value)} />
+          <label htmlFor="link-card-email">Email dell’altra iscrizione</label>
+          <input id="link-card-email" required type="email" autoComplete="email" maxLength={254} disabled={linkBusy} value={email} onChange={event => setEmail(event.target.value)} />
           {linkError && <p className="member-home__error" role="alert">{linkError}</p>}
           <p className="member-cards__hint">Hai solo una tessera cartacea o non riesci ad accedere all’altra iscrizione? Contatta l’associazione per verificare il collegamento.</p>
-          <button className="btn-primary" type="submit" disabled={linkBusy || orgLoading || !orgSlug || !cardNumber || !password}>{linkBusy ? "Collegamento…" : "Collega al mio account"}</button>
+          <button className="btn-primary" type="submit" disabled={linkBusy || orgLoading || !orgSlug || !cardNumber || !email}>{linkBusy ? "Invio…" : "Invia link di conferma"}</button>
         </form>
+      </ModalShell>
+      <ModalShell open={Boolean(confirmationToken) && !profileLoading && !loading && !offline} title="Conferma collegamento" onClose={closeConfirmation} closeDisabled={linkBusy} closeOnEscape={!linkBusy} closeOnOverlay={!linkBusy}>
+        <div className="member-cards__form">
+          {cards?.account ? (
+            <>
+              <p>La tessera verrà aggiunta a Le mie tessere nel tuo account personale.</p>
+              <button type="button" className="btn-primary" disabled={linkBusy} onClick={() => void confirmLink()}>{linkBusy ? "Collegamento…" : "Conferma collegamento"}</button>
+            </>
+          ) : <p>Accedi all’account personale che ha richiesto il collegamento, poi riapri il link ricevuto via email.</p>}
+          {linkError && <p className="member-home__error" role="alert">{linkError}</p>}
+        </div>
       </ModalShell>
     </div>
   );

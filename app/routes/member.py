@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, status, UploadFile, File
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.concurrency import run_in_threadpool
+from itsdangerous import BadData, URLSafeTimedSerializer
+from hashlib import sha256
 from pydantic import BaseModel, EmailStr, Field, TypeAdapter
 from sqlalchemy import func, update, or_, and_
 from sqlalchemy.orm import Session, joinedload
@@ -9,7 +11,8 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 from app.db import get_db
 from app.models import Booking, Form as FormModel, Member, MemberAccount, TokenType, MemberDocument, MemberStatus, PaymentMethod, Organization, AdminUser, AdminRole, DocStatus, SignupSource, MemberContactChange
-from app.services.member_accounts import link_member_to_account, lock_account, member_login_email, verify_member_password
+from app.services.member_accounts import ensure_member_account, link_member_to_account, lock_account, member_login_email, verify_member_password
+from app.services.member_account_consolidation import consume_and_consolidate_member_login, lock_member_login_email, lock_same_email_members
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
 from app.services.member_access_email import build_member_access_email_html
@@ -111,6 +114,16 @@ class MemberCardLinkBody(BaseModel):
     org_slug: str = Field(..., min_length=1, max_length=200)
     card_number: str | int
     password: str = Field(..., min_length=1, max_length=1024)
+
+
+class MemberCardEmailLinkBody(BaseModel):
+    org_slug: str = Field(..., min_length=1, max_length=200)
+    card_number: str = Field(..., min_length=1, max_length=12, pattern=r"^[0-9]+$")
+    email: EmailStr
+
+
+class MemberCardEmailConfirmBody(BaseModel):
+    token: str = Field(..., min_length=20, max_length=1024)
 
 
 _EMAIL_ADAPTER = TypeAdapter(EmailStr)
@@ -255,16 +268,34 @@ def login_page(request: Request, org: str = None, db: Session = Depends(get_db))
 @router.get("/member/auth")
 def auth_magic_link(request: Request, token: str, db: Session = Depends(get_db)):
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
-    member = consume_member_auth_token(
-        db, raw_token=token, purpose=TokenType.LOGIN_MAGIC_LINK
-    )
+    personal = token.startswith("personal.")
+    if personal:
+        try:
+            proof = _personal_login_signer().loads(
+                token.removeprefix("personal."), max_age=settings.LOGIN_TOKEN_EXPIRE_MINUTES * 60,
+            )
+        except BadData:
+            return RedirectResponse(url="/login")
+        member = consume_and_consolidate_member_login(db, raw_token=proof["token"], verified_email=proof["email"])
+    else:
+        member = consume_member_auth_token(db, raw_token=token, purpose=TokenType.LOGIN_MAGIC_LINK)
     if not member:
         db.rollback()
         return RedirectResponse(url="/login")
 
     if not can_access_member_account(member):
-        db.rollback()
-        raise HTTPException(status_code=403, detail=_ACCOUNT_NOT_ACTIVE_DETAIL)
+        if personal:
+            account = ensure_member_account(db, member)
+            accessible = next((candidate for candidate in db.query(Member).filter(
+                Member.account_id == account.id, Member.deleted_at.is_(None)
+            ).order_by(Member.id).all() if can_access_member_account(candidate)), None)
+            if accessible is None:
+                db.commit()
+                return RedirectResponse(url="/login?joined=pending", status_code=302)
+            member = accessible
+        else:
+            db.rollback()
+            raise HTTPException(status_code=403, detail=_ACCOUNT_NOT_ACTIVE_DETAIL)
     establish_member_session(request, member)
     db.commit()
     audit.member_verified(member_id=member.id, ip=get_client_ip(request))
@@ -1067,16 +1098,52 @@ def _preferred_login_member(db: Session, member: Member) -> Member:
     return preferred if can_access_member_account(preferred) else member
 
 
+def _personal_login_signer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(
+        settings.SECRET_KEY, salt="assonam-personal-mailbox-login-v1",
+        signer_kwargs={"digest_method": sha256},
+    )
+
+
+def _enqueue_personal_login(request: Request, db: Session, member: Member, email: str, now: datetime) -> None:
+    raw_token, _ = issue_member_auth_token(
+        db, member=member, purpose=TokenType.LOGIN_MAGIC_LINK,
+        expires_at=now + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES),
+        recipient_email=email,
+    )
+    token = _personal_login_signer().dumps({"token": raw_token, "email": email})
+    frontend_base = settings.FRONTEND_URL.rstrip("/") or str(request.base_url).rstrip("/")
+    link = f"{frontend_base}/auth/verify?token=personal.{token}&role=member"
+    enqueue_email(
+        db,
+        email_type="member_magic_link",
+        to_email=email,
+        subject="Accesso Area Riservata - ASSONAM",
+        payload=build_email_payload(
+            text_body=(
+                f"Apri il link per accedere e riunire le iscrizioni collegate a questo indirizzo: {link}\n\n"
+                f"Il link scade tra {settings.LOGIN_TOKEN_EXPIRE_MINUTES} minuti."
+            ),
+            html_body=build_member_access_email_html(member, link, purpose="personal"),
+            sender=build_sender_payload(mode="association", association=member.organization),
+            meta={"member_id": member.id, "token_purpose": TokenType.LOGIN_MAGIC_LINK.value},
+        ),
+        priority=1,
+    )
+
+
 @router.post("/api/auth/login")
 def api_auth_login(request: Request, email: str = Form(...), password: str = Form(default=""), db: Session = Depends(get_db)):
     """
-    Login: if password is provided, try password auth. Otherwise send a magic-link.
-    Unknown emails keep anti-enumeration behavior; known non-active members get 403.
+    Password login and magic-link requests are separate choices.
+    Unknown emails get the same response as a bad password or a link request.
     """
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
 
     email_norm = email.strip().lower()
     now = datetime.utcnow()
+    if password:
+        lock_member_login_email(db, email_norm)
     matching_members = (
         db.query(Member)
         .outerjoin(MemberAccount, Member.account_id == MemberAccount.id)
@@ -1098,57 +1165,23 @@ def api_auth_login(request: Request, email: str = Form(...), password: str = For
         )
         raise HTTPException(status_code=403, detail=_ACCOUNT_NOT_ACTIVE_DETAIL)
 
-    # Password-based login
     if password:
         proved = next((candidate for candidate in matching_members if can_access_member_account(candidate) and verify_member_password(candidate, password)), None)
-        if proved is not None:
-            proved = _preferred_login_member(db, proved)
-            establish_member_session(request, proved)
-            db.commit()
-            audit.member_verified(member_id=proved.id, ip=get_client_ip(request))
-            return {"status": "ok", "message": "Login successful.", "authenticated": True}
+        if proved is None:
+            raise HTTPException(status_code=401, detail="Password errata.")
+        proved = _preferred_login_member(db, proved)
+        establish_member_session(request, proved)
+        db.commit()
+        audit.member_verified(member_id=proved.id, ip=get_client_ip(request))
+        return {"status": "ok", "message": "Login successful.", "authenticated": True}
 
-    # Magic-link fallback
     if member:
-        member = _preferred_login_member(db, member)
-        token_str, _token = issue_member_auth_token(
-            db,
-            member=member,
-            purpose=TokenType.LOGIN_MAGIC_LINK,
-            expires_at=now + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES),
-            recipient_email=email_norm,
-        )
-        db.flush()
-
-        frontend_base = settings.FRONTEND_URL.rstrip("/")
-        if not frontend_base:
-            frontend_base = str(request.base_url).rstrip("/")
-
-        link = f"{frontend_base}/auth/verify?token={token_str}&role=member"
-        logger.info("Generated member magic link: %s", redact_url(link))
-
-        enqueue_email(
-            db,
-            email_type="member_magic_link",
-            to_email=email,
-            subject="Accesso Area Riservata - ASSO.N.A.M.",
-            payload=build_email_payload(
-                text_body=(
-                    f"Clicca qui per accedere alla tua area riservata: {link}\n\n"
-                    f"Il link scade tra {settings.LOGIN_TOKEN_EXPIRE_MINUTES} minuti."
-                ),
-                html_body=build_member_access_email_html(member, link),
-                sender=build_sender_payload(
-                    mode="association",
-                    association=member.organization,
-                ),
-                meta={
-                    "member_id": member.id,
-                    "token_purpose": TokenType.LOGIN_MAGIC_LINK.value,
-                },
-            ),
-            priority=1,
-        )
+        member = next((
+            candidate for candidate in matching_members
+            if candidate.account_id is not None and candidate.account and candidate.account.password_hash
+            and can_access_member_account(candidate)
+        ), member)
+        _enqueue_personal_login(request, db, _preferred_login_member(db, member), email_norm, now)
         db.commit()
 
     audit.member_magic_link_requested(email=email, ip=get_client_ip(request))
@@ -1225,7 +1258,7 @@ def api_auth_password_reset_confirm(
 def api_auth_register(
     request: Request,
     email: str = Form(...),
-    password: str = Form(...),
+    password: str = Form(default=""),
     first_name: str = Form(...),
     last_name: str = Form(...),
     phone: str = Form(default=""),
@@ -1250,11 +1283,12 @@ def api_auth_register(
     if not org:
         raise HTTPException(status_code=404, detail="Not found")
 
-    if len(password) < MIN_MEMBER_PASSWORD_LENGTH:
+    if password and len(password) < MIN_MEMBER_PASSWORD_LENGTH:
         raise HTTPException(status_code=400, detail=f"La password deve avere almeno {MIN_MEMBER_PASSWORD_LENGTH} caratteri.")
 
     normalized_payment_method = _normalize_payment_method(payment_method)
     email_norm = email.strip().lower()
+    _, same_email_members = lock_same_email_members(db, email_norm)
 
     # This is the second, transparent wizard step. Public profile fields are
     # never sufficient proof to create or claim a member account.
@@ -1275,6 +1309,10 @@ def api_auth_register(
             member_id=existing.id,
         )
         if continuation is not None:
+            other_memberships = [
+                candidate for candidate in same_email_members
+                if candidate.id != existing.id and candidate.deleted_at is None
+            ]
             proved_member = consume_member_auth_token(
                 db,
                 raw_token=continuation,
@@ -1283,20 +1321,47 @@ def api_auth_register(
                 now=now,
             )
             if proved_member is not None:
-                existing = replace_member_password(
-                    db,
-                    member_id=proved_member.id,
-                    expected_version=proved_member.auth_version,
-                    password_hash=get_password_hash(password),
-                    now=now,
-                )
+                existing = proved_member
+                session_account = resolve_account_session(request, db)
+                proved_account_member = next((
+                    candidate for candidate in other_memberships
+                    if (session_account is not None and candidate.account_id == session_account.id)
+                    or verify_member_password(candidate, password)
+                ), None)
+                if existing.account_id is None and proved_account_member is not None:
+                    account = ensure_member_account(db, proved_account_member)
+                    existing = link_member_to_account(db, account=account, member=existing, trusted=True)
+                elif password and not other_memberships and (
+                    existing.account_id is None or getattr(existing, "_account_auth_proved", False)
+                ):
+                    existing = replace_member_password(
+                        db, member_id=existing.id, expected_version=existing.auth_version,
+                        password_hash=get_password_hash(password), now=now,
+                        expected_account_version=existing.account.auth_version if existing.account else None,
+                    )
+                    ensure_member_account(db, existing)
+                elif existing.account_id is None or proved_account_member is None:
+                    destination = next(
+                        (candidate for candidate in other_memberships if can_access_member_account(candidate)),
+                        other_memberships[0] if other_memberships else existing,
+                    )
+                    _enqueue_personal_login(request, db, destination, email_norm, now)
+                    db.commit()
+                    _remove_registration_continuation(request, member_id=existing.id, expected_token=continuation)
+                    return {
+                        "status": "ok",
+                        "message": "Controlla l’email per accedere e collegare l’iscrizione.",
+                        "authenticated": False,
+                        "email_confirmation_required": True,
+                    }
                 if not existing.signup_source:
                     existing.signup_source = SignupSource.ASSONAM_FORM.value
                 if normalized_payment_method is not None:
                     existing.payment_method = normalized_payment_method
-                authenticate = is_member_active(existing, now=now)
+                login_member = existing if is_member_active(existing, now=now) else proved_account_member
+                authenticate = can_access_member_account(login_member)
                 if authenticate:
-                    establish_member_session(request, existing)
+                    establish_member_session(request, login_member)
                 db.commit()
                 _remove_registration_continuation(
                     request,
@@ -1472,6 +1537,116 @@ def link_my_card(payload: MemberCardLinkBody, request: Request, db: Session = De
         audit.log_operation(db, action="member.card_linked", entity_type="member", entity_id=target.id,
                             actor_member_id=current.id, actor_role="member", org_id=target.org_id,
                             metadata={"account_id": account.id, "proof": "password"}, ip=get_client_ip(request))
+    db.commit()
+    return {"status": "ok", "member_id": target.id}
+
+
+def _card_link_signer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(
+        settings.SECRET_KEY, salt="assonam-member-card-email-link-v1",
+        signer_kwargs={"digest_method": sha256},
+    )
+
+
+def _card_link_identity(member: Member) -> dict:
+    return {
+        "member": member.id,
+        "member_version": member.auth_version,
+        "previous_account": member.account_id,
+        "previous_account_version": member.account.auth_version if member.account else None,
+        "org": member.org_id,
+        "number": member.card_no,
+        "year": member.card_year,
+        "email": hash_token((member.email or "").strip().lower()),
+    }
+
+
+@router.post("/api/member/cards/link/email")
+def request_my_card_link(payload: MemberCardEmailLinkBody, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
+    account = resolve_account_session(request, db)
+    if account is None:
+        raise HTTPException(status_code=401, detail="Accedi al tuo account personale.")
+    email = str(payload.email).strip().lower()
+    targets = db.query(Member).join(Organization, Member.org_id == Organization.id).filter(
+        Organization.slug == payload.org_slug.strip(),
+        Organization.is_active.is_(True), Organization.deleted_at.is_(None),
+        Member.card_no == int(payload.card_number),
+        Member.card_namespace == DIGITAL_CARD_NAMESPACE, Member.deleted_at.is_(None),
+        func.lower(func.trim(Member.email)) == email,
+    ).limit(2).all()
+    if len(targets) != 1 or targets[0].account_id == account.id:
+        return {"status": "ok"}
+
+    member = targets[0]
+    token = _card_link_signer().dumps({
+        "account": account.id, "account_version": account.auth_version,
+        "card": _card_link_identity(member),
+    })
+    frontend_base = settings.FRONTEND_URL.rstrip("/") or settings.BASE_URL.rstrip("/")
+    link = f"{frontend_base}/dashboard/tessere#collega={token}"
+    footer = "Il link scade tra 30 minuti. Se non hai richiesto il collegamento, ignora questa email."
+    enqueue_email(
+        db, email_type="member_card_link_confirmation", to_email=member.email,
+        subject="Conferma il collegamento della tessera - ASSO.N.A.M.",
+        payload=build_email_payload(
+            text_body=f"Apri il link e conferma dal tuo account personale: {link}\n\n{footer}",
+            html_body=build_system_email_html(
+                title="Conferma il collegamento della tessera", eyebrow="Area socio",
+                organization_name=resolve_club_display_name(member.organization),
+                body="Apri il link e conferma dal tuo account personale per aggiungere la tessera a Le mie tessere.",
+                cta_url=link, cta_label="Apri conferma", footer=footer,
+            ),
+            sender=build_sender_payload(mode="association", association=member.organization),
+            meta={"member_id": member.id},
+        ),
+        priority=1,
+        dedupe_key=f"member-card-link:{account.id}:{member.id}:{int(datetime.now().timestamp()) // 300}",
+    )
+    db.commit()
+    return {"status": "ok"}
+
+
+@router.post("/api/member/cards/link/confirm")
+def confirm_my_card_link(payload: MemberCardEmailConfirmBody, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
+    current = resolve_member_session(request, db)
+    account = resolve_account_session(request, db)
+    if account is None:
+        raise HTTPException(status_code=401, detail="Accedi al tuo account personale.")
+    try:
+        proof = _card_link_signer().loads(payload.token, max_age=30 * 60)
+    except BadData as exc:
+        raise HTTPException(status_code=400, detail="Link non valido o scaduto. Richiedine uno nuovo.") from exc
+    if proof["account"] != account.id:
+        raise HTTPException(status_code=403, detail="Accedi con l'account che ha richiesto il collegamento.")
+    if proof["account_version"] != account.auth_version:
+        raise HTTPException(status_code=400, detail="Link già usato o scaduto. Richiedine uno nuovo.")
+
+    target = db.get(Member, proof["card"]["member"])
+    if target is None:
+        raise HTTPException(status_code=400, detail="Tessera non disponibile.")
+
+    def valid_proof(member: Member) -> bool:
+        return (
+            _card_link_identity(member) == proof["card"]
+            and member.card_namespace == DIGITAL_CARD_NAMESPACE
+            and member.organization is not None
+            and member.organization.is_active
+            and member.organization.deleted_at is None
+        )
+
+    target = link_member_to_account(
+        db, account=account, member=target,
+        expected_account_version=proof["account_version"], verify_email_proof=valid_proof,
+    )
+    current = current or target
+    current._account_auth_proved = True
+    establish_member_session(request, current)
+    audit.log_operation(
+        db, action="member.card_linked", entity_type="member", entity_id=target.id,
+        actor_member_id=current.id, actor_role="member", org_id=target.org_id,
+        metadata={"account_id": account.id, "proof": "email"}, ip=get_client_ip(request)),
     db.commit()
     return {"status": "ok", "member_id": target.id}
 

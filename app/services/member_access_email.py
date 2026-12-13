@@ -16,7 +16,7 @@ def build_member_access_email_html(
     member: Member,
     link: str,
     *,
-    purpose: Literal["access", "reset", "renewal"] = "access",
+    purpose: Literal["access", "personal", "reset", "renewal"] = "access",
     registered: bool = False,
 ) -> str:
     """Use a readable action instead of displaying a long authentication URL."""
@@ -28,7 +28,11 @@ def build_member_access_email_html(
     body = "Usa il pulsante qui sotto per aprire la tua area riservata e consultare la tessera, i documenti e le prenotazioni."
     if registered:
         body = "La tua iscrizione è stata registrata. " + body
-    if purpose == "reset":
+    if purpose == "personal":
+        title = "Accedi al tuo account socio"
+        label = "Accedi all’account"
+        body = "Con questo link accedi e riunisci in Le mie tessere le iscrizioni collegate allo stesso indirizzo di accesso."
+    elif purpose == "reset":
         title = "Scegli una nuova password"
         label = "Reimposta la password"
         body = "Abbiamo ricevuto una richiesta di recupero della password della tua area socio. Usa il pulsante qui sotto per sceglierne una nuova."

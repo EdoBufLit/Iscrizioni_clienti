@@ -7,8 +7,10 @@ import { trackUiEvent } from "../lib/tracking";
 import { applySeo } from "../lib/seo";
 import { fetchPlatformStats, type PlatformStats } from "../lib/api";
 import MemberCardPreview from "../components/cards/MemberCardPreview";
+import { CONNESSIONI_2027 } from "../lib/cardIdentity";
 import PublicPlatformDemo from "../components/public/PublicPlatformDemo";
 import { useStatePlatformCapabilities } from "../hooks/useStatePlatformCapabilities";
+import { connessioni2027, hasAnnualEditionStarted } from "../themes/annualEdition";
 import "./Home.css";
 
 const EMPTY_PLATFORM_STATS: PlatformStats = {
@@ -64,6 +66,7 @@ const FAQ_ITEMS: PublicFaqItem[] = [
 ];
 
 const Home = () => {
+  const annualEditionStarted = hasAnnualEditionStarted();
   const { capabilities, loading: capabilitiesLoading } = useStatePlatformCapabilities();
   const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
   const closeDemo = useCallback(() => setIsDemoModalOpen(false), []);
@@ -317,14 +320,16 @@ const Home = () => {
             <div className="relative flex justify-center lg:justify-end">
               <div className="w-full max-w-[28rem] relative z-10">
                 <MemberCardPreview
+                  demo
                   cardData={{
                     firstName: "Mario",
                     lastName: "Rossi",
                     fullName: "Mario Rossi",
                     organizationName: "Golden Age Fitness",
-                    cardNumber: "GA-00123",
+                    cardNumber: annualEditionStarted ? "001234" : "GA-00123",
                     cardStatus: "active",
-                    cardYear: new Date().getFullYear().toString(),
+                    cardYear: annualEditionStarted ? connessioni2027.year : new Date().getFullYear(),
+                    cardDesignVariant: annualEditionStarted ? CONNESSIONI_2027 : undefined,
                     verificationUrl: null,
                   }}
                 />

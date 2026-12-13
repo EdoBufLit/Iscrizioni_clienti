@@ -326,6 +326,7 @@ def test_super_admin_affiliations_summary_uses_filtered_dataset_not_page(client,
         )
         assert application is not None
         application.organization_name = f"{marker} associazione {index}"
+        application.applicant_full_name = f"Referente {marker}-{index}"
         application.status = status
         application.payment_status = payment_status
     db.commit()
@@ -347,6 +348,27 @@ def test_super_admin_affiliations_summary_uses_filtered_dataset_not_page(client,
         "rejected": 1,
         "payment_pending": 2,
     }
+    assert payload["items"][0]["documents_approved"] == 0
+    assert payload["items"][0]["documents_required"] == 6
+    assert payload["items"][0]["id"] == application_ids[-1]
+
+    oldest = client.get(
+        "/api/super-admin/affiliations",
+        params={"q": f"Referente {marker}", "order": "oldest", "page_size": 1},
+    )
+    assert oldest.status_code == 200, oldest.text
+    assert oldest.json()["items"][0]["id"] == application_ids[0]
+    assert oldest.json()["items"][0]["applicant_full_name"] == f"Referente {marker}-0"
+
+    todo_response = client.get(
+        "/api/super-admin/affiliations",
+        params={"q": marker, "status": "todo", "page_size": 20},
+    )
+    assert todo_response.status_code == 200, todo_response.text
+    todo_payload = todo_response.json()
+    assert todo_payload["total"] == 1
+    assert [item["status"] for item in todo_payload["items"]] == ["under_review"]
+    assert todo_payload["summary"] == payload["summary"]
 
 
 def test_affiliation_requires_document_review_and_manual_activation(client, db, drain_email_outbox, monkeypatch):
@@ -397,6 +419,11 @@ def test_affiliation_requires_document_review_and_manual_activation(client, db, 
             json={"status": "approved", "notes": "Documento ok"},
         )
         assert review_response.status_code == 200, review_response.text
+
+    reviewed_list = client.get("/api/super-admin/affiliations", params={"q": email, "status": "todo"})
+    assert reviewed_list.status_code == 200, reviewed_list.text
+    reviewed_item = next(item for item in reviewed_list.json()["items"] if item["id"] == application_id)
+    assert reviewed_item["documents_approved"] == reviewed_item["documents_required"] == len(detail_payload["required_document_types"])
 
     verify_payment = client.post(
         f"/api/super-admin/affiliations/{application_id}/payment/verify",

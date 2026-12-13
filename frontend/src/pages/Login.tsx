@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { fetchWhoAmI, loginWithPassword, requestMagicLink } from "../lib/api";
+import { fetchWhoAmI, loginWithPassword, MemberLoginError, requestMagicLink } from "../lib/api";
 import { applySeo } from "../lib/seo";
 import { useAnnualPlatformPreviewEnabled } from "../lib/annualPlatformPreview";
 
@@ -9,11 +9,13 @@ const Login = () => {
   const annualPreview = useAnnualPlatformPreviewEnabled();
   const [searchParams] = useSearchParams();
   const personalLogin = searchParams.get("personal") === "1";
+  const joinNotice = searchParams.get("joined");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"password" | "magic">("password");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [passwordRejected, setPasswordRejected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const sentHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
@@ -51,12 +53,25 @@ const Login = () => {
     !submitting &&
     (mode === "magic" || password.length > 0);
 
+  const changeMode = () => {
+    setError("");
+    setPasswordRejected(false);
+    setPassword("");
+    setMode(current => current === "password" ? "magic" : "password");
+  };
+
+  const rejectPassword = () => {
+    setError("Password errata.");
+    setPasswordRejected(true);
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
 
     setSubmitting(true);
     setError("");
+    setPasswordRejected(false);
     try {
       if (mode === "password") {
         const result = await loginWithPassword(email.trim(), password);
@@ -64,17 +79,21 @@ const Login = () => {
           navigate("/dashboard");
           return;
         }
-        setSent(true);
+        rejectPassword();
       } else {
         await requestMagicLink(email.trim());
         setSent(true);
       }
     } catch (requestError) {
-      const message = requestError instanceof Error ? requestError.message : "";
-      if (message.includes("429") || message.toLowerCase().includes("too many")) {
+      const status = requestError instanceof MemberLoginError ? requestError.status : null;
+      if (mode === "password" && status === 401) {
+        rejectPassword();
+      } else if (status === 429) {
         setError("Troppi tentativi. Attendi un minuto e riprova.");
+      } else if (status === 403) {
+        setError("L’account non è attivo.");
       } else {
-        setError("Credenziali non valide o errore di connessione.");
+        setError("Accesso non disponibile. Riprova tra poco.");
       }
     } finally {
       setSubmitting(false);
@@ -126,9 +145,21 @@ const Login = () => {
             </p>
 
             {error ? (
-              <div id="login-error" className="auth-alert mt-6 px-4 py-3 text-sm" role="alert">{error}</div>
+              <div className="auth-alert mt-6 px-4 py-3 text-sm">
+                <p id="login-error" role="alert">{error}</p>
+                {passwordRejected && (
+                  <>
+                    <p className="mt-1">Se non ricordi la password, puoi accedere con un link via email.</p>
+                    <button className="auth-link inline-flex min-h-11 items-center font-semibold" type="button" onClick={changeMode}>
+                      Usa link via email
+                    </button>
+                  </>
+                )}
+              </div>
             ) : null}
 
+            {joinNotice === "confirm" && <p className="mt-4 text-sm" role="status">Controlla la tua email per collegare l’iscrizione al tuo account.</p>}
+            {joinNotice === "pending" && <p className="mt-4 text-sm" role="status">Email confermata. Potrai accedere appena l’associazione approverà l’iscrizione.</p>}
             <form className="login-form mt-7 space-y-4" onSubmit={handleSubmit} aria-describedby={error ? "login-error" : undefined}>
               <div>
                 <label htmlFor="login-email" className="auth-label text-sm font-semibold">
@@ -158,6 +189,7 @@ const Login = () => {
                     autoComplete="current-password"
                     placeholder="La tua password"
                     value={password}
+                    aria-invalid={passwordRejected}
                     onChange={(event) => setPassword(event.target.value)}
                     required
                   />
@@ -180,13 +212,14 @@ const Login = () => {
             </form>
 
             <div className="login-secondary mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <button
+              {!passwordRejected && <button
                 className="auth-link inline-flex min-h-11 items-center text-sm font-semibold"
                 type="button"
-                onClick={() => setMode(mode === "password" ? "magic" : "password")}
+                onClick={changeMode}
+                disabled={submitting}
               >
                 {annualPreview && mode === "password" ? "Accedi senza password" : mode === "password" ? "Usa link via email" : "Usa password"}
-              </button>
+              </button>}
               {mode === "password" ? (
                 <button
                   className="auth-link auth-link--accent inline-flex min-h-11 items-center text-sm font-semibold"

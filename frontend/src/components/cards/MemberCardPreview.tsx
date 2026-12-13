@@ -7,6 +7,7 @@ import { hasAnnualEditionStarted } from "../../themes/annualEdition";
 import { DedicatedAssociationCardBack, DedicatedAssociationCardFront } from "./DedicatedAssociationCardArtwork";
 import { GoldenAgeCardBack, GoldenAgeCardFront } from "./GoldenAgeCardArtwork";
 import { CONNESSIONI_CARD_RATIO, ConnessioniCardFront } from "./ConnessioniCardArtwork";
+import { DemoCardQr } from "./DemoCardQr";
 
 export type MemberCardPreviewData = {
   firstName?: string | null;
@@ -28,6 +29,7 @@ export type MemberCardPreviewData = {
 type MemberCardPreviewProps = {
   cardData: MemberCardPreviewData;
   className?: string;
+  demo?: boolean;
   flipped?: boolean;
   onFlippedChange?: (flipped: boolean) => void;
 };
@@ -117,7 +119,7 @@ const LogoImg = ({ src, alt, className = "", style }: LogoProps) => {
   );
 };
 
-export const MemberCardPreview = ({ cardData, className = "", flipped, onFlippedChange }: MemberCardPreviewProps) => {
+export const MemberCardPreview = ({ cardData, className = "", demo = false, flipped, onFlippedChange }: MemberCardPreviewProps) => {
   const [internalFlipped, setInternalFlipped] = useState(false);
   const isFlipped = flipped ?? internalFlipped;
   const toggleFlip = () => {
@@ -192,7 +194,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
             ) : isOasi2Card ? (
               <GoldenAgeCardFront name={displayName} association={organizationLabel} logoUrl={organizationLogoUrl} year={cardYear} number={cardNumber} status={toSafeText(cardData.cardStatus)} membershipType={membershipTypeLabel} />
             ) : isConnessioni ? (
-              <ConnessioniCardFront name={displayName} association={organizationLabel} number={cardNumber} />
+              <ConnessioniCardFront name={displayName} association={organizationLabel} number={cardNumber} year={cardYear} />
             ) : (
             <>
             {!isOasi2Card && (
@@ -393,10 +395,10 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
             {/* Top gold bar */}
             <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#c6a04f] to-transparent" />
 
-            <span className="relative flex h-full flex-col items-center justify-center px-5 py-5 sm:px-7 sm:py-6">
+            <span className="member-card-back-layout relative h-full">
               {/* QR Code */}
               <span
-                className="grid place-items-center rounded-2xl p-3"
+                className="member-card-back-qr grid place-items-center rounded-2xl"
                 style={{
                   background: "linear-gradient(145deg, rgba(255,255,255,0.96), rgba(253,246,227,0.90))",
                   boxShadow: "0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.8)",
@@ -406,12 +408,12 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
                   <img
                     src={qrImageUrl}
                     alt="QR code per verifica tessera"
-                    className="h-36 w-36 rounded-xl bg-white p-1.5 sm:h-40 sm:w-40"
+                    className="bg-white"
                     loading="lazy"
                     decoding="async"
                   />
-                ) : (
-                  <span className="inline-flex h-36 w-36 items-center justify-center rounded-xl border border-dashed border-[#c9a8b0] text-[0.62rem] font-medium uppercase tracking-[0.15em] text-[#8a6f34] sm:h-40 sm:w-40">
+                ) : demo ? <DemoCardQr /> : (
+                  <span className="inline-flex items-center justify-center rounded-xl border border-dashed border-[#c9a8b0] font-medium uppercase tracking-[0.15em] text-[#8a6f34]">
                     QR non disponibile
                   </span>
                 )}
@@ -419,7 +421,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
 
               {/* Info summary */}
               <span
-                className="mt-4 w-full max-w-[18rem] space-y-1.5 rounded-xl px-4 py-3 text-left"
+                className="member-card-back-data space-y-1.5 rounded-xl text-left"
                 style={{
                   background: "rgba(255,255,255,0.07)",
                   border: "1px solid rgba(198,160,79,0.18)",
@@ -464,6 +466,7 @@ export const MemberCardPreview = ({ cardData, className = "", flipped, onFlipped
           Clicca la tessera per vedere {isFlipped ? "il fronte" : "il retro"}.
           <span className="sr-only">
             {` Tessera ${membershipTypeLabel || "associativa"} ${cardNumber ? `numero ${cardNumber}` : "senza numero"}, intestata a ${displayName || "socio"}, anno ${cardYear}${validUntil ? `, scadenza ${formatMemberDate(validUntil)}` : ""}${(isDedicated || isConnessioni) && organizationLabel ? `, associazione ${organizationLabel}` : ""}.`}
+            {demo && !qrImageUrl && " Motivo QR dimostrativo, non scansionabile."}
           </span>
         </p>
         {verificationUrl && (

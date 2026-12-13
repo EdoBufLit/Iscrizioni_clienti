@@ -5,6 +5,7 @@ Callers own the transaction. Account locks precede membership locks.
 """
 
 from datetime import datetime
+from collections.abc import Callable
 
 from fastapi import HTTPException
 from sqlalchemy import update
@@ -90,7 +91,8 @@ def verify_member_password(member: Member, password: str) -> bool:
 
 
 def link_member_to_account(db: Session, *, account: MemberAccount, member: Member, password: str | None = None,
-        trusted: bool = False, expected_account_version: int | None = None) -> Member:
+        trusted: bool = False, expected_account_version: int | None = None,
+        verify_email_proof: Callable[[Member], bool] | None = None) -> Member:
     """Attach one proven membership; trusted=True is for audited operator scripts.
 
     Existing multi-membership identities cannot be split through this endpoint.
@@ -108,7 +110,9 @@ def link_member_to_account(db: Session, *, account: MemberAccount, member: Membe
         raise HTTPException(status_code=409, detail="L'iscrizione è cambiata. Riprova.")
     if target.account_id == account_id:
         return target
-    if not trusted and not verify_member_password(target, password or ""):
+    if not trusted and not (
+        verify_email_proof(target) if verify_email_proof is not None else verify_member_password(target, password or "")
+    ):
         raise HTTPException(status_code=400, detail="Non è stato possibile verificare la tessera con i dati indicati.")
     if old_account_id is not None:
         count = db.query(Member.id).filter(Member.account_id == old_account_id, Member.deleted_at.is_(None)).count()

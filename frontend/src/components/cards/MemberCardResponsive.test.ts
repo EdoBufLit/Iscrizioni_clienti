@@ -8,19 +8,17 @@ const readStylesheet = (relativeUrl: string) =>
   readFileSync(fileURLToPath(new URL(relativeUrl, import.meta.url)), "utf8");
 
 describe("member card responsive styles", () => {
-  it("keeps the mobile QR inside the bounded back artwork", () => {
+  it("sizes the QR and details together from the card width", () => {
     const css = readStylesheet("../../index.css");
     const start = css.indexOf(".member-card-flip {");
     const end = css.indexOf(".referral-wheel-wrap {", start);
     const memberCardCss = css.slice(start, end);
 
-    expect(memberCardCss).toContain(
-      ".member-card-face-back > span.relative.flex",
-    );
-    expect(memberCardCss).toContain("grid-template-columns: auto minmax(0, 1fr)");
-    expect(memberCardCss).toContain("@media (max-width: 47.999rem)");
-    expect(memberCardCss).toContain("width: clamp(6rem, 31vw, 7rem)");
-    expect(memberCardCss).toContain("display: none");
+    expect(memberCardCss).toContain(".member-card-face-back > .member-card-back-layout");
+    expect(memberCardCss).toContain("container-type: inline-size");
+    expect(memberCardCss).toContain("grid-template-columns: minmax(0, 40%) minmax(0, 1fr)");
+    expect(memberCardCss).toContain("aspect-ratio: 1");
+    expect(memberCardCss).not.toContain("display: none");
   });
 });
 

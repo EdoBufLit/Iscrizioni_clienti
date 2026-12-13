@@ -14,6 +14,7 @@ type ModalShellProps = {
   closeOnEscape?: boolean;
   closeDisabled?: boolean;
   contentClassName?: string;
+  footerClassName?: string;
   initialFocusRef?: RefObject<HTMLElement>;
   placement?: "center" | "bottom";
 };
@@ -42,6 +43,7 @@ const ModalShell = ({
   closeOnEscape = true,
   closeDisabled = false,
   contentClassName = "p-6",
+  footerClassName = "",
   initialFocusRef,
   placement = "center",
 }: ModalShellProps) => {
@@ -156,7 +158,7 @@ const ModalShell = ({
 
         <div className="modal-shell-body mt-5">{children}</div>
 
-        {footer ? <div className="mt-6 flex flex-wrap justify-end gap-3">{footer}</div> : null}
+        {footer ? <div className={`mt-6 flex flex-wrap justify-end gap-3 ${footerClassName}`.trim()}>{footer}</div> : null}
       </div>
     </div>
   );

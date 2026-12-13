@@ -876,118 +876,152 @@
   font-weight: 600;
 }
 
-.org-admin-v2 .booking-management-stack {
+.org-admin-v2 .booking-overlay-form,
+.booking-catalog {
   display: grid;
+  min-width: 0;
   gap: 1rem;
 }
 
-.org-admin-v2 .booking-management-head {
+.booking-catalog__header,
+.booking-catalog__room-bar,
+.booking-catalog__chips {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.booking-catalog__header,
+.booking-catalog__room-bar {
   justify-content: space-between;
-  gap: 1rem;
 }
 
-.org-admin-v2 .booking-management-head__action {
-  flex: 0 0 auto;
+.booking-catalog__header h1 {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 750;
 }
 
-.org-admin-v2 .booking-management-action {
-  min-height: 2.45rem;
-  border-radius: 10px;
-  background: var(--oa-brand, #1e3a8a);
+.booking-catalog__header h2,
+.booking-catalog__empty {
+  color: var(--oa-muted);
+  font-size: .9rem;
+}
+
+.booking-catalog__chips button,
+.booking-catalog__header button,
+.booking-catalog__room-bar > button {
+  min-height: 44px;
+}
+
+.booking-catalog__chips button,
+.booking-catalog__table,
+.booking-catalog__day {
+  border: 1px solid var(--oa-border);
+  border-radius: .9rem;
+  background: var(--oa-panel);
+}
+
+.booking-catalog__chips button {
+  max-width: 100%;
+  padding: .5rem .85rem;
+  border-radius: .65rem;
+  color: var(--oa-text);
+  overflow-wrap: anywhere;
+}
+
+.booking-catalog__chips button[aria-pressed="true"] {
+  border-color: var(--oa-brand);
+  background: var(--oa-brand);
   color: var(--theme-on-brand);
-  padding: 0 0.95rem;
-  font-size: 0.86rem;
-  font-weight: 600;
 }
 
-.org-admin-v2 .booking-management-editor-hint,
-.org-admin-v2 .booking-overlay-form {
+.booking-catalog__tables,
+.booking-catalog__week {
   display: grid;
-  gap: 1rem;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
 
-.org-admin-v2 .booking-management-editor-hint {
-  border: 1px dashed var(--oa-border, #d7dfdc);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 5%, var(--oa-panel, #ffffff));
-  padding: 1rem;
+.booking-catalog__tables {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 24%)), 1fr));
 }
 
-.org-admin-v2 .booking-management-editor-hint p {
-  color: var(--oa-text, #152224);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.org-admin-v2 .booking-management-editor-hint span {
-  color: var(--oa-muted, #64748b);
-  font-size: 0.82rem;
-  line-height: 1.55;
-}
-
-.org-admin-v2 .booking-management-list {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.org-admin-v2 .booking-management-row {
-  display: flex;
+.booking-catalog__table,
+.booking-catalog__event {
   width: 100%;
+  text-align: left;
+  color: var(--oa-text);
+  overflow-wrap: anywhere;
+}
+
+.booking-catalog__table {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  min-height: 7rem;
+  padding: .85rem;
+}
+
+.booking-catalog__day {
+  min-width: 0;
+  padding: .7rem;
+}
+
+.booking-catalog__day h2 {
+  padding: 0 .25rem;
+  color: var(--oa-brand);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.booking-catalog__day--dates {
+  grid-column: 1 / -1;
+}
+
+.booking-catalog__event {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  border: 1px solid var(--oa-border, #d7dfdc);
-  border-radius: 10px;
-  background: var(--oa-panel, #ffffff);
-  padding: 0.85rem 0.95rem;
-  text-align: left;
-  transition: border-color 160ms ease, background 160ms ease;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .4rem .25rem;
+  border-radius: .4rem;
 }
 
-.org-admin-v2 .booking-management-row:hover,
-.org-admin-v2 .booking-management-row.is-selected {
-  border-color: color-mix(in srgb, var(--oa-brand, #1e3a8a) 45%, var(--oa-border, #d7dfdc));
-  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 7%, var(--oa-panel, #ffffff));
+.booking-catalog__event > span:last-child {
+  color: var(--oa-brand);
 }
 
-.org-admin-v2 .booking-management-row strong {
+.booking-catalog__event strong,
+.booking-catalog__event small,
+.booking-catalog__table small {
   display: block;
-  color: var(--oa-text, #152224);
-  font-size: 0.98rem;
-  font-weight: 600;
 }
 
-.org-admin-v2 .booking-management-row small {
-  display: block;
-  margin-top: 0.2rem;
-  color: var(--oa-muted, #64748b);
-  font-size: 0.82rem;
+.booking-catalog__event small,
+.booking-catalog__table small {
+  font-size: .85rem;
+  color: var(--oa-muted);
+}
+
+.booking-catalog__inactive {
+  display: inline-block;
+  margin-top: .2rem;
+  color: var(--theme-warning);
+  font-size: .85rem;
   font-weight: 650;
 }
 
-.org-admin-v2 .booking-management-row > em,
-.org-admin-v2 .booking-management-badges em {
-  border-radius: 999px;
-  padding: 0.35rem 0.65rem;
-  font-size: 0.64rem;
-  font-style: normal;
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
+.booking-catalog__table:hover,
+.booking-catalog__event:hover {
+  background: color-mix(in srgb, var(--oa-brand) 7%, var(--oa-panel));
 }
 
-.org-admin-v2 .booking-management-badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.35rem;
-}
-
-.org-admin-v2 .booking-management-badges em {
-  background: color-mix(in srgb, var(--oa-brand, #1e3a8a) 9%, white);
-  color: var(--oa-brand, #1e3a8a);
+@media (max-width: 720px) {
+  .booking-catalog__week { grid-template-columns: minmax(0, 1fr); }
+  .booking-catalog__tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .org-admin-v2 .booking-assignment-picker {
@@ -1917,18 +1951,6 @@
 
 @media (max-width: 720px) {
 
-  .org-admin-v2 .booking-admin-mobile-head__actions {
-    display: inline-flex;
-    flex: 0 0 auto;
-    gap: 0.45rem;
-  }
-
-  .org-admin-v2 .booking-admin-mobile-head__actions button {
-    min-height: 2.25rem;
-    padding: 0 0.72rem;
-    font-size: 0.78rem;
-  }
-
   .org-admin-v2 .booking-admin-tabs-shell,
   .org-admin-v2 .booking-admin-page[data-section="agenda"] .booking-admin-tabs-shell {
     order: 1;
@@ -1969,8 +1991,8 @@
 
   .org-admin-v2 .booking-admin-section,
   .org-admin-v2 .booking-admin-page[data-section="agenda"] .booking-admin-section--agenda,
-  .org-admin-v2 .booking-admin-page > section:not(.booking-admin-tabs-shell),
-  .org-admin-v2 .booking-admin-page > .booking-management-stack {
+  .org-admin-v2 .booking-admin-page:is([data-section="events"], [data-section="rooms"]) > .booking-tab-enter,
+  .org-admin-v2 .booking-admin-page > section:not(.booking-admin-tabs-shell) {
     order: 2;
   }
 
@@ -2310,73 +2332,6 @@
     box-shadow: none !important;
     --tw-ring-shadow: 0 0 #0000 !important;
   }
-
-  .org-admin-v2 .booking-management-stack,
-  .org-admin-v2 .booking-management-stack > section,
-  .org-admin-v2 .booking-management-stack > section > div,
-  .org-admin-v2 .booking-management-stack aside {
-    gap: 0.75rem;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    --tw-ring-shadow: 0 0 #0000 !important;
-  }
-
-  .org-admin-v2 .booking-management-head {
-    align-items: center;
-  }
-
-  .org-admin-v2 .booking-management-head__action {
-    display: inline-flex;
-  }
-
-  .org-admin-v2 .booking-management-head__action .booking-management-action {
-    min-height: 2.15rem;
-    border-radius: 8px !important;
-    padding: 0 0.72rem;
-    font-size: 0.76rem;
-    font-weight: 600;
-  }
-
-  .org-admin-v2 .booking-management-head h2 {
-    display: none;
-  }
-
-  .org-admin-v2 .booking-management-action--desktop-only {
-    display: none;
-  }
-
-  .org-admin-v2 .booking-management-stack .btn-primary,
-  .org-admin-v2 .booking-management-stack .btn-secondary {
-    min-height: 2.45rem !important;
-    border-radius: 9px !important;
-    padding: 0.45rem 0.85rem !important;
-    font-size: 0.82rem !important;
-  }
-
-  .org-admin-v2 .booking-management-stack .btn-primary {
-    flex: 0 1 auto !important;
-    width: auto !important;
-    min-width: 7.25rem;
-  }
-
-  .org-admin-v2 .booking-management-editor-hint {
-    display: none;
-  }
-
-  .org-admin-v2 .booking-management-row {
-    min-height: 3.25rem;
-    padding: 0.95rem 1rem;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    transition: transform 120ms ease, box-shadow 120ms ease, border-color 160ms ease, background 160ms ease;
-  }
-
-  .org-admin-v2 .booking-management-row:active {
-    transform: scale(0.995);
-  }
 }
 
 @media (max-width: 720px) {
@@ -2430,7 +2385,4 @@
     transition: none !important;
   }
 
-  .org-admin-v2 .booking-management-row {
-    transform: none !important;
-  }
 }

@@ -478,3 +478,5 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 
 - 13 dicembre 2026: prima di sovrascrivere un file con un risultato intermedio, verificare che la lettura sia riuscita. In PowerShell un errore non terminante lascia la variabile vuota e Set-Content può creare un file da 0 byte: usare Set-Content solo dopo un controllo del contenuto e ripulire subito i file non tracciati nati per errore.
 - 13 dicembre 2026: per un cambio palette usare un token semantico per volta e verificare i contrasti con uno script, non a occhio; emerald/teal usati come stato positivo restano verdi, il verde di marca diventa blu.
+- 13 dicembre 2026: confrontare anche il peso della dicitura verticale con il riferimento di Connessioni e usare lo stesso grassetto nel fronte web e nel PNG.
+- 13 dicembre 2026: usare un solo account socio per indirizzo di accesso; riusare la password provata in iscrizione e consolidare i duplicati storici dopo conferma esplicita della casella.

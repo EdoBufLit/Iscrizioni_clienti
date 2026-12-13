@@ -57,8 +57,8 @@ const MagicLinkVerify = () => {
           if (memberVerification.current?.token !== token) {
             memberVerification.current = { token, promise: verifyMemberToken(token) };
           }
-          await memberVerification.current.promise;
-          if (active) navigate(nextPath || "/dashboard", { replace: true });
+          const result = await memberVerification.current.promise;
+          if (active) navigate(result === "pending" ? "/login?joined=pending" : nextPath || "/dashboard", { replace: true });
           return;
         }
         setErrorMessage("Link non valido: ruolo non specificato.");

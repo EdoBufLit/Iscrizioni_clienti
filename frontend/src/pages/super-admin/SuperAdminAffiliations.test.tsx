@@ -11,6 +11,7 @@ vi.mock("../../lib/api", async (original) => ({
   activateSuperAdminAffiliation: vi.fn(),
   fetchSuperAdminAffiliationDetail: vi.fn(),
   fetchSuperAdminAffiliations: vi.fn(),
+  reviewSuperAdminAffiliationDocument: vi.fn(),
   stepUpSuperAdmin: vi.fn(),
   verifySuperAdminAffiliationPayment: vi.fn(),
 }));
@@ -182,6 +183,103 @@ it("opens the linked approved practice and offers confirmation in its payment pa
   const updatedPayment = await screen.findByRole("region", { name: "Pagamento" });
   expect(await within(updatedPayment).findByRole("button", { name: "Abilita accesso" })).toBeVisible();
   expect(api.activateSuperAdminAffiliation).not.toHaveBeenCalled();
+});
+
+it("mostra i filtri compatti con Da fare attivo e ordina dalla richiesta più vecchia", async () => {
+  mockViewport(true);
+  mockAffiliationList([]);
+  vi.mocked(api.fetchSuperAdminAffiliations).mockResolvedValue({
+    items: [],
+    page: 1,
+    page_size: 20,
+    total: 14,
+    total_pages: 1,
+    summary: { total: 14, in_review: 2, approved: 2, rejected: 4, payment_pending: 1 },
+  });
+  renderAffiliations();
+
+  const todo = await screen.findByRole("button", { name: /Da fare 2/ });
+  expect(todo).toHaveAttribute("aria-pressed", "true");
+  expect(api.fetchSuperAdminAffiliations).toHaveBeenCalledWith(expect.objectContaining({ status: "todo", order: "oldest" }));
+
+  fireEvent.click(screen.getByRole("button", { name: /Approvate 2/ }));
+  await waitFor(() => expect(api.fetchSuperAdminAffiliations).toHaveBeenLastCalledWith(expect.objectContaining({ status: "approved", page: 1 })));
+
+  fireEvent.change(screen.getByLabelText("Ordina richieste"), { target: { value: "newest" } });
+  await waitFor(() => expect(api.fetchSuperAdminAffiliations).toHaveBeenLastCalledWith(expect.objectContaining({ order: "newest", status: "approved" })));
+});
+
+it("blocca l'approvazione finché mancano documenti o pagamento e sblocca a pratica completa", async () => {
+  mockViewport(true);
+  const pendingDoc = {
+    id: 9, doc_type: "statuto", filename: "statuto.pdf", mime_type: "application/pdf", size_bytes: 2048,
+    status: "pending", review_notes: null, rejection_note: null, uploaded_at: null, reviewed_at: null,
+    download_url: "/api/super-admin/affiliations/43/documents/9",
+  };
+  const application = makeApplication({
+    status: "under_review",
+    docs_status: "pending",
+    payment_status: "payment_under_review",
+    activation_pending: false,
+    can_approve: false,
+    required_document_types: ["statuto", "atto_costitutivo", "documento_presidente", "codice_fiscale_presidente", "documento_vicepresidente", "documento_segretario_tesoriere"],
+    documents: [pendingDoc],
+  });
+  mockAffiliationList([application]);
+  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async () => ({ ...application }));
+  renderAffiliations();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Apri pratica Associazione di prova" }));
+  const detailDialog = await screen.findByRole("dialog", { name: "Associazione di prova" });
+  expect(await within(detailDialog).findByText("0 di 6")).toBeInTheDocument();
+  expect(await within(detailDialog).findByText("Da controllare (1)")).toBeInTheDocument();
+  expect(await within(detailDialog).findByText(/Mancano 6 documenti e la verifica del pagamento/)).toBeInTheDocument();
+  const approve = within(detailDialog).getByRole("button", { name: "Approva affiliazione" });
+  expect(approve).toBeDisabled();
+});
+
+it("apre l'anteprima del documento, richiede il motivo per rifiutare e approva e passa al documento successivo", async () => {
+  mockViewport(true);
+  const pendingDoc = {
+    id: 9, doc_type: "statuto", filename: "statuto.png", mime_type: "image/png", size_bytes: 2048,
+    status: "pending", review_notes: null, rejection_note: null, uploaded_at: null, reviewed_at: null,
+    download_url: "/api/super-admin/affiliations/43/documents/9",
+  };
+  const application = makeApplication({
+    status: "under_review",
+    docs_status: "pending",
+    payment_status: "verified",
+    activation_pending: false,
+    can_approve: false,
+    required_document_types: ["statuto", "atto_costitutivo", "documento_presidente", "codice_fiscale_presidente", "documento_vicepresidente", "documento_segretario_tesoriere"],
+    documents: [pendingDoc],
+  });
+  mockAffiliationList([application]);
+  vi.mocked(api.fetchSuperAdminAffiliationDetail).mockImplementation(async () => ({ ...application }));
+  vi.mocked(api.reviewSuperAdminAffiliationDocument).mockImplementation(async () => {
+    pendingDoc.status = "approved";
+    return { ok: true, document: pendingDoc, docs_status: "pending", application_status: "under_review" };
+  });
+  Object.defineProperty(URL, "createObjectURL", { writable: true, value: vi.fn(() => "blob:preview") });
+  Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: vi.fn() });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Blob(["image"], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })));
+
+  renderAffiliations();
+  fireEvent.click(await screen.findByRole("button", { name: "Apri pratica Associazione di prova" }));
+  const detailDialog = await screen.findByRole("dialog", { name: "Associazione di prova" });
+  fireEvent.click(within(detailDialog).getByRole("button", { name: "Vedi Statuto firmato" }));
+
+  const viewer = await screen.findByRole("dialog", { name: "Statuto firmato" });
+  expect(within(viewer).getByText(/Documento 1 di 1 da controllare/)).toBeInTheDocument();
+  expect(await within(viewer).findByRole("img", { name: /Anteprima di statuto.png/ })).toBeVisible();
+  const reject = within(viewer).getByRole("button", { name: "Rifiuta" });
+  expect(reject).toBeDisabled();
+  fireEvent.change(within(viewer).getByLabelText(/Motivo del rifiuto/), { target: { value: "Illeggibile" } });
+  expect(reject).toBeEnabled();
+
+  fireEvent.click(within(viewer).getByRole("button", { name: "Approva e avanti" }));
+  await waitFor(() => expect(api.reviewSuperAdminAffiliationDocument).toHaveBeenCalledWith(43, 9, { status: "approved", notes: "Documento verificato" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Statuto firmato" })).not.toBeInTheDocument());
 });
 
 it("apre richiesta e documento dall’app senza navigazione esterna e mantiene la sessione", async () => {
