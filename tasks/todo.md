@@ -7417,3 +7417,4 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - Panoramica con 4 KPI (consumo mensile unificato con extra, campagne inviate, form attivi, WhatsApp), azioni essenziali, attività recenti con data nascosta sotto 400px, stato integrazioni e mittente effettivo. Nessuna nuova chiamata dati.
 - Librerie campagne/modelli in `ul/li` compatti con target min 44px, filtri nativi da tastiera e titoli con `break-words`; form/sondaggi invariati nel comportamento, solo contenimento overflow e focus visibile.
 - Verifiche: build produzione riuscita, 693 test frontend e 88 test backend mirati (forms/communication/affiliate) superati. Percorsi bloccati invariati: creazione disabilitata, lettura e Email/WhatsApp restano raggiungibili.
+- [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49127885973) completato per `498ac5b`. Verificati salute HTTPS con DB ok.
