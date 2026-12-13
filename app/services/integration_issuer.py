@@ -694,6 +694,9 @@ def issue_member_from_integration(
         action="integration_issue_member",
         entity_type="member",
         entity_id=member.id,
+        org_id=org.id,
+        actor_role="integration",
+        request_id=command.request_id,
         metadata={
             "org_slug": org.slug,
             "external_customer_id_hash": hashlib.sha256(

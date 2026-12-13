@@ -17,7 +17,7 @@ const sample: AuditEvent = {
   category: "affiliation",
   action: "affiliation.approved",
   outcome: "success",
-  actor: { role: "super_admin", admin_id: 3, member_id: null },
+  actor: { role: "super_admin", admin_id: 3, member_id: null, is_self: true },
   organization: { id: 28, name: "Circolo del Levante" },
   entity: { type: "affiliation_application", id: 325 },
   request_id: "trace-collaudo",
@@ -39,13 +39,54 @@ describe("Registro delle attività", () => {
     const operation = await screen.findByRole("heading", { name: "Richiesta di affiliazione approvata" });
     const entry = within(operation.closest("article")!);
     expect(entry.getByText("Riuscita")).toBeInTheDocument();
-    expect(entry.getByText("Super amministratore #3")).toBeInTheDocument();
+    expect(entry.getByText("Tu")).toBeVisible();
     expect(entry.getByText("Circolo del Levante")).toBeInTheDocument();
-    expect(entry.getByText("Richiesta di affiliazione #325")).toBeInTheDocument();
+    expect(entry.getByText("#325")).not.toBeVisible();
+    fireEvent.click(entry.getByText("Riferimenti tecnici"));
+    expect(entry.getByText("#325")).toBeVisible();
     expect(entry.getByText("Anno associativo")).toBeInTheDocument();
     expect(entry.getByText("2027")).toBeInTheDocument();
     expect(entry.getByText(/10:30/)).toBeInTheDocument();
     expect(entry.queryByText(/dato da non visualizzare/)).not.toBeInTheDocument();
+  });
+
+  it("mostra i nomi per l’Org Admin e lascia gli identificativi nei riferimenti tecnici", async () => {
+    mocks.events.mockResolvedValue(results([{
+      ...sample,
+      action: "member.card_email.manual",
+      category: "member",
+      actor: { role: "org_admin", admin_id: 2, member_id: null, is_self: true },
+      member: { id: 6374, name: "Anna Verdi" },
+      entity: { type: "member", id: 6374, name: "Anna Verdi" },
+      metadata: null,
+    }]));
+    render(<AuditRegistry scope="org-admin" />);
+    const operation = await screen.findByRole("heading", { name: "Invio della tessera via email richiesto" });
+    const entry = within(operation.closest("article")!);
+    expect(entry.getByText("Anna Verdi")).toBeVisible();
+    expect(entry.getByText("Tu")).toBeVisible();
+    expect(entry.getByText("6374")).not.toBeVisible();
+    expect(entry.queryByText("Circolo del Levante")).not.toBeInTheDocument();
+    fireEvent.click(entry.getByText("Riferimenti tecnici"));
+    expect(entry.getByText("6374")).toBeVisible();
+  });
+
+  it("descrive i blocchi storici di Pienissimo senza mostrare un esito di successo", async () => {
+    mocks.events.mockResolvedValue(results([{
+      ...sample,
+      action: "integration_ingest_member",
+      category: "integration_ingest_member",
+      actor: { role: null, admin_id: null, member_id: null },
+      entity: { type: "member", id: null },
+      metadata: { outcome: "card_range_exhausted" },
+    }]));
+    render(<AuditRegistry scope="super-admin" showOrganization />);
+    const operation = await screen.findByRole("heading", { name: "Tessere esaurite per un’iscrizione da Pienissimo" });
+    const entry = within(operation.closest("article")!);
+    expect(entry.getByText("Pienissimo")).toBeVisible();
+    expect(entry.getByText("Circolo del Levante")).toBeVisible();
+    expect(entry.queryByText("Riuscita")).not.toBeInTheDocument();
+    expect(entry.queryByText("Tu")).not.toBeInTheDocument();
   });
 
   it("trasmette la ricerca italiana come codice esatto e mantiene i filtri nell’esportazione", async () => {

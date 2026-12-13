@@ -19,6 +19,10 @@ type Props = {
 
 function AuditRegistryEntry({ event, showOrganization }: { event: AuditEvent; showOrganization: boolean }) {
   const view = presentAuditEvent(event);
+  const organization = showOrganization ? view.organization : undefined;
+  const memberId = event.member?.id ?? (event.entity.type === "member" ? event.entity.id : null);
+  const actorId = event.actor.admin_id ?? event.actor.member_id;
+  const hasContext = organization || view.member || view.actor || view.namedEntity || view.facts.length > 0;
   return (
     <article className="audit-event">
       <header className="audit-event__header">
@@ -27,21 +31,27 @@ function AuditRegistryEntry({ event, showOrganization }: { event: AuditEvent; sh
           <h3>{view.title}</h3>
         </div>
         <div className="audit-event__time">
-          <span className="audit-event__outcome" data-outcome={event.outcome}>{auditOutcomeLabels[event.outcome] ?? "Esito non indicato"}</span>
+          {view.showOutcome && <span className="audit-event__outcome" data-outcome={event.outcome}>{auditOutcomeLabels[event.outcome] ?? "Esito non indicato"}</span>}
           <time dateTime={view.dateTime}>{view.dateLabel}</time>
         </div>
       </header>
-      <dl className="audit-event__context">
-        {showOrganization && <div><dt>Associazione</dt><dd>{view.organization ?? "—"}</dd></div>}
-        <div><dt>Autore</dt><dd>{view.actor}</dd></div>
-        {view.entity && <div><dt>Elemento</dt><dd>{view.entity}</dd></div>}
+      {hasContext && <dl className="audit-event__context">
+        {organization && <div><dt>Associazione</dt><dd>{organization}</dd></div>}
+        {view.member && <div><dt>Socio</dt><dd>{view.member}</dd></div>}
+        {view.namedEntity && <div><dt>{view.namedEntity.label}</dt><dd>{view.namedEntity.value}</dd></div>}
+        {view.actor && <div><dt>Autore</dt><dd>{view.actor}</dd></div>}
         {view.facts.map(({ key, label, value }) => <div key={key}><dt>{label}</dt><dd>{value.toLocaleString("it-IT")}</dd></div>)}
-      </dl>
+      </dl>}
       <details className="audit-event__technical">
         <summary>Riferimenti tecnici</summary>
         <dl className="audit-event__context">
           <div><dt>Evento</dt><dd>#{event.id}</dd></div>
           <div><dt>Codice operazione</dt><dd><code>{event.action}</code></dd></div>
+          {actorId != null && <div><dt>ID autore</dt><dd>{actorId}</dd></div>}
+          {memberId != null && <div><dt>ID socio</dt><dd>{memberId}</dd></div>}
+          {event.organization && <div><dt>ID associazione</dt><dd>{event.organization.id}</dd></div>}
+          {event.entity.type !== "member" && event.entity.id != null &&
+            <div><dt>{view.entityType ?? "Oggetto"}</dt><dd>#{event.entity.id}</dd></div>}
           {event.request_id && <div><dt>Riferimento richiesta</dt><dd><code>{event.request_id}</code></dd></div>}
         </dl>
       </details>
@@ -117,10 +127,7 @@ const AuditRegistry = ({ scope, showOrganization = false }: Props) => {
   return (
     <div className="space-y-5 audit-registry">
       <header className="audit-registry__header">
-        <div>
-          <h1>Registro attività</h1>
-          <p>Consulta chi ha operato, su quale pratica e con quale esito.</p>
-        </div>
+        <h1>Registro attività</h1>
         <button className="btn-secondary px-4 py-2" type="button" disabled={exporting} onClick={exportCsv}>
           {exporting ? "Esportazione…" : "Esporta CSV"}
         </button>

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.config import settings
 from app.db import get_db
+from app.middleware import get_request_id
 from app.models import IntegrationApiKey, Member, Organization, SignupSource
 from app.services.card_verification import build_card_verification_token
 from app.services.apple_wallet_delivery import apple_wallet_download_url
@@ -160,7 +161,7 @@ def _log_ingest_operation(
     db: Session,
     *,
     request: Request,
-    org_slug: str,
+    org: Organization,
     external_customer_id: str | None,
     member_id: int | None,
     outcome: str,
@@ -171,13 +172,23 @@ def _log_ingest_operation(
             external_customer_id.strip().lower().encode("utf-8")
         ).hexdigest()[:16]
 
+    if outcome in {"already_issued", "created", "reissued", "reused"}:
+        audit_outcome = "success"
+    elif outcome in {"inactive", "rate_limited", "deleted_blocked"}:
+        audit_outcome = "blocked"
+    else:
+        audit_outcome = "failure"
     audit.log_operation(
         db,
         action="integration_ingest_member",
         entity_type="member",
         entity_id=member_id,
+        org_id=org.id,
+        actor_role="integration",
+        outcome=audit_outcome,
+        request_id=get_request_id(request),
         metadata={
-            "org_slug": org_slug,
+            "org_slug": org.slug,
             "external_customer_id_hash": external_id_hash,
             "outcome": outcome,
         },
@@ -321,7 +332,7 @@ def ingest_pienissimo_member(
         _log_ingest_operation(
             db,
             request=request,
-            org_slug=org.slug,
+            org=org,
             external_customer_id=pre_external_customer_id,
             member_id=None,
             outcome="inactive",
@@ -336,7 +347,7 @@ def ingest_pienissimo_member(
             _log_ingest_operation(
                 db,
                 request=request,
-                org_slug=org.slug,
+                org=org,
                 external_customer_id=pre_external_customer_id,
                 member_id=None,
                 outcome="rate_limited",
@@ -384,7 +395,7 @@ def ingest_pienissimo_member(
         _log_ingest_operation(
             db,
             request=request,
-            org_slug=org.slug,
+            org=org,
             external_customer_id=external_customer_id,
             member_id=existing_active_member.id,
             outcome="already_issued",
@@ -408,7 +419,7 @@ def ingest_pienissimo_member(
         _log_ingest_operation(
             db,
             request=request,
-            org_slug=org.slug,
+            org=org,
             external_customer_id=external_customer_id,
             member_id=None,
             outcome="deleted_blocked",
@@ -462,7 +473,7 @@ def ingest_pienissimo_member(
             _log_ingest_operation(
                 db,
                 request=request,
-                org_slug=org.slug,
+                org=org,
                 external_customer_id=external_customer_id,
                 member_id=None,
                 outcome=outcome,
@@ -485,7 +496,7 @@ def ingest_pienissimo_member(
     _log_ingest_operation(
         db,
         request=request,
-        org_slug=org.slug,
+        org=org,
         external_customer_id=external_customer_id,
         member_id=result.member_id,
         outcome=result.outcome,

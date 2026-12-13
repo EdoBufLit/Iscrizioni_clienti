@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.db import get_db
+from app.middleware import get_request_id
 from app.models import IntegrationApiKey, Organization, SignupSource
 from app.security import IntegrationContext, require_integration_key
 from app.services.integration_issuer import (
@@ -65,6 +66,10 @@ def _log_integration_security_event(
         action="security_event",
         entity_type="integration_api_key",
         entity_id=integration_context.key_id,
+        org_id=integration_context.org_id,
+        actor_role="integration",
+        outcome="blocked",
+        request_id=get_request_id(request),
         metadata=payload,
         ip=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),

@@ -393,6 +393,7 @@ def get_org_admin_audit_events(
     return list_audit_events(
         db,
         org_id=admin.org_id,
+        viewer=admin,
         cursor=cursor,
         limit=limit,
         category=category,

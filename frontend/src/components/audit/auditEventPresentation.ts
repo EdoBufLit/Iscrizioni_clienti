@@ -24,13 +24,14 @@ const actionLabels: Record<string, string> = {
   "attendance_station.pairing_rotated": "Codice della postazione presenze rigenerato",
   "attendance_station.revoked": "Postazione presenze revocata",
   "booking.customer_phone_updated": "Telefono della prenotazione aggiornato",
+  "booking.rejected_without_message": "Prenotazione rifiutata senza inviare un messaggio",
   "card.assigned": "Tessera assegnata",
   "card.batch_added": "Lotto tessere caricato",
   "card.stock_increased": "Disponibilità tessere aumentata",
   card_lots_closed_for_new_year: "Lotti dell’anno precedente chiusi",
   "form_submission.reviewed": "Risposta al modulo verificata",
-  integration_ingest_member: "Socio ricevuto da un’integrazione",
-  integration_issue_member: "Richiesta di iscrizione tramite integrazione",
+  integration_ingest_member: "Iscrizione ricevuta da Pienissimo",
+  integration_issue_member: "Richiesta di tesseramento tramite integrazione",
   integration_key_created: "Chiave di integrazione creata",
   integration_key_disabled: "Chiave di integrazione disabilitata",
   integration_key_rotated: "Chiave di integrazione sostituita",
@@ -40,7 +41,7 @@ const actionLabels: Record<string, string> = {
   "member.access_sent": "Accesso del socio inviato",
   "member.attendance_check_in": "Presenza del socio registrata",
   "member.attendance_station_check_in": "Presenza registrata dalla postazione",
-  "member.card_email.manual": "Email con la tessera inviata manualmente",
+  "member.card_email.manual": "Invio della tessera via email richiesto",
   "member.card_linked": "Tessera collegata al socio",
   "member.card_selected": "Tessera selezionata dal socio",
   "member.contact_change_confirmed": "Modifica dei contatti del socio confermata",
@@ -63,7 +64,7 @@ const actionLabels: Record<string, string> = {
   "member.onboarding_invitation_queued": "Invito di attivazione del socio in coda",
   "member.paper_card_imported": "Tessera cartacea importata",
   "member.payment.manual": "Pagamento del socio registrato manualmente",
-  "member.payment.membership_manual": "Esito del pagamento associativo aggiornato",
+  "member.payment.membership_manual": "Pagamento della quota associativa registrato",
   "member.signup.blocked_duplicate": "Iscrizione duplicata bloccata",
   "member.update": "Dati del socio aggiornati",
   "member.verified": "Accesso del socio verificato",
@@ -117,7 +118,7 @@ const actionLabels: Record<string, string> = {
   "organization.purge": "Associazione eliminata definitivamente",
   "referral.invite_created": "Invito all’affiliazione creato",
   "referral.rewarded": "Premio per l’invito assegnato",
-  security_event: "Verifica di sicurezza dell’integrazione",
+  security_event: "Controllo di sicurezza del servizio collegato",
   "super_admin.cards.replenishment_accounting_updated": "Contabilità del rifornimento tessere aggiornata",
   "super_admin.cards.replenishment_allocation_retried": "Assegnazione delle tessere tentata di nuovo",
   "super_admin.login": "Accesso del super amministratore",
@@ -152,6 +153,7 @@ export const auditCategories: Record<string, string> = {
   form_submission: "Risposte ai moduli",
   booking: "Prenotazioni",
   referral: "Inviti",
+  integration: "Integrazioni",
   org_admin: "Amministratori delle associazioni",
   super_admin: "Super amministratori",
 };
@@ -175,7 +177,7 @@ const legacyCategories: Record<string, string> = {
 
 const entityLabels: Record<string, string> = {
   accounting_receipt: "Ricevuta",
-  admin_user: "Utente amministratore",
+  admin_user: "Amministratore",
   affiliation_application: "Richiesta di affiliazione",
   annual_membership_term: "Iscrizione annuale",
   association: "Associazione",
@@ -203,6 +205,7 @@ const entityLabels: Record<string, string> = {
 const actorLabels: Record<string, string> = {
   admin: "Amministratore",
   attendance_station: "Postazione presenze",
+  integration: "Servizio collegato",
   member: "Socio",
   member_current_email_verification: "Socio in verifica email",
   member_document_correction: "Socio che corregge il documento",
@@ -244,26 +247,76 @@ const eventTimeFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome",
 });
 
+const pienissimoTitles = new Map([
+  ["already_issued", "Tessera già emessa per un’iscrizione da Pienissimo"],
+  ["inactive", "Collegamento Pienissimo non attivo"],
+  ["rate_limited", "Limite di richieste da Pienissimo raggiunto"],
+  ["deleted_blocked", "Iscrizione da Pienissimo bloccata per un socio rimosso"],
+  ["card_range_exhausted", "Tessere esaurite per un’iscrizione da Pienissimo"],
+  ["conflict", "Dati dell’iscrizione da Pienissimo in conflitto"],
+]);
+
+function describeOperation(event: AuditEvent, category: string) {
+  const { action, metadata } = event;
+  const defaultTitle = actionLabels[action] ?? (category === "Altre attività" ? "Attività registrata" : `Attività · ${category}`);
+  const result = metadata?.outcome;
+  if (action === "integration_ingest_member" && typeof result === "string") {
+    const title = pienissimoTitles.get(result);
+    if (title) return { title, legacyBlock: result !== "already_issued" };
+  }
+  if (action === "integration_issue_member" && result === "reissued") {
+    return { title: "Nuova tessera emessa tramite integrazione", legacyBlock: false };
+  }
+  if (action === "security_event" && metadata?.event_type === "integration_org_mismatch") {
+    return { title: "Richiesta dell’integrazione bloccata per l’associazione", legacyBlock: true };
+  }
+  if (action === "member_doc.review") {
+    if (metadata?.status === "approved") return { title: "Documento del socio approvato", legacyBlock: false };
+    if (metadata?.status === "rejected") return { title: "Documento del socio respinto", legacyBlock: false };
+  }
+  if (action === "member.decision") {
+    if (metadata?.decision === "approve") return { title: "Iscrizione del socio approvata", legacyBlock: false };
+    if (metadata?.decision === "reject") return { title: "Iscrizione del socio respinta", legacyBlock: false };
+  }
+  return { title: defaultTitle, legacyBlock: false };
+}
+
 export function presentAuditEvent(event: AuditEvent) {
   // The backend stores audit timestamps in UTC, including legacy values without an offset.
   const dateTime = event.created_at && (/(?:Z|[+-]\d\d:\d\d)$/i.test(event.created_at) ? event.created_at : `${event.created_at}Z`);
   const date = dateTime ? new Date(dateTime) : undefined;
   const category = auditCategories[event.category] ?? legacyCategories[event.category] ?? "Altre attività";
-  const actor = event.actor.role ? actorLabels[event.actor.role] ?? "Utente" : "Autore non indicato";
-  const actorId = event.actor.admin_id ?? event.actor.member_id;
-  const entity = event.entity.type ? entityLabels[event.entity.type] ?? "Elemento" : null;
+  const operation = describeOperation(event, category);
+  const member = event.member?.name?.trim() || (event.entity.type === "member" ? event.entity.name?.trim() : undefined);
+  const organization = event.organization?.name?.trim();
+  const actorMemberName = event.actor.member_name?.trim();
+  const actorRole = event.action === "integration_ingest_member" ? "Pienissimo" : (
+    event.actor.role ? actorLabels[event.actor.role] ?? "Utente" : undefined
+  );
+  const actor = event.actor.is_self ? "Tu" : (
+    actorMemberName && event.actor.member_id !== event.member?.id ? actorMemberName : actorRole
+  );
+  const entityType = event.entity.type ? entityLabels[event.entity.type] : undefined;
+  const entityName = event.entity.name?.trim();
+  const isOrganization = event.entity.type === "organization" || event.entity.type === "association";
+  const namedEntity = entityName && event.entity.type !== "member" && !(isOrganization && entityName === organization)
+    ? { label: entityType ?? "Oggetto", value: entityName }
+    : undefined;
   const facts = Object.entries(numberFacts).flatMap(([key, label]) => {
     const value = event.metadata?.[key];
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? [{ key, label, value }] : [];
   });
   return {
-    title: actionLabels[event.action] ?? (category === "Altre attività" ? "Attività registrata" : `Attività · ${category}`),
+    title: operation.title,
+    showOutcome: !(operation.legacyBlock && event.outcome === "success"),
     category,
     dateTime: dateTime || undefined,
     dateLabel: date && !Number.isNaN(date.getTime()) ? eventTimeFormatter.format(date) : "Data non disponibile",
-    actor: actorId == null ? actor : `${actor} #${actorId}`,
-    organization: event.organization ? event.organization.name || `Associazione #${event.organization.id}` : null,
-    entity: entity && event.entity.id != null ? `${entity} #${event.entity.id}` : entity,
+    actor,
+    organization: organization || (event.organization ? "Nome non disponibile" : undefined),
+    member: member || (event.member || (event.entity.type === "member" && event.entity.id != null) ? "Nome non disponibile" : undefined),
+    namedEntity,
+    entityType,
     facts,
   };
 }

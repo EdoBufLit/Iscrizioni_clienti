@@ -234,9 +234,10 @@ def get_super_admin_audit_events(
     q: str | None = Query(default=None, max_length=120),
     db: Session = Depends(get_db),
 ):
-    _require_super_admin(request, db)
+    admin = _require_super_admin(request, db)
     return list_audit_events(
         db,
+        viewer=admin,
         cursor=cursor,
         limit=limit,
         org_id=org_id,

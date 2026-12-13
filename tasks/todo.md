@@ -7349,4 +7349,30 @@ Rilascio `3bdbc28` verificato il 9 dicembre. Build e 669 test frontend passati. 
 
 - [x] Distanziare i paragrafi e togliere il testo ripetuto vicino agli auguri nelle comunicazioni ASSO.N.A.M.
 - [x] Verificare anteprime da 320 px, build e test dell’intero rilascio email e Wallet.
-- [ ] Pubblicare su `Main`, seguire il deploy di Hetzner e verificare produzione da mobile.
+- [x] Pubblicare su `Main`, seguire il deploy di Hetzner e verificare produzione da mobile.
+
+### Review
+
+- Comunicazioni con paragrafi distanziati e solo gli auguri nel piè di pagina durante le feste. Verificata l’anteprima a 320 px in scuro e la leggibilità dei link.
+- Rilasciato `46fd311` da `Main`. Completati build, 691 test frontend e 1526 test backend con 16 saltati. In produzione, health e database attivi, otto pagine pubbliche aperte in emulazione Pixel 7 senza errori JavaScript, immagini festive versionate verificate e risposte attese per i link Wallet di prova non validi. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49092663691)
+
+## Email di prova con i due Wallet, 13 dicembre 2026
+
+- [x] Individuare una tessera di collaudo e l’indirizzo già verificato per il destinatario.
+- [x] Accodare un solo messaggio dal template in produzione. Controllare i due pulsanti, il QR e l’esito di consegna senza riportare token.
+
+Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporato e senza credenziali di accesso socio. Verificati il download del pacchetto Apple e la risposta HEAD di Google Wallet. Il provider ha accettato il messaggio alle 10:41 Europe/Rome al primo tentativo.
+
+## Chiarezza del registro attività Org Admin e Super Admin, 13 dicembre 2026
+
+- [x] Recuperare autore, socio e associazione nel perimetro permesso a ciascun ruolo.
+- [x] Usare «Tu» per le azioni dell’amministratore connesso, nomi nel riepilogo e identificativi nei riferimenti tecnici.
+- [x] Chiarire i titoli delle operazioni, incluse le integrazioni, e verificare la leggibilità su mobile.
+- [x] Verificare dati storici, isolamento tra associazioni, accessibilità e regressioni dei filtri.
+
+### Review
+
+- Backend: `viewer` propagato da Org Admin e Super Admin, perimetro tenant invariato per gli Org Admin, nomi di socio/associazione/chiave risolti solo dentro lo stesso tenant, «Tu» per l’amministratore connesso, esiti Pienissimo mappati (success/blocked/failure) con `org_id`, `actor_role=integration` e `request_id` anche sui percorsi nuovi e legacy.
+- Frontend: titoli italiani per integrazioni/documenti/decisioni, esito di successo nascosto solo sui blocchi storici legacy, ID spostati in «Riferimenti tecnici», nomi nel riepilogo. Filtri con ricerca per titolo italiano, paginazione protetta dai filtri, export CSV coerente.
+- Responsive finale: `AuditRegistry.css` con container query a 1 colonna sotto 24rem (320/390), 2 colonne mobile-large, 5 colonne da 43rem (laptop/desktop), header impilato su stretto, search input flessibile senza overflow, `overflow-wrap` su titoli e contesti, touch target 44px e focus visibile sui dettagli. Verifica Playwright su fixture: 320, 390, 768, 1280, 1440 senza overflow orizzontale e senza errori JS. Screenshot in `output/audit-responsive-20261213`.
+- Verifiche: 6 test backend `test_audit_registry.py` superati, 5 test `AuditRegistry.test.tsx` superati, suite frontend completa 100 file / 693 test superati, build produzione completata.

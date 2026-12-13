@@ -5015,9 +5015,16 @@ export type AuditEvent = {
   category: string;
   action: string;
   outcome: "success" | "failure" | "blocked" | "warning";
-  actor: { role: string | null; admin_id: number | null; member_id: number | null };
+  actor: {
+    role: string | null;
+    admin_id: number | null;
+    member_id: number | null;
+    is_self?: boolean;
+    member_name?: string | null;
+  };
   organization: { id: number; name: string | null } | null;
-  entity: { type: string | null; id: number | null };
+  member?: { id: number; name: string | null } | null;
+  entity: { type: string | null; id: number | null; name?: string | null };
   request_id: string | null;
   metadata: Record<string, unknown> | null;
 };
