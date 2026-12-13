@@ -84,6 +84,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 request.url.path in {
                     "/static/email-seasonal/natale-sfondo.png",
                     "/static/email-seasonal/anno-nuovo-sfondo.png",
+                    "/static/email-seasonal/natale-footer-sinistra.png",
+                    "/static/email-seasonal/natale-footer-destra.png",
+                    "/static/email-seasonal/anno-nuovo-footer-sinistra.png",
+                    "/static/email-seasonal/anno-nuovo-footer-destra.png",
                     "/apple-wallet-badge-it.png",
                     "/google-wallet-badge-it.png",
                     "/pdf-download-icon.png",

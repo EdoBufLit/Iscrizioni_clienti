@@ -43,16 +43,32 @@ def _theme_at(sent_at: datetime | None) -> _Theme | None:
     return next((theme for theme in _THEMES if theme.starts <= today <= theme.ends), None)
 
 
+def _greeting(theme: _Theme, artwork_base: str) -> str:
+    def ornament(side: str) -> str:
+        url = f"{artwork_base}/{theme.motif}-footer-{side}.png?v=20261213"
+        return f'<img src="{url}" alt="" width="36" height="36" style="display:block;width:36px;height:36px;border:0;">'
+
+    # This row still shows the festive artwork when a client ignores background images.
+    return f"""<table role="presentation" data-assonam-seasonal-greeting align="center" border="0" cellpadding="0" cellspacing="0"
+        style="max-width:100%;margin:16px auto 0;">
+      <tr>
+        <td valign="middle" width="36">{ornament("sinistra")}</td>
+        <td class="email-muted member-muted" align="center" valign="middle"
+            style="padding:0 6px;color:#526174;font:700 13px/20px Arial,Helvetica,sans-serif;">{theme.greeting}</td>
+        <td valign="middle" width="36">{ornament("destra")}</td>
+      </tr>
+    </table>"""
+
+
 def _decorate(html_body: str, theme: _Theme) -> str:
-    base = settings.BASE_URL.rstrip("/")
-    image = escape(f"{base}/static/email-seasonal/{theme.motif}-sfondo.png?v=20261213", quote=True)
+    artwork_base = escape(f"{settings.BASE_URL.rstrip('/')}/static/email-seasonal", quote=True)
+    image = f"{artwork_base}/{theme.motif}-sfondo.png?v=20261213"
     attributes = f'{_NOTE_ATTRIBUTE}="{theme.id}" background="{image}"'
     background = (
         f"background-image:url('{image}');background-position:center top;"
         "background-repeat:repeat-y;background-size:100% auto;"
     )
-    greeting = f"""<p data-assonam-seasonal-greeting class="email-muted member-muted" align="center"
-        style="margin:22px 0 0;color:#526174;font:700 13px/20px Arial,Helvetica,sans-serif;text-align:center;">{theme.greeting}</p>"""
+    greeting = _greeting(theme, artwork_base)
 
     surface = _SURFACE.search(html_body)
     if surface and _FOOTER_SLOT in html_body:

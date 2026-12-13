@@ -33,7 +33,12 @@ def test_email_note_uses_the_inclusive_rome_dates(instant, expected):
         asset = "natale" if expected == "natale-2026" else "anno-nuovo"
         assert f"/static/email-seasonal/{asset}-sfondo.png" in decorated
         assert 'data-assonam-email-surface' in decorated
-        assert decorated.count("<td ") == original.count("<td ")
+        body, greeting = decorated.split("data-assonam-seasonal-greeting")
+        assert body.count("<td ") == original.count("<td ")
+        assert greeting.count("<img ") == 2
+        assert f'src="{settings.BASE_URL.rstrip("/")}/static/email-seasonal/{asset}-footer-sinistra.png?v=20261213"' in greeting
+        assert f'src="{settings.BASE_URL.rstrip("/")}/static/email-seasonal/{asset}-footer-destra.png?v=20261213"' in greeting
+        assert greeting.count('alt=""') == 2
         assert "054889" in decorated
         assert images is None
 
@@ -49,8 +54,12 @@ def test_saved_html_keeps_preheader_links_and_exactly_one_note():
     assert seasonal_email.apply_seasonal_email_note(**args, html_body=decorated, inline_images=images) == (decorated, images)
 
 
-@pytest.mark.parametrize("filename", ["natale-sfondo.png", "anno-nuovo-sfondo.png"])
-def test_background_can_be_loaded_by_email_clients_without_a_session(client, filename):
+@pytest.mark.parametrize("filename", [
+    "natale-sfondo.png", "anno-nuovo-sfondo.png",
+    "natale-footer-sinistra.png", "natale-footer-destra.png",
+    "anno-nuovo-footer-sinistra.png", "anno-nuovo-footer-destra.png",
+])
+def test_artwork_can_be_loaded_by_email_clients_without_a_session(client, filename):
     response = client.get(f"/static/email-seasonal/{filename}")
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"

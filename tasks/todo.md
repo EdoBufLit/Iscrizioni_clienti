@@ -7383,8 +7383,21 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - [x] Verificare perché alcuni client mostrano come file le immagini della mail della tessera.
 - [x] Caricare immagini e badge via HTTPS mantenendo i link, la grafica responsive e la leggibilità con immagini bloccate.
 - [x] Verificare sia gli invii dal gestionale sia quelli delle integrazioni.
-- [ ] Pubblicare su `Main`, verificare i PNG via HTTPS in produzione e inviare una sola email di prova senza allegati.
+- [x] Pubblicare su `Main`, verificare i PNG via HTTPS in produzione e inviare una sola email di prova senza allegati.
 
 ### Review
 
-- I due percorsi producono la mail della tessera con fronte e QR su URL firmati e badge su risorse HTTPS. Le nuove mail non includono immagini MIME. Verificata l’assenza di allegati per SMTP e Cloudflare in locale. In emulazione da 320 e 390 px, nessun overflow e link utilizzabili anche con immagini bloccate. Suite backend con 1529 test superati e 16 saltati. Modifiche locali.
+- I due percorsi producono la mail della tessera con fronte e QR su URL firmati e badge su risorse HTTPS. Le nuove mail non includono immagini MIME. Verificata l’assenza di allegati per SMTP e Cloudflare in locale. In emulazione da 320 e 390 px, nessun overflow e link utilizzabili anche con immagini bloccate. Suite backend con 1529 test superati e 16 saltati.
+- Rilasciato `c7b20d1` da `Main`. Verificati in produzione sette PNG, il pacchetto Apple e la risposta HEAD di Google Wallet. Una sola email di prova per la tessera Test Test n. 7, con zero allegati, è stata accettata al primo tentativo alle 15:58 Europe/Rome. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49123988809)
+
+## Decorazioni festive per Gmail mobile con account Outlook, 13 dicembre 2026
+
+- [x] Verificare le differenze di rendering del client per account non Google.
+- [x] Aggiungere piccoli decori HTTPS visibili nel piè di pagina anche quando gli sfondi sono scartati.
+- [x] Collaudare a 320 px la mail tessera e una comunicazione, senza sfondi e CSS nel tag `style`.
+- [ ] Pubblicare su `Main` e verificare in produzione i decori HTTPS e la struttura della mail.
+
+### Review
+
+- Per Natale e Capodanno, due PNG decorativi HTTPS affiancano il testo del saluto. Gli sfondi laterali restano disponibili ai client compatibili. Il messaggio conserva zero allegati decorativi.
+- Passati 71 test mirati. In emulazione, a 320 px e senza sfondo o CSS del documento, sono visibili i due decori. Verificati anche testo degli auguri al 200%, entrambi i Wallet, PDF e verifica tessera. Correzione locale.
