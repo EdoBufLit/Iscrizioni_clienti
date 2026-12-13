@@ -7411,3 +7411,4 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - [x] Campagne/Modelli senza titoli doppi, box e contatori; campagne con chip Tutte/Bozze/Programmate/Inviate e righe `Inviata il {data}, {N destinatari}` con `Elimina` nel menu ⋯; modelli con Tipo/Stato affiancati e righe compatte con menu ⋯.
 - [x] Form con riga `Attivo · N risposte, M in attesa` e footer Copia link/Risposte/Modifica; sondaggi con `N domande, M risposte` senza Confermate/Rigettate.
 - [x] Verifiche: build, 693 test frontend, 88 backend mirati, flussi tastiera (tablist, menu, progressbar) e percorsi in modalità bloccata.
+- [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49132199294) completato per `5c5c63a`. Verificati salute HTTPS con DB ok.
