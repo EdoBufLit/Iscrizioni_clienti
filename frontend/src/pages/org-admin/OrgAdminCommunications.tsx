@@ -173,34 +173,23 @@ export default function OrgAdminCommunications() {
     );
   }
 
+  const activeTabLabel = communicationsTabs.find((tab) => tab.key === activeTab)?.label || "Centro messaggi";
+
   return (
     <div className="org-admin-communications-page container-shell py-8 pb-28 space-y-5">
-      <div className="communications-mobile-head">
-        <div>
-          <p>Comunicazioni</p>
-          <h1>{communicationsTabs.find((tab) => tab.key === activeTab)?.label || "Centro messaggi"}</h1>
-        </div>
-        {activeTab !== "email" && (
-          <button
-            type="button"
-            disabled={communicationsLocked}
-            onClick={openContextualCreate}
-          >
-            {createActionLabel}
-          </button>
-        )}
-      </div>
       <PageHeader
         eyebrow="Comunicazioni"
-        title="Centro messaggi"
+        title={activeTab === "panoramica" ? "Centro messaggi" : `${activeTabLabel}`}
         subtitle="Gestisci campagne, modelli, form pubblici e canali di comunicazione in un workspace operativo."
         actions={
           activeTab === "email" ? null : (
             <button
               type="button"
-              className="btn-primary"
+              className="btn-primary comm-create-action"
               disabled={communicationsLocked}
               onClick={openContextualCreate}
+              aria-label={communicationsLocked ? `${createActionLabel} (modulo bloccato)` : createActionLabel}
+              title={communicationsLocked ? COMMUNICATIONS_LOCKED_MESSAGE : undefined}
             >
               {createActionLabel}
             </button>
@@ -233,12 +222,30 @@ export default function OrgAdminCommunications() {
                 <StatusChip tone="info">Email configurabile</StatusChip>
               </div>
             </div>
-            <div className="overflow-x-auto scrollbar-none pb-1">
-              <div className="inline-flex min-w-max rounded-lg border border-neutral-200 bg-neutral-50 p-1 scrollbar-none">
+            <nav aria-label="Sezioni comunicazioni" className="overflow-x-auto scrollbar-none pb-1">
+              <div className="inline-flex min-w-max rounded-lg border border-neutral-200 bg-neutral-50 p-1 scrollbar-none" role="tablist" aria-label="Sezioni comunicazioni">
                 {communicationsTabs.map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.key}
+                    aria-current={activeTab === tab.key ? "page" : undefined}
+                    tabIndex={activeTab === tab.key ? 0 : -1}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                      event.preventDefault();
+                      const index = communicationsTabs.findIndex((item) => item.key === tab.key);
+                      const next =
+                        event.key === "ArrowRight"
+                          ? communicationsTabs[(index + 1) % communicationsTabs.length]
+                          : communicationsTabs[(index - 1 + communicationsTabs.length) % communicationsTabs.length];
+                      selectTab(next.key);
+                      requestAnimationFrame(() => {
+                        document.querySelector<HTMLButtonElement>(`[data-comm-tab="${next.key}"]`)?.focus();
+                      });
+                    }}
+                    data-comm-tab={tab.key}
                     className={`rounded-md px-3 py-2 text-sm font-semibold transition ${
                       activeTab === tab.key
                         ? "bg-brand text-white shadow-sm"
@@ -250,7 +257,7 @@ export default function OrgAdminCommunications() {
                   </button>
                 ))}
               </div>
-            </div>
+            </nav>
           </div>
         </div>
 
@@ -290,25 +297,24 @@ export default function OrgAdminCommunications() {
           {activeTab === "whatsapp" && (
             whatsappEnabled ? (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-4">
+                <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1" role="tablist" aria-label="Viste WhatsApp">
                   {([
-                    { key: "inbox", label: "Chat e connessione", hint: "QR code, stato sessione e inbox." },
-                    { key: "automazioni", label: "Automazioni", hint: "Regole collegate ai form." },
+                    { key: "inbox", label: "Chat e connessione" },
+                    { key: "automazioni", label: "Automazioni" },
                   ] as const).map((item) => (
                     <button
                       key={item.key}
                       type="button"
+                      role="tab"
+                      aria-selected={activeWhatsAppView === item.key}
                       onClick={() => selectWhatsAppView(item.key)}
-                      className={`rounded-lg border px-4 py-2.5 text-left transition ${
+                      className={`rounded-md px-3 py-2 text-sm font-semibold transition ${
                         activeWhatsAppView === item.key
-                          ? "border-brand bg-brand text-white"
-                          : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-neutral-900"
+                          ? "bg-brand text-white shadow-sm"
+                          : "text-slate-600 hover:bg-white hover:text-slate-950"
                       }`}
                     >
-                      <span className="block text-sm font-semibold">{item.label}</span>
-                      <span className={`mt-1 block text-[11px] ${activeWhatsAppView === item.key ? "text-white/70" : "text-neutral-500"}`}>
-                        {item.hint}
-                      </span>
+                      {item.label}
                     </button>
                   ))}
                 </div>

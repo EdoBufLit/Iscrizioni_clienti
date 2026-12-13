@@ -7377,6 +7377,7 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - Responsive finale: `AuditRegistry.css` con container query a 1 colonna sotto 24rem (320/390), 2 colonne mobile-large, 5 colonne da 43rem (laptop/desktop), header impilato su stretto, search input flessibile senza overflow, `overflow-wrap` su titoli e contesti, touch target 44px e focus visibile sui dettagli. Verifica Playwright su fixture: 320, 390, 768, 1280, 1440 senza overflow orizzontale e senza errori JS. Screenshot in `output/audit-responsive-20261213`.
 - Verifiche: 6 test backend `test_audit_registry.py` superati, 5 test `AuditRegistry.test.tsx` superati, suite frontend completa 100 file / 693 test superati, build produzione completata.
 - Distribuito `b6ffca2` su `Main`. Confermati workflow, salute in produzione e 22 test backend per registro e integrazioni. Il caso dello screenshot risolve il socio e l’autore connesso. Risolti i nomi delle associazioni in 25 eventi Pienissimo verificati in sola lettura. [Pipeline di produzione](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49097134031)
+- Verifica post-rilascio in sola lettura: `https://assonam.it/health` restituisce `{"status":"ok","db":true}`; la home serve `index-6yYMag7l.js` (stesso hash della build locale) e `AuditRegistry-BJYG8H_N.js` contiene il nuovo codice (titoli Pienissimo, `Servizio collegato`, logica `showOutcome`). Head di `Main` nel frattempo avanzato a `8844cfc` da altri task, tree locale pulito a parte `tasks/todo.md` e `output/` non tracciato.
 
 ## Tessera email con immagini nel corpo del messaggio, 13 dicembre 2026
 
@@ -7401,3 +7402,18 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 
 - Per Natale e Capodanno, due PNG decorativi HTTPS affiancano il testo del saluto. Gli sfondi laterali restano disponibili ai client compatibili. Il messaggio conserva zero allegati decorativi.
 - Passati 71 test mirati. In emulazione, a 320 px e senza sfondo o CSS del documento, sono visibili i due decori. Verificati anche testo degli auguri al 200%, entrambi i Wallet, PDF e verifica tessera. Correzione locale.
+
+## Comunicazioni Org Admin su mobile, 13 dicembre 2026
+
+- [x] Confrontare Panoramica, Campagne, Modelli, Form e Sondaggi con i cinque riferimenti forniti.
+- [x] Semplificare testata e navigazione, mantenendo accessibili gli URL esistenti di Email e WhatsApp.
+- [x] In Panoramica mostrare consumo mensile, azioni essenziali, campagne e form recenti, e accessi ai canali.
+- [x] Rendere compatte campagne, modelli, form e sondaggi, con azioni e filtri accessibili.
+- [x] Verificare assenza di overflow, flussi da tastiera, dati disponibili e percorsi in modalità bloccata.
+
+### Review
+
+- Testata unificata su `PageHeader` con titolo per sezione e singola azione contestuale; navigazione a tab con `role=tablist`, `aria-selected`/`aria-current` e frecce tastiera, stessi `?tab=` esistenti inclusi alias legacy per Email e WhatsApp. Sottoviste WhatsApp ridotte a segmentato compatto.
+- Panoramica con 4 KPI (consumo mensile unificato con extra, campagne inviate, form attivi, WhatsApp), azioni essenziali, attività recenti con data nascosta sotto 400px, stato integrazioni e mittente effettivo. Nessuna nuova chiamata dati.
+- Librerie campagne/modelli in `ul/li` compatti con target min 44px, filtri nativi da tastiera e titoli con `break-words`; form/sondaggi invariati nel comportamento, solo contenimento overflow e focus visibile.
+- Verifiche: build produzione riuscita, 693 test frontend e 88 test backend mirati (forms/communication/affiliate) superati. Percorsi bloccati invariati: creazione disabilitata, lettura e Email/WhatsApp restano raggiungibili.

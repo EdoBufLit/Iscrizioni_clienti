@@ -3784,7 +3784,7 @@ body.dashboard-perf-mode .surface-strong:hover {
 
 .org-admin-v2 .comm-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(13rem, 1fr));
+  grid-template-columns: repeat(4, minmax(13rem, 1fr));
   gap: 1rem;
 }
 
@@ -5585,8 +5585,7 @@ body.dashboard-perf-mode .surface-strong:hover {
   }
 }
 
-.org-admin-v2 .booking-admin-mobile-head,
-.org-admin-v2 .communications-mobile-head {
+.org-admin-v2 .booking-admin-mobile-head {
   display: none;
 }
 
@@ -5600,8 +5599,7 @@ body.dashboard-perf-mode .surface-strong:hover {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 
-  .org-admin-v2 .booking-admin-mobile-head,
-  .org-admin-v2 .communications-mobile-head {
+  .org-admin-v2 .booking-admin-mobile-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -5609,8 +5607,7 @@ body.dashboard-perf-mode .surface-strong:hover {
     padding: 0.15rem 0.1rem 0.25rem;
   }
 
-  .org-admin-v2 .booking-admin-mobile-head p,
-  .org-admin-v2 .communications-mobile-head p {
+  .org-admin-v2 .booking-admin-mobile-head p {
     margin: 0;
     color: var(--oa-muted);
     font-size: 0.68rem;
@@ -5619,8 +5616,7 @@ body.dashboard-perf-mode .surface-strong:hover {
     text-transform: uppercase;
   }
 
-  .org-admin-v2 .booking-admin-mobile-head h1,
-  .org-admin-v2 .communications-mobile-head h1 {
+  .org-admin-v2 .booking-admin-mobile-head h1 {
     margin: 0.1rem 0 0;
     color: var(--oa-text);
     font-size: 1.35rem;
@@ -5628,8 +5624,7 @@ body.dashboard-perf-mode .surface-strong:hover {
     line-height: 1.05;
   }
 
-  .org-admin-v2 .booking-admin-mobile-head button,
-  .org-admin-v2 .communications-mobile-head button {
+  .org-admin-v2 .booking-admin-mobile-head button {
     min-height: 2.45rem;
     flex: 0 0 auto;
     border-radius: 9px;
@@ -5640,14 +5635,16 @@ body.dashboard-perf-mode .surface-strong:hover {
     font-weight: 600;
   }
 
-  .org-admin-v2 .communications-mobile-head button:disabled {
-    cursor: not-allowed;
-    opacity: 0.52;
+  .org-admin-v2 .booking-admin-page-header {
+    display: none;
   }
 
-  .org-admin-v2 .booking-admin-page-header,
   .org-admin-v2 .org-admin-communications-page > .org-page-header {
-    display: none;
+    display: flex;
+  }
+
+  .org-admin-v2 .org-admin-communications-page .comm-create-action {
+    min-height: 2.75rem;
   }
 
   .org-admin-v2 .booking-admin-tabs button,
@@ -5709,10 +5706,6 @@ body.dashboard-perf-mode .surface-strong:hover {
 
   .org-admin-v2 .email-preview-frame--mobile {
     max-width: 100%;
-  }
-
-  .org-admin-v2 .communications-mobile-head {
-    order: 0;
   }
 
   .org-admin-v2 .communications-workspace {
@@ -5892,6 +5885,45 @@ body.dashboard-perf-mode .surface-strong:hover {
     border-radius: 10px;
     box-shadow: none !important;
     transform: none !important;
+  }
+
+  .org-admin-v2 .org-admin-communications-page {
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .org-admin-v2 .org-admin-communications-page .communications-workspace {
+    min-width: 0;
+  }
+
+  .org-admin-v2 .org-admin-communications-page nav[aria-label="Sezioni comunicazioni"] {
+    margin-inline: calc(-1 * 0.25rem);
+    padding-inline: 0.25rem;
+  }
+
+  .org-admin-v2 .org-admin-communications-page nav[aria-label="Sezioni comunicazioni"] [role="tab"]:focus-visible,
+  .org-admin-v2 .org-admin-communications-page [role="tablist"] [role="tab"]:focus-visible,
+  .org-admin-v2 .org-admin-communications-page button:focus-visible,
+  .org-admin-v2 .org-admin-communications-page select:focus-visible,
+  .org-admin-v2 .org-admin-communications-page input:focus-visible,
+  .org-admin-v2 .org-admin-communications-page a:focus-visible {
+    outline: 2px solid var(--oa-brand);
+    outline-offset: 2px;
+  }
+
+  .org-admin-v2 .org-admin-communications-page .comm-kpi-card__value {
+    overflow-wrap: anywhere;
+    font-size: 1.6rem;
+  }
+
+  .org-admin-v2 .org-admin-communications-page .org-action-card {
+    min-height: 3.25rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .org-admin-v2 .org-admin-communications-page .comm-kpi-card__value {
+    font-size: 1.35rem;
   }
 }
 

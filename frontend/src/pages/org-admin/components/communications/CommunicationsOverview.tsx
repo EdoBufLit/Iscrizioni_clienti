@@ -316,13 +316,17 @@ export function CommunicationsOverview({
           badge={sentArchiveShare > 0 ? `${sentArchiveShare}%` : undefined}
         />
         <CommunicationsKpiCard
-          label="Email usate"
+          label="Consumo mensile"
           value={`${formatInteger(usage?.used)} / ${formatInteger(usageLimit)}`}
-          description={usage?.period_label ? `Consumo del mese: ${usage.period_label}` : "Consumo mensile comunicazioni"}
+          description={
+            usage?.period_label
+              ? `Email ${usage.period_label} · ${formatInteger(usage?.extra)} extra`
+              : `Email usate · ${formatInteger(usage?.extra)} extra`
+          }
           icon="mail"
           tone="info"
           footer={`Aggiornato oggi, ${updatedAt}`}
-          notice={extraCostNotice}
+          notice={usage && usage.extra > 0 ? `Extra ${formatEuroFromCents(usage.extra_cost_cents)} · ${extraCostNotice}` : extraCostNotice}
           badge={`${usagePercent}%`}
         />
         <CommunicationsKpiCard
@@ -342,16 +346,6 @@ export function CommunicationsOverview({
           tone={whatsappEnabled ? "success" : "muted"}
           footer={`Aggiornato oggi, ${updatedAt}`}
           badge={whatsappEnabled ? "Operativo" : "Non attivo"}
-        />
-        <CommunicationsKpiCard
-          label="Email extra"
-          value={formatEuroFromCents(usage?.extra_cost_cents)}
-          description={`${formatInteger(usage?.extra)} email oltre le ${formatInteger(usageLimit)} incluse`}
-          icon="mail"
-          tone={usage && usage.extra > 0 ? "warning" : "muted"}
-          footer={`Aggiornato oggi, ${updatedAt}`}
-          notice={extraCostNotice}
-          badge={usage && usage.extra > 0 ? "Extra attive" : "Zero extra"}
         />
       </div>
 
@@ -409,13 +403,13 @@ export function CommunicationsOverview({
           {recentActivities.length ? (
             <div className="divide-y divide-slate-100">
               {recentActivities.map((activity) => (
-                <div key={activity.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 py-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 font-bold text-[#0f5e5d]">{activity.icon}</span>
+                <div key={activity.id} className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 font-bold text-[#0f5e5d]" aria-hidden="true">{activity.icon}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-950">{activity.title}</p>
                     <p className="mt-0.5 truncate text-xs text-slate-500">{activity.meta}</p>
                   </div>
-                  <span className="text-xs font-medium text-slate-400">{formatDate(activity.date)}</span>
+                  <span className="hidden max-w-[7rem] truncate text-right text-xs font-medium text-slate-400 min-[400px]:block">{formatDate(activity.date)}</span>
                 </div>
               ))}
             </div>

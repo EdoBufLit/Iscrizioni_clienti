@@ -1858,12 +1858,12 @@ export function MessagesHub({
 
         {subtab === "templates" ? (
           <section className={`${panelClass} space-y-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7a6647]">Libreria modelli</p>
-                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-slate-950">Modelli email riusabili</h3>
+                <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-slate-950 sm:text-2xl">Modelli email riusabili</h3>
               </div>
-              <button className="btn-primary" type="button" disabled={communicationsLocked} onClick={() => void openTemplateBuilder(null)}>
+              <button className="btn-primary min-h-[2.75rem]" type="button" disabled={communicationsLocked} onClick={() => void openTemplateBuilder(null)}>
                 Nuovo modello
               </button>
             </div>
@@ -1893,15 +1893,15 @@ export function MessagesHub({
                 </div>
               </div>
             </div>
-            <div className="overflow-hidden rounded-[1.3rem] border border-[#e5dccd] bg-white">
+            <div className="overflow-hidden rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
               {templateOptions.length === 0 ? (
                 <div className="px-5 py-10 text-center text-sm text-slate-500">
                   Nessun modello trovato con questi filtri.
                 </div>
               ) : (
-                <div className="divide-y divide-[#eee7db]">
+                <ul className="divide-y divide-[#eee7db]">
                   {templateOptions.map((template) => (
-                    <div key={template.id} className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                    <li key={template.id} className="flex min-w-0 flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <TemplateTypeBadge value={template.template_type} />
@@ -1921,30 +1921,30 @@ export function MessagesHub({
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-2 lg:justify-end">
-                        <button className="btn-secondary" type="button" onClick={() => void openTemplateBuilder(template.id)}>Apri</button>
-                        <button className="btn-ghost" type="button" onClick={() => void handleDuplicateTemplate(template.id)}>Duplica</button>
+                        <button className="btn-secondary min-h-[2.75rem]" type="button" onClick={() => void openTemplateBuilder(template.id)}>Apri</button>
+                        <button className="btn-ghost min-h-[2.75rem]" type="button" onClick={() => void handleDuplicateTemplate(template.id)}>Duplica</button>
                         {!template.is_system ? (
-                          <button className="btn-ghost text-red-600" type="button" onClick={() => setDeleteTemplateTarget(template)}>
+                          <button className="btn-ghost min-h-[2.75rem] text-red-600" type="button" onClick={() => setDeleteTemplateTarget(template)}>
                             Elimina
                           </button>
                         ) : null}
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
           </section>
         ) : null}
 
         {subtab === "campaigns" ? (
-          <section className={`${panelClass} space-y-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
+          <section className={`${panelClass} space-y-5`} aria-label="Elenco campagne">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7a6647]">Campagne</p>
-                <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-slate-950">Invii, bozze e revisioni</h3>
+                <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-slate-950 sm:text-2xl">Invii, bozze e revisioni</h3>
               </div>
-              <button className="btn-primary" type="button" disabled={communicationsLocked} onClick={() => void openCampaignBuilder(null)}>
+              <button className="btn-primary min-h-[2.75rem]" type="button" disabled={communicationsLocked} onClick={() => void openCampaignBuilder(null)}>
                 Nuova campagna
               </button>
             </div>
@@ -1964,28 +1964,28 @@ export function MessagesHub({
                 </select>
               </label>
             </div>
-            <div className="grid gap-4">
+            <ul className="grid gap-3 sm:gap-4">
               {campaignOptions.map((campaign) => (
-                <div key={campaign.id} className="rounded-[1.3rem] border border-[#e5dccd] bg-[#fbfaf6] p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="max-w-2xl">
+                <li key={campaign.id} className="min-w-0 rounded-xl border border-[#e5dccd] bg-[#fbfaf6] p-4 sm:rounded-[1.3rem] sm:p-5">
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
+                    <div className="min-w-0 sm:max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2">
                         {campaign.source_template?.template_type ? <TemplateTypeBadge value={campaign.source_template.template_type} /> : null}
                         <StatusBadge value={campaign.status} />
                       </div>
-                      <h4 className="mt-4 text-lg font-semibold text-slate-950">{campaign.name || "Campagna senza nome"}</h4>
-                      <p className="mt-2 text-sm leading-6 text-slate-500">{campaign.subject}</p>
-                      <p className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{getCampaignAudienceLabel(campaign.audience_type)} · {campaign.planned_recipient_count} destinatari</p>
+                      <h4 className="mt-3 break-words text-base font-semibold text-slate-950 sm:text-lg">{campaign.name || "Campagna senza nome"}</h4>
+                      <p className="mt-1 break-words text-sm leading-6 text-slate-500">{campaign.subject}</p>
+                      <p className="mt-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{getCampaignAudienceLabel(campaign.audience_type)} · {campaign.planned_recipient_count} destinatari</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button className="btn-secondary" type="button" onClick={() => void openCampaignBuilder(campaign.id)}>Apri</button>
-                      {campaign.status === "draft" ? <button className="btn-primary" type="button" onClick={() => void openCampaignBuilder(campaign.id).then(() => setCampaignStep("action"))}>Invia</button> : null}
-                      <button className="btn-ghost text-red-600" type="button" onClick={() => setDeleteCampaignTarget(campaign)}>Elimina</button>
+                      <button className="btn-secondary min-h-[2.75rem]" type="button" onClick={() => void openCampaignBuilder(campaign.id)}>Apri</button>
+                      {campaign.status === "draft" ? <button className="btn-primary min-h-[2.75rem]" type="button" onClick={() => void openCampaignBuilder(campaign.id).then(() => setCampaignStep("action"))}>Invia</button> : null}
+                      <button className="btn-ghost min-h-[2.75rem] text-red-600" type="button" onClick={() => setDeleteCampaignTarget(campaign)}>Elimina</button>
                     </div>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         ) : null}
       </div>
