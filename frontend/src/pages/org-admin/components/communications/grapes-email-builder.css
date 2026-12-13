@@ -273,7 +273,7 @@
   gap: 0.8rem;
   padding: 1rem 1rem 0.9rem;
   border-bottom: 1px solid #e7ddcc;
-  background: linear-gradient(180deg, rgba(23, 73, 74, 0.06), rgba(255, 255, 255, 0.94));
+  background: linear-gradient(180deg, rgba(30, 58, 138, 0.06), rgba(255, 255, 255, 0.94));
 }
 
 .builder-selection-card__eyebrow {
@@ -317,7 +317,7 @@
 
 .builder-selection-card__input:focus {
   border-color: #1e3a8a;
-  box-shadow: 0 0 0 4px rgba(23, 73, 74, 0.1);
+  box-shadow: 0 0 0 4px rgba(30, 58, 138, 0.1);
 }
 
 .builder-selection-card__chips {
@@ -513,7 +513,7 @@
 .builder-variable-chip:hover {
   border-color: #1e3a8a;
   transform: translateY(-1px);
-  box-shadow: 0 14px 26px rgba(23, 73, 74, 0.08);
+  box-shadow: 0 14px 26px rgba(30, 58, 138, 0.08);
 }
 
 .builder-block-card__label,
@@ -922,7 +922,7 @@
 .builder-shell .builder-block-grid--native .gjs-block:focus-visible {
   border-color: var(--builder-accent) !important;
   background: var(--builder-hover) !important;
-  box-shadow: 0 14px 26px rgba(23, 73, 74, 0.08) !important;
+  box-shadow: 0 14px 26px rgba(30, 58, 138, 0.08) !important;
   transform: translateY(-1px);
 }
 

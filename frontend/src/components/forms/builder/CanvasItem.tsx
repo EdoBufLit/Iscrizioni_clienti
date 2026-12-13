@@ -131,7 +131,7 @@ function CanvasItemFrame({
       style={style}
       className={`form-builder-item group relative flex flex-col rounded-[0.85rem] transition-all cursor-pointer active:scale-[0.995] ${
         isSelected
-          ? "ring-2 ring-brand shadow-[0_4px_20px_rgba(15,118,110,0.15)] z-10"
+          ? "ring-2 ring-brand shadow-[0_4px_20px_rgba(36,70,199,0.15)] z-10"
           : "ring-1 ring-black/5 hover:ring-black/15 shadow-sm hover:shadow-md"
       } ${field.width === "50%" ? "inline-block flex-grow-0 shrink-0" : "w-full"}`}
       onClick={(e) => {

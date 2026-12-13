@@ -279,7 +279,7 @@ export default function AttendanceStationScanner() {
           </section>
         ) : (
           <>
-            <section className="attendance-station-card overflow-hidden rounded-[1.4rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(10,48,41,0.10)]">
+            <section className="attendance-station-card overflow-hidden rounded-[1.4rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(21,34,36,0.10)]">
               <div className="px-5 pb-4 pt-5 sm:px-6 sm:pt-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-success">
                   Postazione autorizzata

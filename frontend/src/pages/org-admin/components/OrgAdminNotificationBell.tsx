@@ -298,7 +298,7 @@ const OrgAdminNotificationBell = () => {
                     className={`org-admin-notification-card w-full rounded-[1.25rem] border px-4 py-4 text-left transition ${
                       notification.is_read
                         ? ""
-                        : "is-unread shadow-[0_18px_50px_-40px_rgba(15,118,110,0.45)]"
+                        : "is-unread shadow-[0_18px_50px_-40px_rgba(36,70,199,0.45)]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -317,7 +317,7 @@ const OrgAdminNotificationBell = () => {
                         </button>
                       </div>
                       <div className="flex shrink-0 items-start gap-2">
-                        {!notification.is_read && <span className="mt-1 h-2.5 w-2.5 rounded-full bg-brand shadow-[0_0_0_6px_rgba(15,118,110,0.12)]" />}
+                        {!notification.is_read && <span className="mt-1 h-2.5 w-2.5 rounded-full bg-brand shadow-[0_0_0_6px_rgba(36,70,199,0.12)]" />}
                         <button
                           type="button"
                           disabled={mutating}

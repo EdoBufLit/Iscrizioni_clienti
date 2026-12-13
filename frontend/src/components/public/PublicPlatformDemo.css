@@ -130,7 +130,7 @@
   min-block-size: clamp(10rem, 54vw, 19rem);
   isolation: isolate;
   touch-action: pan-y pinch-zoom;
-  background: radial-gradient(ellipse at 50% 50%, #79b4a12b, transparent 70%);
+  background: radial-gradient(ellipse at 50% 50%, #7c8fc42b, transparent 70%);
 }
 
 .public-demo-frame {
@@ -138,8 +138,8 @@
   border: clamp(0.25rem, 1vw, 0.5rem) solid #10131f;
   border-radius: clamp(0.65rem, 2vw, 1.15rem);
   overflow: hidden;
-  background: #e8f0ed;
-  box-shadow: 0 1.1rem 2rem #07141070;
+  background: #eef1f9;
+  box-shadow: 0 1.1rem 2rem #0b102070;
   transform: rotate(-2.2deg);
 }
 
