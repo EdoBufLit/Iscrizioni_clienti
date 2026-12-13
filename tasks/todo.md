@@ -7431,6 +7431,7 @@ Stato: implementato e verificato in locale, non pubblicato.
 - Verde di successo mantenuto e allineato: `#0B6444` su `#E3F6EC` (light), `#7FE0B0` su `#153D2E` (dark); utility `emerald-*` nei componenti migrata a `success`, `success-soft`, `success/xx`, `text-success-inverse`.
 - Email: layout condiviso, template, campagne, preferenze marketing, azioni prenotazione, mail tessera (solo chrome, non artwork) e guida PDF onboarding usano il blu; tema stagionale Natale/Buon Anno e artwork tessera invariati.
 - Contrasto verificato (campioni): testo `#152224` su `#F5F7F7` 15,2:1; link `#2446C7` su bianco 7,6:1; bianco su `#1E3A8A` 10,4:1; successo 6,4:1; dark testo 16,7:1; primario dark 8,3:1; successo dark 7,6:1.
+- Rilasci: [run 586](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49143114206) per `1888582` e [run 587](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49144323322) per `66ce92b`, entrambi `success`. Live verificato su `https://assonam.it/assets/index-B450StZs.css`: presenti `--color-primary: #1e3a8a`, `--color-logo-blue: #2446c7`, `--color-success: #0b6444`, `--theme-bg: #10131f`; zero occorrenze di `#0f3d3a`, `#0f766e`, `#8ad9cc` e dei tint `#0f766e1f/#0f766e0d/#0f766e24`; `/health` ok con DB.
 
 ### Controllo a occhio
 
