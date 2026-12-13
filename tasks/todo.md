@@ -7403,18 +7403,11 @@ Riutilizzata la tessera Test Test n. 7 degli screenshot. Email con QR incorporat
 - Per Natale e Capodanno, due PNG decorativi HTTPS affiancano il testo del saluto. Gli sfondi laterali restano disponibili ai client compatibili. Il messaggio conserva zero allegati decorativi.
 - Passati 71 test mirati. In emulazione, a 320 px e senza sfondo o CSS del documento, sono visibili i due decori. Verificati anche testo degli auguri al 200%, entrambi i Wallet, PDF e verifica tessera. Correzione locale.
 
-## Comunicazioni Org Admin su mobile, 13 dicembre 2026
+## Comunicazioni Org Admin su mobile, 13 dicembre 2026 (dai 5 riferimenti PNG)
 
 - [x] Confrontare Panoramica, Campagne, Modelli, Form e Sondaggi con i cinque riferimenti forniti.
-- [x] Semplificare testata e navigazione, mantenendo accessibili gli URL esistenti di Email e WhatsApp.
-- [x] In Panoramica mostrare consumo mensile, azioni essenziali, campagne e form recenti, e accessi ai canali.
-- [x] Rendere compatte campagne, modelli, form e sondaggi, con azioni e filtri accessibili.
-- [x] Verificare assenza di overflow, flussi da tastiera, dati disponibili e percorsi in modalità bloccata.
-
-### Review
-
-- Testata unificata su `PageHeader` con titolo per sezione e singola azione contestuale; navigazione a tab con `role=tablist`, `aria-selected`/`aria-current` e frecce tastiera, stessi `?tab=` esistenti inclusi alias legacy per Email e WhatsApp. Sottoviste WhatsApp ridotte a segmentato compatto.
-- Panoramica con 4 KPI (consumo mensile unificato con extra, campagne inviate, form attivi, WhatsApp), azioni essenziali, attività recenti con data nascosta sotto 400px, stato integrazioni e mittente effettivo. Nessuna nuova chiamata dati.
-- Librerie campagne/modelli in `ul/li` compatti con target min 44px, filtri nativi da tastiera e titoli con `break-words`; form/sondaggi invariati nel comportamento, solo contenimento overflow e focus visibile.
-- Verifiche: build produzione riuscita, 693 test frontend e 88 test backend mirati (forms/communication/affiliate) superati. Percorsi bloccati invariati: creazione disabilitata, lettura e Email/WhatsApp restano raggiungibili.
-- [Rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49127885973) completato per `498ac5b`. Verificati salute HTTPS con DB ok.
+- [x] Header `Comunicazioni` con 5 tab, azione contestuale corta (`+ Campagna`, `+ Modello`, `+ Form`, `+ Sondaggio`); Email e WhatsApp fuori dalle tab, raggiungibili da Canali e dagli URL esistenti.
+- [x] Panoramica: riga `Email di {mese}` con barra consumo, extra mostrato solo vicino al limite; `Da fare` con 2 sole azioni; `Attività recenti` con campagne, form e sondaggi navigabili; `Canali` Email/WhatsApp unificati (niente Navigazione consigliata, integrazioni o mittente separati).
+- [x] Campagne/Modelli senza titoli doppi, box e contatori; campagne con chip Tutte/Bozze/Programmate/Inviate e righe `Inviata il {data}, {N destinatari}` con `Elimina` nel menu ⋯; modelli con Tipo/Stato affiancati e righe compatte con menu ⋯.
+- [x] Form con riga `Attivo · N risposte, M in attesa` e footer Copia link/Risposte/Modifica; sondaggi con `N domande, M risposte` senza Confermate/Rigettate.
+- [x] Verifiche: build, 693 test frontend, 88 backend mirati, flussi tastiera (tablist, menu, progressbar) e percorsi in modalità bloccata.

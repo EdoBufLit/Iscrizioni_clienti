@@ -216,7 +216,7 @@ it("pubblica nell’area socio solo dopo scelta esplicita e richiede la data per
   mocks.update.mockResolvedValue({ form });
   showPage();
   const card = (await screen.findByRole("heading", { name: first.title })).closest("article")!;
-  fireEvent.click(within(card).getByRole("button", { name: "Modifica nel Builder" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Modifica" }));
   fireEvent.click(await screen.findByRole("button", { name: /Impostazioni/ }));
   const visible = await screen.findByRole("checkbox", { name: /Mostra questa prenotazione nell’area socio/ });
   expect(visible).not.toBeChecked();

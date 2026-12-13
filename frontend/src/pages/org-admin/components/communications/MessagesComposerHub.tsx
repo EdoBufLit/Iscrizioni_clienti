@@ -300,6 +300,17 @@ function TemplateTypeBadge({ value }: { value: OrgAdminEmailTemplateType | strin
   );
 }
 
+function getItalianStatusLabel(value: string | null | undefined) {
+  const normalized = String(value || "").toLowerCase();
+  if (normalized === "draft" || normalized === "ready") return getTemplateStatusLabel(normalized);
+  if (normalized === "scheduled") return "Programmata";
+  if (normalized === "sending" || normalized === "queued") return "In invio";
+  if (normalized === "sent") return "Inviata";
+  if (normalized === "failed" || normalized === "partial_failed") return "Non riuscita";
+  if (!normalized) return "-";
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
 function StatusBadge({ value }: { value: string | null | undefined }) {
   const normalized = String(value || "").toLowerCase();
   const className =
@@ -313,8 +324,91 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
 
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${className}`}>
-      {normalized === "draft" || normalized === "ready" ? getTemplateStatusLabel(normalized) : normalized || "-"}
+      {getItalianStatusLabel(value)}
     </span>
+  );
+}
+
+function formatCount(value: number | null | undefined) {
+  return new Intl.NumberFormat("it-IT").format(Number(value || 0));
+}
+
+function RowMenu({
+  label,
+  items,
+}: {
+  label: string;
+  items: Array<{ key: string; label: string; danger?: boolean; onSelect: () => void }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open ]);
+
+  return (
+    <div className="relative shrink-0" ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg text-xl font-bold leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={label}
+          onKeyDown={(event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const menuItems = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+            const index = menuItems.indexOf(document.activeElement as HTMLButtonElement);
+            const next = event.key === "Home" ? 0 : event.key === "End" ? menuItems.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + menuItems.length) % menuItems.length;
+            menuItems[next]?.focus();
+          }}
+          className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1 shadow-xl"
+        >
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+              className={`flex min-h-[2.75rem] w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-slate-100 ${
+                item.danger ? "text-red-600" : "text-slate-800"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -1857,17 +1951,8 @@ export function MessagesHub({
         ) : null}
 
         {subtab === "templates" ? (
-          <section className={`${panelClass} space-y-5`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7a6647]">Libreria modelli</p>
-                <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-slate-950 sm:text-2xl">Modelli email riusabili</h3>
-              </div>
-              <button className="btn-primary min-h-[2.75rem]" type="button" disabled={communicationsLocked} onClick={() => void openTemplateBuilder(null)}>
-                Nuovo modello
-              </button>
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
+          <section className={`${panelClass} space-y-4`} aria-label="Elenco modelli">
+            <div className="grid grid-cols-2 gap-3">
               <label className={labelClass}>
                 Tipo
                 <select className={inputClass} value={templateFilterType} onChange={(event) => setTemplateFilterType(event.target.value as OrgAdminEmailTemplateType | "all")}>
@@ -1886,12 +1971,6 @@ export function MessagesHub({
                   ))}
                 </select>
               </label>
-              <div className={`${subtlePanelClass} flex items-center justify-between`}>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7a6647]">Modelli visibili</p>
-                  <p className="mt-2 text-2xl font-semibold text-slate-950">{templateOptions.length}</p>
-                </div>
-              </div>
             </div>
             <div className="overflow-hidden rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
               {templateOptions.length === 0 ? (
@@ -1901,34 +1980,21 @@ export function MessagesHub({
               ) : (
                 <ul className="divide-y divide-[#eee7db]">
                   {templateOptions.map((template) => (
-                    <li key={template.id} className="flex min-w-0 flex-col gap-3 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+                    <li key={template.id} className="flex min-w-0 items-start justify-between gap-2 px-4 py-3.5 sm:px-5">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <TemplateTypeBadge value={template.template_type} />
-                          <StatusBadge value={template.editor_status} />
-                          <span className="inline-flex rounded-full border border-[#dfd6c7] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                            {template.is_system ? "Sistema" : "Associazione"}
-                          </span>
-                        </div>
-                        <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                          <div className="min-w-0">
-                            <h4 className="truncate text-base font-semibold text-slate-950">{template.name}</h4>
-                            <p className="mt-1 truncate text-sm text-slate-500">{template.subject || "Oggetto non impostato"}</p>
-                          </div>
-                          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
-                            Aggiornato {formatLibraryDate(template.updated_at)}
-                          </p>
-                        </div>
+                        <h4 className="break-words text-base font-semibold text-slate-950">{template.name}</h4>
+                        <p className="mt-0.5 break-words text-sm text-slate-500">
+                          {getTemplateTypeLabel(template.template_type)}, {getItalianStatusLabel(template.editor_status).toLowerCase()}{template.is_system ? ", di sistema" : ""}
+                        </p>
                       </div>
-                      <div className="flex flex-wrap gap-2 lg:justify-end">
-                        <button className="btn-secondary min-h-[2.75rem]" type="button" onClick={() => void openTemplateBuilder(template.id)}>Apri</button>
-                        <button className="btn-ghost min-h-[2.75rem]" type="button" onClick={() => void handleDuplicateTemplate(template.id)}>Duplica</button>
-                        {!template.is_system ? (
-                          <button className="btn-ghost min-h-[2.75rem] text-red-600" type="button" onClick={() => setDeleteTemplateTarget(template)}>
-                            Elimina
-                          </button>
-                        ) : null}
-                      </div>
+                      <RowMenu
+                        label={`Azioni per ${template.name}`}
+                        items={[
+                          { key: "open", label: "Apri", onSelect: () => void openTemplateBuilder(template.id) },
+                          { key: "duplicate", label: "Duplica", onSelect: () => void handleDuplicateTemplate(template.id) },
+                          ...(!template.is_system ? [{ key: "delete", label: "Elimina", danger: true, onSelect: () => setDeleteTemplateTarget(template) }] : []),
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -1938,53 +2004,67 @@ export function MessagesHub({
         ) : null}
 
         {subtab === "campaigns" ? (
-          <section className={`${panelClass} space-y-5`} aria-label="Elenco campagne">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#7a6647]">Campagne</p>
-                <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-slate-950 sm:text-2xl">Invii, bozze e revisioni</h3>
-              </div>
-              <button className="btn-primary min-h-[2.75rem]" type="button" disabled={communicationsLocked} onClick={() => void openCampaignBuilder(null)}>
-                Nuova campagna
-              </button>
-            </div>
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
-              <div className={subtlePanelClass}>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#7a6647]">Coda campagne</p>
-                <p className="mt-2 text-sm leading-6 text-slate-500">Riapri una bozza, controlla un invio programmato o verifica una campagna già spedita.</p>
-              </div>
-              <label className={labelClass}>
-                Filtro stato
-                <select className={inputClass} value={campaignFilterStatus} onChange={(event) => setCampaignFilterStatus(event.target.value)}>
-                  <option value="all">Tutti</option>
-                  <option value="draft">Bozza</option>
-                  <option value="scheduled">Programmato</option>
-                  <option value="sent">Inviato</option>
-                  <option value="failed">Fallito</option>
-                </select>
-              </label>
-            </div>
-            <ul className="grid gap-3 sm:gap-4">
-              {campaignOptions.map((campaign) => (
-                <li key={campaign.id} className="min-w-0 rounded-xl border border-[#e5dccd] bg-[#fbfaf6] p-4 sm:rounded-[1.3rem] sm:p-5">
-                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
-                    <div className="min-w-0 sm:max-w-2xl">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {campaign.source_template?.template_type ? <TemplateTypeBadge value={campaign.source_template.template_type} /> : null}
-                        <StatusBadge value={campaign.status} />
-                      </div>
-                      <h4 className="mt-3 break-words text-base font-semibold text-slate-950 sm:text-lg">{campaign.name || "Campagna senza nome"}</h4>
-                      <p className="mt-1 break-words text-sm leading-6 text-slate-500">{campaign.subject}</p>
-                      <p className="mt-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{getCampaignAudienceLabel(campaign.audience_type)} · {campaign.planned_recipient_count} destinatari</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button className="btn-secondary min-h-[2.75rem]" type="button" onClick={() => void openCampaignBuilder(campaign.id)}>Apri</button>
-                      {campaign.status === "draft" ? <button className="btn-primary min-h-[2.75rem]" type="button" onClick={() => void openCampaignBuilder(campaign.id).then(() => setCampaignStep("action"))}>Invia</button> : null}
-                      <button className="btn-ghost min-h-[2.75rem] text-red-600" type="button" onClick={() => setDeleteCampaignTarget(campaign)}>Elimina</button>
-                    </div>
-                  </div>
-                </li>
+          <section className={`${panelClass} space-y-4`} aria-label="Elenco campagne">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtra campagne per stato">
+              {([
+                { value: "all", label: "Tutte" },
+                { value: "draft", label: "Bozze" },
+                { value: "scheduled", label: "Programmate" },
+                { value: "sent", label: "Inviate" },
+              ] as const).map((chip) => (
+                <button
+                  key={chip.value}
+                  type="button"
+                  aria-pressed={campaignFilterStatus === chip.value}
+                  onClick={() => setCampaignFilterStatus(chip.value)}
+                  className={`min-h-[2.75rem] rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+                    campaignFilterStatus === chip.value
+                      ? "border-brand bg-brand text-white shadow-sm"
+                      : "border-neutral-300 bg-white text-slate-700 hover:border-neutral-400"
+                  }`}
+                >
+                  {chip.label}
+                </button>
               ))}
+            </div>
+            <ul className="overflow-hidden rounded-xl border border-[#e5dccd] bg-white sm:rounded-[1.3rem]">
+              {campaignOptions.length === 0 ? (
+                <li className="px-5 py-10 text-center text-sm text-slate-500">
+                  Nessuna campagna in questo stato.
+                </li>
+              ) : null}
+              {campaignOptions.map((campaign) => {
+                const status = String(campaign.status || "").toLowerCase();
+                const recipients = campaign.planned_recipient_count ?? campaign.recipient_count ?? 0;
+                const recipientLabel = `${formatCount(recipients)} ${recipients === 1 ? "destinatario" : "destinatari"}`;
+                const statusLine =
+                  status === "sent"
+                    ? `Inviata il ${formatLibraryDate(campaign.sent_at)}, ${recipientLabel}`
+                    : status === "scheduled"
+                      ? `Programmata per ${formatLibraryDate(campaign.scheduled_at)}, ${recipientLabel}`
+                      : status === "draft"
+                        ? `Bozza · ${recipientLabel}`
+                        : `${getItalianStatusLabel(campaign.status)} · ${recipientLabel}`;
+                return (
+                  <li key={campaign.id} className="flex min-w-0 items-start justify-between gap-2 border-b border-[#eee7db] px-4 py-3.5 last:border-b-0 sm:px-5">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="break-words text-base font-semibold text-slate-950">{campaign.name || "Campagna senza nome"}</h4>
+                      <p className="mt-0.5 break-words text-sm text-slate-500">{statusLine}</p>
+                      {campaign.subject ? (
+                        <p className="mt-0.5 truncate text-sm text-slate-400">{campaign.subject}</p>
+                      ) : null}
+                    </div>
+                    <RowMenu
+                      label={`Azioni per ${campaign.name || "campagna senza nome"}`}
+                      items={[
+                        { key: "open", label: "Apri", onSelect: () => void openCampaignBuilder(campaign.id) },
+                        ...(status === "draft" ? [{ key: "send", label: "Invia", onSelect: () => void openCampaignBuilder(campaign.id).then(() => setCampaignStep("action")) }] : []),
+                        { key: "delete", label: "Elimina", danger: true, onSelect: () => setDeleteCampaignTarget(campaign) },
+                      ]}
+                    />
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}

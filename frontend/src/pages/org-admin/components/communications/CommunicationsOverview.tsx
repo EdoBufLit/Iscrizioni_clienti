@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Skeleton from "../../../../components/ui/Skeleton";
 import {
   fetchOrgAdminCommunicationSettings,
@@ -8,10 +8,12 @@ import {
   type OrgAdminCommunicationUsage,
 } from "../../../../lib/api";
 import { useOrgAdmin } from "../../OrgAdminLayout";
-import { ActionCard, SectionPanel, StatusChip } from "../OrgAdminPrimitives";
+import { ActionCard, SectionPanel } from "../OrgAdminPrimitives";
 
 type CommunicationsOverviewProps = {
-  onTabChange: (tab: "panoramica" | "campagne" | "modelli" | "moduli" | "whatsapp" | "invii" | "impostazioni") => void;
+  onTabChange: (
+    tab: "panoramica" | "campagne" | "modelli" | "moduli" | "sondaggi" | "whatsapp" | "email" | "invii" | "impostazioni",
+  ) => void;
   onQuickAction: (intent: "form_invite" | "general" | "renewal") => void;
   communicationsLocked: boolean;
   whatsappEnabled: boolean;
@@ -19,22 +21,11 @@ type CommunicationsOverviewProps = {
 
 type RecentActivity = {
   id: string;
-  icon: string;
   title: string;
   meta: string;
   date?: string | null;
+  target: "campagne" | "moduli" | "sondaggi";
 };
-
-function formatDate(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-}
-
-function formatUpdatedAt() {
-  return new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-}
 
 function formatInteger(value: number | null | undefined) {
   return new Intl.NumberFormat("it-IT").format(Number(value || 0));
@@ -44,129 +35,8 @@ function formatEuroFromCents(value: number | null | undefined) {
   return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(Number(value || 0) / 100);
 }
 
-function KpiIcon({ name }: { name: "send" | "draft" | "form" | "whatsapp" | "mail" | "clock" | "check" }) {
-  const common = {
-    width: 22,
-    height: 22,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.9,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-
-  if (name === "send") {
-    return (
-      <svg {...common}>
-        <path d="M21 3 10 14" />
-        <path d="m21 3-7 18-4-7-7-4 18-7Z" />
-      </svg>
-    );
-  }
-  if (name === "draft") {
-    return (
-      <svg {...common}>
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-        <path d="M14 2v6h6" />
-        <path d="M8 13h8" />
-        <path d="M8 17h5" />
-      </svg>
-    );
-  }
-  if (name === "form") {
-    return (
-      <svg {...common}>
-        <rect x="4" y="4" width="16" height="16" rx="2.5" />
-        <path d="M8 9h8" />
-        <path d="M8 13h3" />
-        <path d="M14 13h2" />
-        <path d="M8 17h8" />
-      </svg>
-    );
-  }
-  if (name === "whatsapp") {
-    return (
-      <svg {...common}>
-        <path d="M5.5 19.5 6.4 16A7.7 7.7 0 1 1 9 18.3Z" />
-        <path d="M9.4 8.8c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c.6 1 1.4 1.8 2.5 2.3l.5-.5c.2-.2.4-.2.7-.1l1.5.7c.3.1.4.3.4.6v.5c0 .4-.2.6-.5.8-.6.3-1.8.3-3.1-.3-1.8-.8-3.5-2.4-4.3-4.2-.6-1.3-.5-2.4-.1-3Z" />
-      </svg>
-    );
-  }
-  if (name === "mail") {
-    return (
-      <svg {...common}>
-        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-        <path d="m4 7 8 6 8-6" />
-      </svg>
-    );
-  }
-  if (name === "check") {
-    return (
-      <svg {...common} width={16} height={16}>
-        <path d="m4 12 4 4 12-12" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common} width={16} height={16}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
-}
-
-function CommunicationsKpiCard({
-  label,
-  value,
-  description,
-  icon,
-  tone,
-  footer,
-  notice,
-  badge,
-  badgeIcon,
-}: {
-  label: string;
-  value: ReactNode;
-  description: string;
-  icon: "send" | "draft" | "form" | "whatsapp" | "mail";
-  tone: "success" | "info" | "warning" | "muted";
-  footer: string;
-  notice?: string;
-  badge?: string;
-  badgeIcon?: "check";
-}) {
-  return (
-    <article className={`comm-kpi-card comm-kpi-card--${tone}`}>
-      <div className="comm-kpi-card__top">
-        <span className="comm-kpi-card__icon">
-          <KpiIcon name={icon} />
-        </span>
-        <div className="comm-kpi-card__content">
-          <p className="comm-kpi-card__label">{label}</p>
-          <div className="comm-kpi-card__value-row">
-            <p className="comm-kpi-card__value">{value}</p>
-            {badge ? (
-              <span className="comm-kpi-card__badge">
-                {badge}
-                {badgeIcon ? <KpiIcon name={badgeIcon} /> : null}
-              </span>
-            ) : null}
-          </div>
-          <p className="comm-kpi-card__description">{description}</p>
-          {notice ? <p className="comm-kpi-card__notice">{notice}</p> : null}
-        </div>
-      </div>
-      <div className="comm-kpi-card__footer">
-        <span className="comm-kpi-card__updated">
-          <KpiIcon name="clock" />
-          {footer}
-        </span>
-      </div>
-    </article>
-  );
+function pluralizeIt(count: number, singular: string, plural: string) {
+  return `${formatInteger(count)} ${count === 1 ? singular : plural}`;
 }
 
 export function CommunicationsOverview({
@@ -177,7 +47,7 @@ export function CommunicationsOverview({
 }: CommunicationsOverviewProps) {
   const { admin } = useOrgAdmin();
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
+  const [, setStats] = useState({
     sentCampaigns: 0,
     drafts: 0,
     activeForms: 0,
@@ -225,18 +95,21 @@ export function CommunicationsOverview({
         const activities: RecentActivity[] = [
           ...campaigns.slice(0, 3).map((item: any) => ({
             id: `campaign-${item.id}`,
-            icon: "↗",
-            title: item.name || item.subject || "Campagna senza nome",
-            meta: `${item.status || "bozza"} · ${item.planned_recipient_count ?? item.recipient_count ?? 0} destinatari`,
+            title: `Campagna “${item.name || item.subject || "senza nome"}”`,
+            meta: pluralizeIt(item.planned_recipient_count ?? item.recipient_count ?? 0, "destinatario", "destinatari"),
             date: item.sent_at || item.scheduled_at || item.created_at,
+            target: "campagne" as const,
           })),
-          ...forms.slice(0, 3).map((item: any) => ({
-            id: `form-${item.id}`,
-            icon: "▣",
-            title: item.title,
-            meta: `${item.submission_status_counts?.total ?? item.submission_count ?? 0} risposte · ${item.field_count ?? 0} campi`,
-            date: item.updated_at || item.created_at,
-          })),
+          ...forms.slice(0, 3).map((item: any) => {
+            const isSurvey = item.form_type === "survey";
+            return {
+              id: `form-${item.id}`,
+              title: `${isSurvey ? "Sondaggio" : "Form"} “${item.title}”`,
+              meta: pluralizeIt(item.submission_status_counts?.total ?? item.submission_count ?? 0, "risposta", "risposte"),
+              date: item.updated_at || item.created_at,
+              target: (isSurvey ? "sondaggi" : "moduli") as "moduli" | "sondaggi",
+            };
+          }),
         ]
           .sort((left, right) => new Date(right.date || 0).getTime() - new Date(left.date || 0).getTime())
           .slice(0, 5);
@@ -276,22 +149,28 @@ export function CommunicationsOverview({
     };
   }, [admin?.organization?.id, admin?.organization?.name]);
 
-  const integrationRows = useMemo(
+  const channelRows = useMemo(
     () => [
-      { label: "Mail", detail: senderInfo?.domainLabel || "Mittente da configurare", status: senderInfo?.configured ? "Attiva" : "Da configurare", tone: senderInfo?.configured ? "success" : "warning" },
-      { label: "WhatsApp", detail: whatsappEnabled ? "Canale connesso o configurabile" : "Modulo non abilitato", status: whatsappEnabled ? "Attivo" : "Non attivo", tone: whatsappEnabled ? "success" : "muted" },
-      { label: "Automazioni", detail: `${stats.activeForms} form attivi disponibili`, status: stats.activeForms > 0 ? "Pronte" : "Nessun form", tone: stats.activeForms > 0 ? "info" : "muted" },
-      { label: "Comunicazioni", detail: communicationsLocked ? "Modulo bloccato" : "Workspace operativo", status: communicationsLocked ? "Bloccato" : "Attivo", tone: communicationsLocked ? "warning" : "success" },
+      {
+        key: "email",
+        label: "Email",
+        detail: senderInfo?.domainLabel || "Mittente da configurare",
+        status: senderInfo?.configured ? "Attiva" : "Da configurare",
+      },
+      {
+        key: "whatsapp",
+        label: "WhatsApp",
+        detail: whatsappEnabled ? "Connessione disponibile" : "Modulo non abilitato",
+        status: whatsappEnabled ? "Attivo" : "Non attivo",
+      },
     ] as const,
-    [communicationsLocked, senderInfo, stats.activeForms, whatsappEnabled],
+    [senderInfo, whatsappEnabled],
   );
 
-  const updatedAt = useMemo(() => formatUpdatedAt(), []);
-  const sentArchiveShare = stats.totalCampaigns > 0 ? Math.round((stats.sentCampaigns / stats.totalCampaigns) * 100) : 0;
-  const publishedFormsShare = stats.totalForms > 0 ? Math.round((stats.activeForms / stats.totalForms) * 100) : 0;
   const usageLimit = usage?.included_limit ?? 5000;
   const usagePercent = usageLimit > 0 ? Math.min(100, Math.round(((usage?.used ?? 0) / usageLimit) * 100)) : 0;
-  const extraCostNotice = "Costo email aggiuntive: 0,01 EUR per ogni email oltre limite.";
+  const usageMonth = usage?.period_label?.split(" ")[0] || new Date().toLocaleDateString("it-IT", { month: "long" });
+  const showExtraCost = usagePercent >= 80;
 
   if (loading) {
     return (
@@ -305,153 +184,104 @@ export function CommunicationsOverview({
 
   return (
     <div className="space-y-6">
-      <div className="comm-kpi-grid">
-        <CommunicationsKpiCard
-          label="Campagne inviate"
-          value={stats.sentCampaigns}
-          description={`${stats.sentCampaigns} operative in archivio`}
-          icon="send"
-          tone="success"
-          footer={`Aggiornato oggi, ${updatedAt}`}
-          badge={sentArchiveShare > 0 ? `${sentArchiveShare}%` : undefined}
-        />
-        <CommunicationsKpiCard
-          label="Consumo mensile"
-          value={`${formatInteger(usage?.used)} / ${formatInteger(usageLimit)}`}
-          description={
-            usage?.period_label
-              ? `Email ${usage.period_label} · ${formatInteger(usage?.extra)} extra`
-              : `Email usate · ${formatInteger(usage?.extra)} extra`
-          }
-          icon="mail"
-          tone="info"
-          footer={`Aggiornato oggi, ${updatedAt}`}
-          notice={usage && usage.extra > 0 ? `Extra ${formatEuroFromCents(usage.extra_cost_cents)} · ${extraCostNotice}` : extraCostNotice}
-          badge={`${usagePercent}%`}
-        />
-        <CommunicationsKpiCard
-          label="Form attivi"
-          value={stats.activeForms}
-          description={`${stats.totalForms} form creati`}
-          icon="form"
-          tone="success"
-          footer={`Aggiornato oggi, ${updatedAt}`}
-          badge={publishedFormsShare > 0 ? `${publishedFormsShare}% pubblicati` : undefined}
-        />
-        <CommunicationsKpiCard
-          label="Stato WhatsApp"
-          value={whatsappEnabled ? "Attivo" : "No"}
-          description={whatsappEnabled ? "Connessione disponibile" : "Canale non attivo"}
-          icon="whatsapp"
-          tone={whatsappEnabled ? "success" : "muted"}
-          footer={`Aggiornato oggi, ${updatedAt}`}
-          badge={whatsappEnabled ? "Operativo" : "Non attivo"}
-        />
-      </div>
+      <section aria-label="Consumo email del mese">
+        <div className="flex min-w-0 items-baseline justify-between gap-3">
+          <p className="min-w-0 truncate text-sm font-semibold text-slate-950">Email di {usageMonth}</p>
+          <p className="shrink-0 text-sm font-bold tabular-nums text-slate-950">
+            {formatInteger(usage?.used)} di {formatInteger(usageLimit)}
+          </p>
+        </div>
+        <div
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+          role="progressbar"
+          aria-label={`Email inviate a ${usageMonth}`}
+          aria-valuemin={0}
+          aria-valuemax={usageLimit}
+          aria-valuenow={usage?.used ?? 0}
+        >
+          <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${usagePercent}%` }} />
+        </div>
+        {showExtraCost ? (
+          <p className="mt-2 text-xs text-slate-500">
+            {usage && usage.extra > 0
+              ? `${pluralizeIt(usage.extra, "email extra", "email extra")} · ${formatEuroFromCents(usage.extra_cost_cents)} · 0,01 EUR per ogni email oltre limite.`
+              : "0,01 EUR per ogni email oltre le 5.000 incluse."}
+          </p>
+        ) : null}
+      </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
-        <SectionPanel title="Cosa fare adesso">
-          <div className="grid gap-3 md:grid-cols-2">
-            <ActionCard
-              icon="↗"
-              title="Invia ai soci"
-              description="Crea una campagna per il segmento principale dei soci attivi."
-              cta="Crea campagna"
-              onClick={() => onQuickAction("general")}
-              disabled={communicationsLocked}
-            />
-            <ActionCard
-              icon="⏱"
-              title="Promemoria rinnovo"
-              description="Prepara un reminder verso chi deve rinnovare la tessera."
-              cta="Crea promemoria"
-              onClick={() => onQuickAction("renewal")}
-              disabled={communicationsLocked}
-            />
-            <ActionCard
-              icon="▣"
-              title="Collega un form"
-              description="Crea un invito email a un modulo pubblico e traccia le risposte."
-              cta="Invito form"
-              onClick={() => onQuickAction("form_invite")}
-              disabled={communicationsLocked}
-            />
-            <ActionCard
-              icon="✉"
-              title="Configura mittente"
-              description="Controlla nome mittente, dominio e email di risposta."
-              cta="Apri email"
-              onClick={() => onTabChange("impostazioni")}
-            />
-          </div>
-        </SectionPanel>
+      <SectionPanel title="Da fare">
+        <div className="grid gap-3 md:grid-cols-2">
+          <ActionCard
+            icon="⏱"
+            title="Promemoria rinnovo tessera"
+            description="Scrivi a chi deve rinnovare"
+            cta="Crea promemoria"
+            onClick={() => onQuickAction("renewal")}
+            disabled={communicationsLocked}
+          />
+          <ActionCard
+            icon="▣"
+            title="Invito a un form"
+            description="Raccogli le risposte dei soci"
+            cta="Invito form"
+            onClick={() => onQuickAction("form_invite")}
+            disabled={communicationsLocked}
+          />
+        </div>
+      </SectionPanel>
 
-        <SectionPanel title="Navigazione consigliata">
-          <div className="grid gap-3">
-            <ActionCard title="Modelli" description="Crea e gestisci messaggi riusabili." onClick={() => onTabChange("modelli")} />
-            <ActionCard title="Form pubblici" description="Raccogli iscrizioni, richieste e prenotazioni." onClick={() => onTabChange("moduli")} />
-            {whatsappEnabled ? (
-              <ActionCard title="WhatsApp" description="Apri inbox e automazioni collegate ai form." onClick={() => onTabChange("whatsapp")} />
-            ) : null}
-            <ActionCard title="Email" description="Verifica mittente e invia una mail di test." onClick={() => onTabChange("impostazioni")} />
-          </div>
-        </SectionPanel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
-        <SectionPanel title="Attività recenti">
-          {recentActivities.length ? (
-            <div className="divide-y divide-slate-100">
-              {recentActivities.map((activity) => (
-                <div key={activity.id} className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 py-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 font-bold text-[#0f5e5d]" aria-hidden="true">{activity.icon}</span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-950">{activity.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-500">{activity.meta}</p>
-                  </div>
-                  <span className="hidden max-w-[7rem] truncate text-right text-xs font-medium text-slate-400 min-[400px]:block">{formatDate(activity.date)}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="org-empty-state">
-              <p className="org-empty-state__title">Nessuna attività recente</p>
-              <p className="org-empty-state__description">Le campagne inviate e i form aggiornati comparirànno qui.</p>
-            </div>
-          )}
-        </SectionPanel>
-
-        <SectionPanel title="Stato integrazioni">
-          <div className="divide-y divide-slate-100">
-            {integrationRows.map((row) => (
-              <div key={row.label} className="flex items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-950">{row.label}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{row.detail}</p>
-                </div>
-                <StatusChip tone={row.tone}>{row.status}</StatusChip>
-              </div>
+      <SectionPanel title="Attività recenti">
+        {recentActivities.length ? (
+          <ul className="divide-y divide-slate-100">
+            {recentActivities.map((activity) => (
+              <li key={activity.id}>
+                <button
+                  type="button"
+                  onClick={() => onTabChange(activity.target)}
+                  className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg py-3 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand"
+                  aria-label={`${activity.title}, ${activity.meta}. Vai a ${activity.target === "campagne" ? "Campagne" : activity.target === "sondaggi" ? "Sondaggi" : "Form"}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-slate-950">{activity.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-500">{activity.meta}</span>
+                  </span>
+                  <span className="shrink-0 text-lg font-bold text-slate-300" aria-hidden="true">›</span>
+                </button>
+              </li>
             ))}
+          </ul>
+        ) : (
+          <div className="org-empty-state">
+            <p className="org-empty-state__title">Nessuna attività recente</p>
+            <p className="org-empty-state__description">Le campagne inviate e i form aggiornati compariranno qui.</p>
           </div>
-        </SectionPanel>
-      </div>
+        )}
+      </SectionPanel>
 
-      {senderInfo ? (
-        <SectionPanel>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="org-eyebrow">Mittente effettivo</p>
-              <p className="mt-2 break-all text-sm font-semibold text-slate-950">{senderInfo.fromHeader}</p>
-              <p className="mt-1 text-sm text-slate-500">
-                Risposte: {senderInfo.replyTo || "stesso indirizzo mittente"} · Dominio: {senderInfo.domainLabel}
-              </p>
-            </div>
-            <button type="button" className="btn-secondary" onClick={() => onTabChange("impostazioni")}>
-              Modifica email
-            </button>
-          </div>
-        </SectionPanel>
-      ) : null}
+      <SectionPanel title="Canali">
+        <ul className="divide-y divide-slate-100">
+          {channelRows.map((row) => (
+            <li key={row.key}>
+              <button
+                type="button"
+                onClick={() => onTabChange(row.key === "email" ? "impostazioni" : "whatsapp")}
+                className="flex w-full items-center justify-between gap-3 rounded-lg py-3 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand"
+                aria-label={`${row.label}, ${row.detail}, ${row.status}. Apri ${row.label}`}
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-950">{row.label}</span>
+                  <span className="mt-0.5 block truncate text-xs text-slate-500">{row.detail}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-emerald-700">
+                  {row.status}
+                  <span aria-hidden="true">›</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </SectionPanel>
     </div>
   );
 }

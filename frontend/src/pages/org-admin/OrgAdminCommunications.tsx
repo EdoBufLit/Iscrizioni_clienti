@@ -25,11 +25,14 @@ const communicationsTabs: Array<{
   { key: "panoramica", label: "Panoramica" },
   { key: "campagne", label: "Campagne" },
   { key: "modelli", label: "Modelli" },
-  { key: "moduli", label: "Form pubblici" },
+  { key: "moduli", label: "Form" },
   { key: "sondaggi", label: "Sondaggi" },
   { key: "whatsapp", label: "WhatsApp" },
   { key: "email", label: "Email" },
 ];
+
+/** Tab mostrate nella barra di navigazione. Email e WhatsApp restano raggiungibili via URL e dalle righe "Canali" in Panoramica. */
+const visibleCommunicationsTabs = communicationsTabs.slice(0, 5);
 
 function normalizeTab(value: string | null | undefined): TabKey {
   const normalized = (value || "").trim().toLowerCase();
@@ -120,11 +123,11 @@ export default function OrgAdminCommunications() {
   };
 
   const createActionLabel =
-    activeTab === "modelli" ? "+ Nuovo modello"
-    : activeTab === "moduli" ? "+ Nuovo form"
-    : activeTab === "sondaggi" ? "+ Nuovo sondaggio"
+    activeTab === "modelli" ? "+ Modello"
+    : activeTab === "moduli" ? "+ Form"
+    : activeTab === "sondaggi" ? "+ Sondaggio"
     : activeTab === "whatsapp" ? "+ Nuova regola"
-    : "+ Nuova campagna";
+    : "+ Campagna";
 
   const openContextualCreate = () => {
     if (communicationsLocked) return;
@@ -173,13 +176,13 @@ export default function OrgAdminCommunications() {
     );
   }
 
-  const activeTabLabel = communicationsTabs.find((tab) => tab.key === activeTab)?.label || "Centro messaggi";
+  const isChannelTab = activeTab === "email" || activeTab === "whatsapp";
 
   return (
     <div className="org-admin-communications-page container-shell py-8 pb-28 space-y-5">
       <PageHeader
         eyebrow="Comunicazioni"
-        title={activeTab === "panoramica" ? "Centro messaggi" : `${activeTabLabel}`}
+        title="Comunicazioni"
         subtitle="Gestisci campagne, modelli, form pubblici e canali di comunicazione in un workspace operativo."
         actions={
           activeTab === "email" ? null : (
@@ -222,24 +225,33 @@ export default function OrgAdminCommunications() {
                 <StatusChip tone="info">Email configurabile</StatusChip>
               </div>
             </div>
+            {isChannelTab ? (
+              <button
+                type="button"
+                onClick={() => selectTab("panoramica")}
+                className="inline-flex min-h-[2.75rem] items-center gap-1 self-start rounded-md px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-950"
+                aria-label="Torna a Panoramica comunicazioni"
+              >
+                <span aria-hidden="true">‹</span> Comunicazioni
+              </button>
+            ) : null}
             <nav aria-label="Sezioni comunicazioni" className="overflow-x-auto scrollbar-none pb-1">
               <div className="inline-flex min-w-max rounded-lg border border-neutral-200 bg-neutral-50 p-1 scrollbar-none" role="tablist" aria-label="Sezioni comunicazioni">
-                {communicationsTabs.map((tab) => (
+                {visibleCommunicationsTabs.map((tab, tabIndex) => (
                   <button
                     key={tab.key}
                     type="button"
                     role="tab"
                     aria-selected={activeTab === tab.key}
                     aria-current={activeTab === tab.key ? "page" : undefined}
-                    tabIndex={activeTab === tab.key ? 0 : -1}
+                    tabIndex={activeTab === tab.key || (isChannelTab && tabIndex === 0) ? 0 : -1}
                     onKeyDown={(event) => {
                       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
                       event.preventDefault();
-                      const index = communicationsTabs.findIndex((item) => item.key === tab.key);
                       const next =
                         event.key === "ArrowRight"
-                          ? communicationsTabs[(index + 1) % communicationsTabs.length]
-                          : communicationsTabs[(index - 1 + communicationsTabs.length) % communicationsTabs.length];
+                          ? visibleCommunicationsTabs[(tabIndex + 1) % visibleCommunicationsTabs.length]
+                          : visibleCommunicationsTabs[(tabIndex - 1 + visibleCommunicationsTabs.length) % visibleCommunicationsTabs.length];
                       selectTab(next.key);
                       requestAnimationFrame(() => {
                         document.querySelector<HTMLButtonElement>(`[data-comm-tab="${next.key}"]`)?.focus();

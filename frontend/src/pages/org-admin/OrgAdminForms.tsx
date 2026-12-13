@@ -1429,15 +1429,6 @@ export function OrgAdminFormsWorkspace({
     };
   }, [openCardMenuId]);
 
-  function buildCardPublicDisplayPath(form: AssociationFormSummary) {
-    const path =
-      form.public_path
-      || (orgSlug ? `/forms/${orgSlug}/${form.public_slug}` : `/forms/${form.public_slug}`);
-    const host =
-      typeof window !== "undefined" && window.location.host ? window.location.host : "assonam.it";
-    return `${host}${path}`;
-  }
-
   function buildCardPublicFullUrl(form: AssociationFormSummary) {
     const path =
       form.public_path
@@ -3078,8 +3069,11 @@ export function OrgAdminFormsWorkspace({
               {visibleForms.map((form) => {
                 const totalResponses = form.submission_status_counts?.total ?? form.submission_count ?? 0;
                 const pendingCount = form.submission_status_counts?.pending ?? 0;
-                const confirmedCount = form.submission_status_counts?.confirmed ?? 0;
-                const rejectedCount = form.submission_status_counts?.rejected ?? 0;
+                const isSurveyMode = mode === "surveys";
+                const statusLabel = form.is_active ? "Attivo" : "Bozza";
+                const summaryLine = isSurveyMode
+                  ? `${statusLabel} · ${form.field_count} ${form.field_count === 1 ? "domanda" : "domande"}, ${totalResponses} ${totalResponses === 1 ? "risposta" : "risposte"}`
+                  : `${statusLabel} · ${totalResponses} ${totalResponses === 1 ? "risposta" : "risposte"}, ${pendingCount} in attesa`;
                 const isCopied = copiedFormId === form.id;
                 const isMenuOpen = openCardMenuId === form.id;
 
@@ -3196,116 +3190,41 @@ export function OrgAdminFormsWorkspace({
                         </div>
                       </div>
 
-                      {/* 2. Public Link + Copy button */}
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel-soft)] px-3 py-2">
-                        <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--oa-muted)]">
-                          {buildCardPublicDisplayPath(form)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void handleCopyCardLink(form);
-                          }}
-                          title="Copia link pubblico"
-                          aria-label={`Copia link di ${form.title}`}
-                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-[var(--oa-line-strong)] bg-[var(--oa-panel)] px-2 py-1 text-[11px] font-semibold text-[var(--oa-text)] transition hover:border-[var(--oa-brand)] hover:text-[var(--oa-brand-strong)]"
-                        >
-                          {isCopied ? (
-                            <>
-                              <svg className="h-3.5 w-3.5 text-emerald-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                <path fillRule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.313a1 1 0 0 1-1.42 0l-3-3.024a1 1 0 1 1 1.42-1.408l2.29 2.308 6.54-6.597a1 1 0 0 1 1.414-.006Z" clipRule="evenodd" />
-                              </svg>
-                              <span className="text-emerald-500">Copiato!</span>
-                            </>
-                          ) : (
-                            <>
-                              <svg className="h-3.5 w-3.5 text-[var(--oa-muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                                <rect x="9" y="9" width="11" height="11" rx="2" />
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                              </svg>
-                              <span>Copia link</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      {/* 3. Response Metrics Mini-Grid */}
-                      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--oa-line)] bg-[var(--oa-panel-soft)] p-2 text-center 2xl:grid-cols-4">
-                        <div className="rounded-lg px-1.5 py-1">
-                          <p className="text-sm font-bold tabular-nums text-[var(--oa-text)]">{form.field_count}</p>
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--oa-muted)]">Campi</p>
-                        </div>
-                        <div
-                          className={`rounded-lg px-1.5 py-1 ${
-                            pendingCount > 0 ? "bg-amber-500/15 text-amber-500" : ""
-                          }`}
-                        >
-                          <p
-                            className={`text-sm font-bold tabular-nums ${
-                              pendingCount > 0 ? "text-amber-500" : "text-[var(--oa-muted)]"
-                            }`}
-                          >
-                            {pendingCount}
-                          </p>
-                          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[var(--oa-muted)]">
-                            In attesa
-                          </p>
-                        </div>
-                        <div
-                          className={`rounded-lg px-1.5 py-1 ${
-                            confirmedCount > 0 ? "bg-emerald-500/15 text-emerald-500" : ""
-                          }`}
-                        >
-                          <p
-                            className={`text-sm font-bold tabular-nums ${
-                              confirmedCount > 0 ? "text-emerald-500" : "text-[var(--oa-muted)]"
-                            }`}
-                          >
-                            {confirmedCount}
-                          </p>
-                          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[var(--oa-muted)]">
-                            Confermate
-                          </p>
-                        </div>
-                        <div
-                          className={`rounded-lg px-1.5 py-1 ${
-                            rejectedCount > 0 ? "bg-rose-500/15 text-rose-500" : ""
-                          }`}
-                        >
-                          <p
-                            className={`text-sm font-bold tabular-nums ${
-                              rejectedCount > 0 ? "text-rose-500" : "text-[var(--oa-muted)]"
-                            }`}
-                          >
-                            {rejectedCount}
-                          </p>
-                          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[var(--oa-muted)]">
-                            Rigettate
-                          </p>
-                        </div>
-                      </div>
+                      {/* 2. Response summary line */}
+                      <p className="break-words text-sm text-[var(--oa-muted)]">{summaryLine}</p>
                     </div>
 
-                    {/* 4. Cohesive Action Footer */}
-                    <div className="grid grid-cols-2 gap-2.5 border-t border-[var(--oa-line)] pt-3.5">
+                    {/* 3. Action Footer */}
+                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--oa-line)] pt-3.5">
                       <button
                         type="button"
-                        className="btn-secondary !min-h-11 min-w-0 w-full justify-center !whitespace-normal !rounded-xl !px-3 !py-2 !text-xs font-semibold"
+                        className="btn-secondary !min-h-11 min-w-0 w-full justify-center !whitespace-normal !rounded-xl !px-2 !py-2 !text-xs font-semibold"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleCopyCardLink(form);
+                        }}
+                        title="Copia link pubblico"
+                        aria-label={`Copia link di ${form.title}`}
+                      >
+                        {isCopied ? "Copiato!" : "Copia link"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary !min-h-11 min-w-0 w-full justify-center !whitespace-normal !rounded-xl !px-2 !py-2 !text-xs font-semibold"
                         onClick={() => {
                           void openFormEditor(form.id, { initialTab: "responses" });
                         }}
                       >
-                        Risposte ({totalResponses})
+                        Risposte
                       </button>
                       <button
                         type="button"
-                        className="btn-primary !min-h-11 min-w-0 w-full justify-center !whitespace-normal !rounded-xl !px-3 !py-2 !text-xs font-semibold"
+                        className="btn-primary !min-h-11 min-w-0 w-full justify-center !whitespace-normal !rounded-xl !px-2 !py-2 !text-xs font-semibold"
                         onClick={() => {
                           void openFormEditor(form.id, { initialTab: "builder" });
                         }}
                       >
-                        Modifica nel Builder
+                        Modifica
                       </button>
                     </div>
                   </article>
