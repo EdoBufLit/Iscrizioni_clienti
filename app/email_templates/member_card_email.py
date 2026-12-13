@@ -4,12 +4,14 @@ from pathlib import Path
 from app.services.card_design import DEDICATED_ASSOCIATION, DEDICATED_CARD_PALETTE
 
 _APPLE_WALLET_BADGE_FILENAME = "apple-wallet-badge-it.png"
-_APPLE_WALLET_BADGE_PATH = (
-    Path(__file__).resolve().parents[2] / "frontend" / "public" / _APPLE_WALLET_BADGE_FILENAME
-)
+_GOOGLE_WALLET_BADGE_FILENAME = "google-wallet-badge-it.png"
+_PDF_DOWNLOAD_ICON_FILENAME = "pdf-download-icon.png"
+_PUBLIC_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public"
 
 
-def apple_wallet_email_badge_source(
+def _inline_image_source(
+    filename: str,
+    cid: str,
     add_url: str | None,
     *,
     frontend_base_url: str,
@@ -18,52 +20,100 @@ def apple_wallet_email_badge_source(
     if not add_url:
         return None
     try:
-        badge = _APPLE_WALLET_BADGE_PATH.read_bytes()
+        data = (_PUBLIC_DIR / filename).read_bytes()
     except OSError:
-        return f"{frontend_base_url.rstrip('/')}/{_APPLE_WALLET_BADGE_FILENAME}"
-    cid = "apple_wallet_badge@assonam"
+        return f"{frontend_base_url.rstrip('/')}/{filename}"
     inline_images.append({
         "cid": cid,
         "content_type": "image/png",
-        "data": badge,
-        "filename": _APPLE_WALLET_BADGE_FILENAME,
+        "data": data,
+        "filename": filename,
     })
     return f"cid:{cid}"
+
+
+def apple_wallet_email_badge_source(
+    add_url: str | None,
+    *,
+    frontend_base_url: str,
+    inline_images: list[dict],
+) -> str | None:
+    return _inline_image_source(
+        _APPLE_WALLET_BADGE_FILENAME,
+        "apple_wallet_badge@assonam",
+        add_url,
+        frontend_base_url=frontend_base_url,
+        inline_images=inline_images,
+    )
+
+
+def google_wallet_email_badge_source(
+    add_url: str | None,
+    *,
+    frontend_base_url: str,
+    inline_images: list[dict],
+) -> str | None:
+    return _inline_image_source(
+        _GOOGLE_WALLET_BADGE_FILENAME,
+        "google_wallet_badge@assonam",
+        add_url,
+        frontend_base_url=frontend_base_url,
+        inline_images=inline_images,
+    )
+
+
+def pdf_download_icon_source(
+    download_url: str | None,
+    *,
+    frontend_base_url: str,
+    inline_images: list[dict],
+) -> str | None:
+    return _inline_image_source(
+        _PDF_DOWNLOAD_ICON_FILENAME,
+        "pdf_download_icon@assonam",
+        download_url,
+        frontend_base_url=frontend_base_url,
+        inline_images=inline_images,
+    )
 
 
 def _escaped(value: object) -> str:
     return html.escape(str(value or "").strip())
 
 
-def _action(url: str, content: str, *, wallet: bool = False, title: str = "") -> str:
+def _badge_action(url: str, badge_url: str, alt: str, width: int, height: int, css_class: str) -> str:
     if not url:
         return ""
-    background = "#111827" if wallet else "#ffffff"
-    foreground = "#ffffff" if wallet else "#174d9d"
-    border = "#111827" if wallet else "#c5d3e5"
-    label = f' title="{_escaped(title)}"' if title else ""
-    style = f"background-color:{background};color:{foreground};border-color:{border};"
-    return f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">
-      <tr><td class="{'member-wallet' if wallet else 'member-pdf'}" align="center" bgcolor="{background}"
-           style="{style}border:1px solid {border};border-radius:8px;mso-padding-alt:0 12px;">
-        <a href="{url}"{label} class="{'member-wallet' if wallet else 'member-pdf'}" style="display:block;padding:12px;
-           border-radius:8px;text-align:center;text-decoration:none;font-size:15px;line-height:20px;font-weight:700;{style}">
-           {content}
-        </a>
-      </td></tr>
-    </table>"""
+    content = f'<span style="text-decoration:underline;">{_escaped(alt)}</span>'
+    if badge_url:
+        content = f"""<img src="{badge_url}" alt="{_escaped(alt)}" width="{width}" height="{height}"
+             style="display:inline-block;vertical-align:middle;width:{width}px;height:{height}px;max-width:100%;border:0;">"""
+    return f"""<p class="{css_class}" style="margin:5px 0 0;text-align:center;">
+      <a class="member-link" href="{url}"
+         style="display:inline-block;color:#174d9d;font-size:12px;line-height:17px;text-decoration:none;">{content}</a>
+    </p>"""
 
 
 def _apple_wallet_action(url: str, badge_url: str) -> str:
+    return _badge_action(url, badge_url, "Aggiungi a Apple Wallet", 139, 44, "member-apple-badge")
+
+
+def _google_wallet_action(url: str, badge_url: str) -> str:
+    return _badge_action(url, badge_url, "Aggiungi a Google Wallet", 280, 44, "member-google-badge")
+
+
+def _pdf_download_action(url: str, icon_url: str) -> str:
     if not url:
         return ""
-    content = '<span style="text-decoration:underline;">Aggiungi a Apple Wallet</span>'
-    if badge_url:
-        content = f"""<img src="{badge_url}" alt="Aggiungi a Apple Wallet" width="139" height="44"
-             style="display:inline-block;vertical-align:middle;width:139px;height:44px;border:0;">"""
-    return f"""<p class="member-apple-badge" style="margin:5px 0 0;text-align:center;">
+    icon = ""
+    if icon_url:
+        icon = f"""<img src="{icon_url}" alt="" width="22" height="22"
+             style="display:inline-block;vertical-align:middle;width:22px;height:22px;border:0;"> """
+    return f"""<p class="member-pdf-badge" style="margin:5px 0 0;text-align:center;">
       <a class="member-link" href="{url}"
-         style="display:inline-block;color:#174d9d;font-size:12px;line-height:17px;text-decoration:none;">{content}</a>
+         style="display:inline-block;min-width:245px;background-color:#111827;color:#ffffff;
+                border:1px solid #111827;border-radius:8px;padding:9px 18px;
+                font-size:15px;line-height:22px;font-weight:700;text-decoration:none;">{icon}Scarica il PDF</a>
     </p>"""
 
 
@@ -94,6 +144,8 @@ def build_member_card_email(
     google_wallet_add_url: str | None = None,
     apple_wallet_add_url: str | None = None,
     apple_wallet_badge_url: str | None = None,
+    google_wallet_badge_url: str | None = None,
+    pdf_download_icon_url: str | None = None,
     card_view_url: str | None = None,
     statute_url: str | None = None,
     design_variant: str | None = None,
@@ -175,8 +227,8 @@ def build_member_card_email(
 
     wallet_and_download = (
         _apple_wallet_action(_escaped(apple_wallet_add_url), _escaped(apple_wallet_badge_url))
-        + _action(_escaped(google_wallet_add_url), "Aggiungi a Google Wallet", wallet=True, title="Aggiungi a Google Wallet (Android)")
-        + _action(_escaped(download_url), "Scarica il PDF")
+        + _google_wallet_action(_escaped(google_wallet_add_url), _escaped(google_wallet_badge_url))
+        + _pdf_download_action(_escaped(download_url), _escaped(pdf_download_icon_url))
     )
     qr_src = f"cid:{_escaped(qr_image_cid)}" if qr_image_cid else _escaped(qr_image_url)
     qr_image = ""
@@ -233,8 +285,6 @@ def build_member_card_email(
       .member-muted {{ color:#bdcadc !important; }}
       .member-link {{ color:#a5c4ff !important; }}
       .member-rule {{ border-color:#35435b !important; }}
-      .member-wallet {{ background-color:#111827 !important; border-color:#5b6b85 !important; color:#ffffff !important; }}
-      .member-pdf {{ background-color:#19263a !important; border-color:#5b6b85 !important; color:#a5c4ff !important; }}
     }}
   </style>
 </head>

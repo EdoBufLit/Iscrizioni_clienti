@@ -34,6 +34,8 @@ def test_member_card_keeps_the_three_primary_actions_and_secondary_links():
         apple_wallet_add_url=apple,
         apple_wallet_badge_url="cid:apple@assonam",
         google_wallet_add_url=google,
+        google_wallet_badge_url="cid:google@assonam",
+        pdf_download_icon_url="cid:pdf-icon@assonam",
         card_view_url=f"{_BASE}/tessera",
         statute_url=f"{_BASE}/statuto",
         valid_from_text="02/01/2027",
@@ -45,10 +47,18 @@ def test_member_card_keeps_the_three_primary_actions_and_secondary_links():
     assert 'src="cid:card@assonam"' in html
     assert 'src="cid:qr@assonam"' in html
     assert 'src="cid:apple@assonam"' in html
+    assert 'src="cid:google@assonam"' in html
+    assert 'src="cid:pdf-icon@assonam"' in html
     apple_markup = html.split('<p class="member-apple-badge"', 1)[1].split("</p>", 1)[0]
     assert f'href="{apple}"' in apple_markup and 'alt="Aggiungi a Apple Wallet"' in apple_markup
     assert "text-align:center" in apple_markup and "Apri su iPhone" not in apple_markup
     assert "background" not in apple_markup and "border:1px" not in apple_markup
+    google_markup = html.split('<p class="member-google-badge"', 1)[1].split("</p>", 1)[0]
+    assert f'href="{google}"' in google_markup and 'alt="Aggiungi a Google Wallet"' in google_markup
+    assert "text-align:center" in google_markup
+    pdf_markup = html.split('<p class="member-pdf-badge"', 1)[1].split("</p>", 1)[0]
+    assert f'href="{_BASE}/tessera.pdf"' in pdf_markup and "Scarica il PDF" in pdf_markup
+    assert "text-align:center" in pdf_markup
     primary = (apple, google, f"{_BASE}/tessera.pdf")
     assert sorted(primary, key=lambda url: html.index(f'href="{url}"')) == list(primary)
     for path in ("/apple", "/google", "/tessera.pdf", "/area", "/tessera", "/statuto", "/verifica"):
@@ -69,6 +79,7 @@ def test_card_fallback_exposes_dynamic_fields_and_deduplicates_an_account_link()
     assert f'href="{_BASE}/apple"' in html and "Aggiungi a Apple Wallet" in html
     assert html.count('class="member-apple-badge"') == 1
     assert "Aggiungi a Google Wallet" not in html
+    assert 'class="member-pdf-badge"' in html and "Scarica il PDF" in html
 
 
 def test_member_card_validity_formats_real_temporary_times_in_rome():

@@ -14,7 +14,12 @@ import os
 from app import audit
 from app.config import settings
 from app.log_redaction import hash_identifier
-from app.email_templates.member_card_email import apple_wallet_email_badge_source, build_member_card_email
+from app.email_templates.member_card_email import (
+    apple_wallet_email_badge_source,
+    build_member_card_email,
+    google_wallet_email_badge_source,
+    pdf_download_icon_source,
+)
 from app.models import (
     Member,
     MemberStatus,
@@ -618,6 +623,12 @@ def issue_member_from_integration(
         apple_wallet_badge_url = apple_wallet_email_badge_source(
             apple_wallet_add_url, frontend_base_url=frontend_base, inline_images=inline_images
         )
+        google_wallet_badge_url = google_wallet_email_badge_source(
+            wallet_add_url, frontend_base_url=frontend_base, inline_images=inline_images
+        )
+        pdf_download_icon_url = pdf_download_icon_source(
+            download_url, frontend_base_url=frontend_base, inline_images=inline_images
+        )
         text_body, html_body = build_member_card_email(
             member_full_name=full_name,
             member_first_name=member.first_name,
@@ -638,6 +649,8 @@ def issue_member_from_integration(
             google_wallet_add_url=wallet_add_url,
             apple_wallet_add_url=apple_wallet_add_url,
             apple_wallet_badge_url=apple_wallet_badge_url,
+            google_wallet_badge_url=google_wallet_badge_url,
+            pdf_download_icon_url=pdf_download_icon_url,
             card_view_url=card_view_url,
             statute_url=statute_url,
             design_variant=design_variant,
