@@ -1,5 +1,8 @@
 import "./SuperAdmin.css";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Skeleton from "../../components/ui/Skeleton";
+import { prefetchDashboardRoute } from "../../lib/apiPrefetch";
+import { useSessionRevalidation } from "../../hooks/useSessionRevalidation";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   fetchSuperAdminMe,
@@ -19,28 +22,68 @@ import { SuperAdminIcon, type SuperAdminIconName } from "./components/SuperAdmin
 const SuperAdminLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const { capabilities } = useStatePlatformCapabilities();
 
   const [profile, setProfile] = useState<SuperAdminProfile | null>(null);
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const profileRequest = useRef(0);
+  const profileLoading = useRef(false);
 
   useEffect(() => {
     applySeo({ title: "Super Admin", description: "Pannello super admin ASSO.N.A.M.", noindex: true });
   }, []);
 
   useEffect(() => {
-    fetchSuperAdminMe()
-      .then(setProfile)
-      .catch((err) => {
-        if (err instanceof AuthError) {
-          navigate("/super-admin/login", { replace: true });
-        }
-      })
-      .finally(() => setLoading(false));
+    prefetchDashboardRoute(location.pathname);
+  }, []);
 
-    fetchVersion().then(setVer).catch(() => {});
-  }, [navigate]);
+  const loadProfile = useCallback(async (initial: boolean) => {
+    const requestId = ++profileRequest.current;
+    profileLoading.current = true;
+    if (initial) {
+      setLoading(true);
+      setProfileError("");
+    }
+    try {
+      const next = await fetchSuperAdminMe();
+      if (requestId !== profileRequest.current) return;
+      setProfile(next);
+      setProfileError("");
+    } catch (err) {
+      if (requestId !== profileRequest.current) return;
+      if (err instanceof AuthError) {
+        setProfile(null);
+        navigateRef.current("/super-admin/login", { replace: true });
+        return;
+      }
+      if (initial) setProfileError(err instanceof Error ? err.message : "Profilo temporaneamente non disponibile.");
+    } finally {
+      if (requestId === profileRequest.current) {
+        profileLoading.current = false;
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProfile(true);
+    return () => { profileRequest.current += 1; };
+  }, [loadProfile, profileAttempt]);
+
+  useSessionRevalidation(() => {
+    if (!profileLoading.current) void loadProfile(false);
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetchVersion().then((info) => { if (active) setVer(info); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleLogout = async () => {
     await superAdminLogout();
@@ -92,14 +135,6 @@ const SuperAdminLayout = () => {
     [],
   );
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center text-neutral-500">
-        Caricamento...
-      </div>
-    );
-  }
-
   return (
     <div className="app-shell super-admin-v2 min-h-screen">
       <header className="sa-header sticky top-0 z-50 transition-all">
@@ -117,7 +152,7 @@ const SuperAdminLayout = () => {
                 Governance
                 <span className="sa-header__role">Super Admin</span>
               </div>
-              {profile ? <p className="sa-header__email">{profile.email}</p> : null}
+              {profile ? <p className="sa-header__email">{profile.email}</p> : loading ? <Skeleton className="mt-1 h-3 w-36" /> : null}
             </div>
           </div>
           <div className="sa-header__actions">
@@ -146,6 +181,9 @@ const SuperAdminLayout = () => {
                 <Link
                   key={link.path}
                   to={link.path}
+                  onMouseEnter={() => prefetchDashboardRoute(link.path)}
+                  onFocus={() => prefetchDashboardRoute(link.path)}
+                  onTouchStart={() => prefetchDashboardRoute(link.path)}
                   className={`sa-nav__item ${isActive ? "is-active" : ""}`}
                 >
                   <SuperAdminIcon name={link.icon} />
@@ -158,7 +196,18 @@ const SuperAdminLayout = () => {
       </header>
 
       <main className="dashboard-mobile-safe container-shell py-7 animate-in fade-in duration-500 md:pb-10">
-        <Outlet context={{ profile }} />
+        {profile ? (
+          <Suspense fallback={<Skeleton className="h-28" />}><Outlet context={{ profile }} /></Suspense>
+        ) : profileError ? (
+          <div role="alert" className="surface p-5">
+            <p>{profileError}</p>
+            <button type="button" className="sa-btn mt-4" onClick={() => setProfileAttempt((attempt) => attempt + 1)}>
+              Riprova
+            </button>
+          </div>
+        ) : (
+          <Skeleton className="h-64 w-full" />
+        )}
       </main>
 
       {/* Version footer */}

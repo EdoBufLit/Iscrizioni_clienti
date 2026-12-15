@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch, fetchMe, fetchOrgAdminMe, type MemberProfile } from "./api";
 import { observeAuthIdentity, publishAuthChange } from "./authCacheSync";
 import { readMemberSnapshot, saveMemberSnapshot } from "./memberSnapshot";
-import { invalidateSwrCache, readCachedApi, withSwrCache } from "./swrCache";
+import { bindCacheScope, invalidateSwrCache, readCachedApi, withSwrCache } from "./swrCache";
 
 const EPOCH = "assonam:auth-epoch:v1";
 const member = { id: 1, first_name: "Anna", last_name: "Rossi", status: "active", card_no: 123,
@@ -119,6 +119,33 @@ describe("Private cache across authentication tabs", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status })));
     await apiFetch("/api/auth/login", { method: "POST" });
     expect(localStorage.getItem(EPOCH)).toBe("existing-session");
+  });
+
+  it("isolates private cache entries by user and association even without a full invalidation", async () => {
+    observeAuthIdentity("member", 1, 2);
+    await withSwrCache("member:bookings", 30_000, async () => "member-1-club-2");
+    expect(readCachedApi("member:bookings")).toBe("member-1-club-2");
+    bindCacheScope("member", 1, 9);
+    expect(readCachedApi("member:bookings")).toBeUndefined();
+    await withSwrCache("member:bookings", 30_000, async () => "member-1-club-9");
+    bindCacheScope("member", 2, 9);
+    expect(readCachedApi("member:bookings")).toBeUndefined();
+    await withSwrCache("member:bookings", 30_000, async () => "member-2-club-9");
+    expect(readCachedApi("member:bookings")).toBe("member-2-club-9");
+  });
+
+  it("keeps cache scope isolation when browser storage is disabled", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("Storage denied", "SecurityError"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Storage denied", "SecurityError"); });
+    observeAuthIdentity("member", 1, 2);
+    await withSwrCache("member:bookings", 30_000, async () => "member-1-club-2");
+    expect(readCachedApi("member:bookings")).toBe("member-1-club-2");
+    observeAuthIdentity("member", 2, 2);
+    expect(readCachedApi("member:bookings")).toBeUndefined();
+    await withSwrCache("member:bookings", 30_000, async () => "member-2-club-2");
+    expect(readCachedApi("member:bookings")).toBe("member-2-club-2");
+    observeAuthIdentity("member", 2, 9);
+    expect(readCachedApi("member:bookings")).toBeUndefined();
   });
 
   it("keeps successful authentication usable when localStorage is disabled", async () => {

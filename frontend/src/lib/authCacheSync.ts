@@ -1,4 +1,4 @@
-import { invalidateSwrCache } from "./swrCache";
+import { bindCacheScope, invalidateSwrCache } from "./swrCache";
 import { clearMemberSnapshot } from "./memberSnapshot";
 
 const AUTH_EPOCH = "assonam:auth-epoch:v1";
@@ -20,7 +20,8 @@ export function observeAuthIdentity(role: "member" | "org-admin" | "super-admin"
       clearMemberSnapshot();
       publishAuthChange();
     }
-  } catch { /* Storage can be disabled. */ }
+  } catch { /* Storage can be disabled; scope still isolates in-memory entries. */ }
+  bindCacheScope(role, id, orgId);
 }
 
 if (typeof window !== "undefined") {

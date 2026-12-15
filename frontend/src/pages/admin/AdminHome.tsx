@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import Skeleton from "../../components/ui/Skeleton";
 import { AnnualEditionBanner } from "../../components/theme/AnnualEditionBanner";
 
 const STAT_CARDS = [
@@ -24,13 +22,6 @@ const STAT_CARDS = [
 ];
 
 const AdminHome = () => {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const id = setTimeout(() => setLoading(false), 1200);
-    return () => clearTimeout(id);
-  }, []);
-
   return (
     <div>
       <h1 className="text-xl font-semibold text-neutral-900">Panoramica</h1>
@@ -38,115 +29,90 @@ const AdminHome = () => {
         Stato operativo e riepilogo delle attività in corso.
       </p>
 
-      {loading ? (
-        <>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="surface p-7">
-                <Skeleton className="h-9 w-9 rounded-lg" />
-                <Skeleton className="mt-4 h-3 w-24" />
-                <Skeleton className="mt-3 h-7 w-10" />
-                <Skeleton className="mt-2 h-3 w-28" />
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            {[0, 1].map((i) => (
-              <div key={i} className="surface p-7">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="mt-2 h-3 w-full" />
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {STAT_CARDS.map((card) => (
-              <div key={card.label} className="surface p-7">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10">
-                  <svg
-                    className="h-[18px] w-[18px] text-brand"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d={card.icon} />
-                  </svg>
-                </div>
-                <p className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-neutral-400">
-                  {card.label}
-                </p>
-                <p className="mt-3 text-2xl font-semibold text-neutral-900">
-                  {card.value}
-                </p>
-                <p className="mt-2 text-sm leading-6 text-neutral-600">
-                  {card.description}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <AnnualEditionBanner />
-
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <div className="surface overflow-hidden">
-              <div className="border-b border-white/60 bg-white/40 px-7 py-4">
-                <div className="flex items-center gap-2.5">
-                  <svg
-                    className="h-4 w-4 text-neutral-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                  </svg>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">
-                    Attività recenti
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-col items-center px-7 py-10 text-center">
-                <p className="text-sm text-neutral-500">
-                  Nessuna attività registrata di recente.
-                </p>
-              </div>
+      <div className="mt-8 grid gap-6 md:grid-cols-3">
+        {STAT_CARDS.map((card) => (
+          <div key={card.label} className="surface p-7">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10">
+              <svg
+                className="h-[18px] w-[18px] text-brand"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={card.icon} />
+              </svg>
             </div>
+            <p className="mt-4 text-xs font-medium uppercase tracking-[0.2em] text-neutral-400">
+              {card.label}
+            </p>
+            <p className="mt-3 text-2xl font-semibold text-neutral-900">
+              {card.value}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-neutral-600">
+              {card.description}
+            </p>
+          </div>
+        ))}
+      </div>
 
-            <div className="surface overflow-hidden">
-              <div className="border-b border-white/60 bg-white/40 px-7 py-4">
-                <div className="flex items-center gap-2.5">
-                  <svg
-                    className="h-4 w-4 text-neutral-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
-                  </svg>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">
-                    Scadenze prossime
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-col items-center px-7 py-10 text-center">
-                <p className="text-sm text-neutral-500">
-                  Nessuna scadenza imminente.
-                </p>
-              </div>
+      <AnnualEditionBanner />
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <div className="surface overflow-hidden">
+          <div className="border-b border-white/60 bg-white/40 px-7 py-4">
+            <div className="flex items-center gap-2.5">
+              <svg
+                className="h-4 w-4 text-neutral-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                Attività recenti
+              </p>
             </div>
           </div>
-        </>
-      )}
+          <div className="flex flex-col items-center px-7 py-10 text-center">
+            <p className="text-sm text-neutral-500">
+              Nessuna attività registrata di recente.
+            </p>
+          </div>
+        </div>
+
+        <div className="surface overflow-hidden">
+          <div className="border-b border-white/60 bg-white/40 px-7 py-4">
+            <div className="flex items-center gap-2.5">
+              <svg
+                className="h-4 w-4 text-neutral-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+              </svg>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                Scadenze prossime
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col items-center px-7 py-10 text-center">
+            <p className="text-sm text-neutral-500">
+              Nessuna scadenza imminente.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

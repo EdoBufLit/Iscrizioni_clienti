@@ -5,13 +5,31 @@ import { safeOrgAdminNext } from "./orgAdminNavigation";
 import { invalidateSwrCache, withSwrCache } from "./swrCache";
 export { invalidateSwrCache, readCachedApi, subscribeApiCache } from "./swrCache";
 
+function mutationInvalidationPrefixes(url: string): string[] | null {
+  if (/\/org-admin\/notifications(?:\/|$)/.test(url)) {
+    return ["org-admin:notifications:", "org-admin:unread-count"];
+  }
+  if (/\/member\/notifications(?:\/|$)/.test(url)) {
+    return ["member:notifications:"];
+  }
+  if (/\/org-admin\/communications\/settings(?:[/?]|$)/.test(url)) {
+    return ["org-admin:communication-settings"];
+  }
+  return null;
+}
+
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET")).toUpperCase();
   const mutation = method !== "GET" && method !== "HEAD";
   const url = String(input);
   const authBoundary = /\/auth\/(?:login|logout|register|verify|password-reset\/confirm)(?:[/?]|$)/.test(url)
     || /\/member\/cards\/(?:\d+\/select|link)(?:[/?]|$)/.test(url);
-  if (mutation) invalidateSwrCache();
+  const selectivePrefixes = mutation ? mutationInvalidationPrefixes(url) : null;
+  const invalidateMutation = () => {
+    if (selectivePrefixes === null) invalidateSwrCache();
+    else selectivePrefixes.forEach(prefix => invalidateSwrCache(prefix));
+  };
+  if (mutation) invalidateMutation();
   if (authBoundary) { invalidateSwrCache(); clearMemberSnapshot(); }
   try {
     const response = await globalThis.fetch(input, init);
@@ -20,7 +38,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     if (response.status === 401) clearMemberSnapshot();
     return response;
   } finally {
-    if (mutation) invalidateSwrCache();
+    if (mutation) invalidateMutation();
   }
 }
 
@@ -453,13 +471,28 @@ export async function joinOrganization(
   return res.json();
 }
 
+const sharedAuthRequests = new Map<string, Promise<unknown>>();
+
+function shareAuthRequest<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const pending = sharedAuthRequests.get(key) as Promise<T> | undefined;
+  if (pending) return pending;
+  let request: Promise<T>;
+  request = run().finally(() => {
+    if (sharedAuthRequests.get(key) === request) sharedAuthRequests.delete(key);
+  });
+  sharedAuthRequests.set(key, request);
+  return request;
+}
+
 export async function fetchMe(): Promise<MemberProfile> {
-  const res = await fetch("/api/auth/me");
-  if (res.status === 401) throw new AuthError("Not authenticated");
-  if (!res.ok) throw new Error("Failed to fetch profile");
-  const profile: MemberProfile = await res.json();
-  observeAuthIdentity("member", profile.id, profile.organization?.id);
-  return profile;
+  return shareAuthRequest("member:me", async () => {
+    const res = await fetch("/api/auth/me");
+    if (res.status === 401) throw new AuthError("Not authenticated");
+    if (!res.ok) throw new Error("Failed to fetch profile");
+    const profile: MemberProfile = await res.json();
+    observeAuthIdentity("member", profile.id, profile.organization?.id);
+    return profile;
+  });
 }
 
 export type GoogleWalletSaveLinkResponse = {
@@ -865,13 +898,15 @@ export type WhoAmIResponse = {
 };
 
 export async function fetchWhoAmI(): Promise<WhoAmIResponse> {
-  try {
-    const res = await fetch("/api/auth/whoami");
-    if (!res.ok) return { authenticated: false };
-    return res.json();
-  } catch {
-    return { authenticated: false };
-  }
+  return shareAuthRequest("whoami", async () => {
+    try {
+      const res = await fetch("/api/auth/whoami");
+      if (!res.ok) return { authenticated: false };
+      return res.json();
+    } catch {
+      return { authenticated: false };
+    }
+  });
 }
 
 // ── Org Admin ────────────────────────────────────────────────────
@@ -1112,13 +1147,20 @@ export async function verifyMemberToken(token: string): Promise<"pending" | void
   throw new Error("Link non valido o scaduto");
 }
 
-export async function fetchOrgAdminMe(): Promise<OrgAdminProfile> {
-  const res = await fetch("/api/org-admin/auth/me");
-  if (res.status === 401) throw new AuthError("Not authenticated");
-  if (!res.ok) throw new Error("Failed to fetch profile");
-  const profile: OrgAdminProfile = await res.json();
-  observeAuthIdentity("org-admin", profile.id, profile.org_id);
-  return profile;
+export async function fetchOrgAdminMe(signal?: AbortSignal): Promise<OrgAdminProfile> {
+  const load = async () => {
+    const res = await fetch("/api/org-admin/auth/me", { signal });
+    if (res.status === 401) throw new AuthError("Not authenticated");
+    if (!res.ok) {
+      const reference = res.headers.get("X-Request-Id");
+      const message = res.status === 403 ? "Accesso al profilo non consentito." : "Profilo temporaneamente non disponibile.";
+      throw new Error(reference ? `${message} (ref: ${reference})` : message);
+    }
+    const profile: OrgAdminProfile = await res.json();
+    observeAuthIdentity("org-admin", profile.id, profile.org_id);
+    return profile;
+  };
+  return signal ? load() : shareAuthRequest("org-admin:me", load);
 }
 
 export async function orgAdminLogout(): Promise<void> {
@@ -2217,10 +2259,12 @@ export async function createStripeDemoStorefrontCheckout(
 }
 
 export async function fetchOrgAdminCommunicationSettings(): Promise<OrgAdminCommunicationSettings> {
-  const res = await fetch("/api/org-admin/communications/settings");
-  if (res.status === 401) throw new AuthError("Not authenticated");
-  if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore caricamento impostazioni comunicazioni"));
-  return res.json();
+  return withSwrCache("org-admin:communication-settings", 30_000, async () => {
+    const res = await fetch("/api/org-admin/communications/settings");
+    if (res.status === 401) throw new AuthError("Not authenticated");
+    if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore caricamento impostazioni comunicazioni"));
+    return res.json();
+  });
 }
 
 export async function uploadOrgAdminCardAssets(
@@ -3433,6 +3477,7 @@ export async function deleteOrgAdminBookingEventSeries(
 export async function fetchOrgAdminBookingsAgendaDay(input?: {
   date?: string | null;
   status?: string;
+  queue?: "pending" | "managed";
   formId?: number | null;
   limit?: number; offset?: number; signal?: AbortSignal;
 }): Promise<{
@@ -3443,6 +3488,7 @@ export async function fetchOrgAdminBookingsAgendaDay(input?: {
   const params = new URLSearchParams();
   if (input?.date) params.set("date", input.date);
   if (input?.status) params.set("status", input.status);
+  if (input?.queue) params.set("queue", input.queue);
   if (input?.formId) params.set("form_id", String(input.formId));
   if (input?.limit != null) params.set("limit", String(input.limit));
   if (input?.offset != null) params.set("offset", String(input.offset));
@@ -3975,13 +4021,13 @@ export type OrgAdminMetrics = {
   documents_rejected?: number | null;
 };
 
-export async function fetchOrgAdminMetrics(): Promise<OrgAdminMetrics> {
+export async function fetchOrgAdminMetrics(waitForRefresh = false): Promise<OrgAdminMetrics> {
   return withSwrCache("org-admin:metrics", 30_000, async () => {
       const res = await fetch("/api/org-admin/metrics");
       if (res.status === 401) throw new AuthError("Not authenticated");
       if (!res.ok) throw new Error("Failed to fetch metrics");
       return res.json();
-  });
+  }, waitForRefresh);
 }
 
 export type MembershipTrendPeriodKey = "day" | "week" | "month";
@@ -5097,10 +5143,14 @@ export async function downloadAuditEventsCsv(
 }
 
 export async function fetchSuperAdminMe(): Promise<SuperAdminProfile> {
-  const res = await fetch("/api/super-admin/auth/me");
-  if (res.status === 401) throw new AuthError("Not authenticated");
-  if (!res.ok) throw new Error("Failed to fetch profile");
-  return res.json();
+  return shareAuthRequest("super-admin:me", async () => {
+    const res = await fetch("/api/super-admin/auth/me");
+    if (res.status === 401) throw new AuthError("Not authenticated");
+    if (!res.ok) throw new Error("Failed to fetch profile");
+    const profile: SuperAdminProfile = await res.json();
+    observeAuthIdentity("super-admin", profile.id);
+    return profile;
+  });
 }
 
 export async function fetchSuperAdminMemberDetail(
@@ -7167,9 +7217,11 @@ export type VersionInfo = {
 };
 
 export async function fetchVersion(): Promise<VersionInfo> {
-  const res = await fetch("/version");
-  if (!res.ok) throw new Error("Failed to fetch version");
-  return res.json();
+  return withSwrCache("app:version", 5 * 60_000, async () => {
+    const res = await fetch("/version");
+    if (!res.ok) throw new Error("Failed to fetch version");
+    return res.json();
+  });
 }
 
 export async function fetchOrgAdminMembers(params?: {

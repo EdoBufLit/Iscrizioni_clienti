@@ -7496,3 +7496,79 @@ Verificati richiesta e conferma del collegamento in Edge a 320, 390 e 1440 px, c
 - [ ] Pubblicare le modifiche locali verificate su Main.
 - [ ] Attendere la pipeline Hetzner e confrontare il tag delle immagini.
 - [ ] Verificare su mobile login e unificazione con dati isolati, poi ripulire i dati di prova.
+
+## Audit tecnico ASSO.N.A.M. · 14 dicembre 2026
+
+Perimetro di sola analisi su Main a 85cabf5. Output in TECHNICAL_AUDIT.md. Niente modifiche applicative, migrazioni, deploy, dati o servizi di produzione. Lasciare intatto il lavoro locale preesistente.
+
+- [x] Verificare branch, stato iniziale, regole e lezioni. Definire perimetro e criteri di prova.
+- [x] Mappare percorsi React, stati di attesa, richieste, cache e layout. Misurare build, import e navigazione con dati fittizi dove possibile.
+- [x] Esaminare API e persistenza, contare le query su dati isolati dove possibile. Analizzare anche worker e configurazioni.
+- [x] Valutare struttura, dipendenze, controlli difensivi, gestione degli errori e copertura. Eseguire verifiche locali compatibili con i vincoli.
+- [x] Redigere schede tracciabili con gravità, costo, rischio, beneficio misurabile e roadmap ordinata.
+- [x] Ricontrollare riferimenti, riproducibilità, limiti e diff finale. Registrare la revisione.
+
+### Revisione dell'audit
+
+TECHNICAL_AUDIT.md raccoglie 40 schede e una roadmap per beneficio e complessità. Controllati i collegamenti e 384 intervalli di righe in 130 file. Build di produzione riuscita, 699 test frontend e 144 casi backend selezionati superati. Una prova con lifespan esclusa per evitare il bootstrap dello schema. Browser con API simulate e confronti SQL su SQLite temporaneo hanno riprodotto il fallback globale, il filtro dell'agenda e i costi per sale, eventi e incassi. Le latenze PostgreSQL e la configurazione reale del proxy restano da verificare. Nessuna modifica applicativa, migrazione o operazione su produzione. Preservati tests/test_email_flows.py e output/ preesistenti.
+
+## Ottimizzazione ASSO.N.A.M. · Fase 1
+
+- [x] Leggere l'audit e confrontarlo con lo snapshot, preservando il lavoro locale.
+- [x] Q06, U01, U03, U07 e U10 in sequenza. Riproduzione, test mirato, confronto prima/dopo.
+- [x] D01, D02 e U06 in sequenza. Budget SQL, compatibilità, associazioni distinte e paginazione.
+- [x] S01. Allineare esempio e guida al proxy applicativo, con verifica operativa documentata.
+- [x] Eseguire build e suite pertinenti. Completare OPTIMIZATION_PROGRESS.md e rivedere il diff.
+
+### Revisione della fase 1
+
+Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Confronto Chromium con 20 campioni per scenario e build. Da un massimo di 27 frame con sidebar nascosta a zero nella navigazione fredda, con tempo al contenuto simile senza prefetch. Fixture sale da 20.001 a 2 righe SQL. Una sola lettura eventi nell'agenda da 100 elementi. Resta la verifica della configurazione Nginx effettiva. Dettagli, rollback e limiti in OPTIMIZATION_PROGRESS.md.
+
+## Ottimizzazione ASSO.N.A.M. · Fase 2
+
+- [x] Verificare fase 1, leggere entrambi i rapporti e congelare la build di confronto.
+- [x] Riprodurre e verificare sessione, notifiche e isolamento cache.
+- [x] Riprodurre e verificare Agenda e Comunicazioni.
+- [x] Verificare layout Super Admin e separazione del tour.
+- [x] Eseguire build e suite. Confrontare i flussi in Playwright e registrare risultati e limiti.
+
+### Revisione della fase 2
+
+- Profilo e versione da 6 a 1 richiesta nelle cinque navigazioni Org Admin (desktop e mobile); notifiche socio da 2 a 1 richiesta con feed condiviso da 20 e proiezione a 5; impostazioni Comunicazioni da 2 a 1 con consumo indipendente dalle campagne; Super Admin senza schermata globale di caricamento e con contenuti riservati solo dopo verifica.
+- Agenda: richieste iniziali da 7 a 5, zero richieste di mappa nella sola agenda, una sola richiesta giornaliera al cambio pagina e nessun riepilogo ripetuto; prima riga da 858 a 260 ms desktop e da 832 a 230 ms mobile nella fixture deterministica.
+- Cache con contesto esplicito ruolo/identità/associazione, invalidazione selettiva per notifiche e impostazioni Comunicazioni, svuotamento completo a login/logout/401/403/cambio identità e test di non contaminazione. Joyride separato: chunk iniziale del tour da 109.761 a 10.899 byte, motore da 99.458 byte caricato solo all'avvio o ripresa.
+- Verifica: build di produzione, typecheck, 727 test frontend in 107 file, 4 test backend mirati, confronto Chromium desktop/mobile e 5 campioni di regressione navigazione (0 frame con menu nascosto). Dettagli, file e limiti residui in OPTIMIZATION_PROGRESS.md. Nessun deploy.
+
+## Revisione pre-release fasi 1 e 2
+- [x] Identificare riferimento distribuito e inventario delta, leggere audit e avanzamento.
+- [x] Confrontare flussi funzionali, API, PWA, migrazioni e processo CI/CD.
+- [x] Eseguire suite complete, tipi, build, Playwright e misure comparabili.
+- [x] Correggere solo regressioni dimostrate o blocchi con test, ripetere verifiche.
+- [x] Registrare evidenze, limiti, rollback e decisione in PRE_RELEASE_REVIEW.md.
+
+### Preparazione al rilascio
+
+- [x] Aggiornare la pipeline S03 con job obbligatori frontend, backend e PostgreSQL isolato; build e deploy dipendono dai test.
+- [x] Escludere `output/`, ambienti locali e segreti da Git/Docker preservando i file sul disco.
+- [x] Verificare la modifica locale a `tests/test_email_flows.py`: è necessaria all'isolamento della suite, ripristinata e documentata.
+- [x] Correggere lo scope cache con storage disabilitato e lo skeleton permanente delle Comunicazioni con test dedicati.
+- [x] Rieseguire suite complete, build, typecheck, Playwright e aggiornare `PRE_RELEASE_REVIEW.md` con comandi operativi e rollback.
+
+### Revisione della preparazione al rilascio
+
+- Frontend 730 test in 107 file e backend 1547 passati/16 saltati; typecheck, build, compileall e test mirati superati. Test PostgreSQL del job CI predisposti con 53 casi raccolti; prima esecuzione GitHub, verifica SSH S01, backup/restore e smoke post-deploy restano gate operativi da eseguire prima del deploy. Nessun push o deploy eseguito. Dettagli e comandi in `PRE_RELEASE_REVIEW.md`.
+
+## Preparazione operativa del rilascio (15 dicembre 2026)
+
+- [x] Leggere la revisione aggiornata e verificare accesso SSH read-only a Hetzner.
+- [x] Verificare S01: `nginx -T` senza direttive statiche `/uploads/`, pubblico 200, file privato 404 non cacheato; `/videos/` alias pubblico separato.
+- [x] Identificare commit e immagine in produzione: `85cabf57cd32c50868c0175d4e20687d7eb2ef2c`, digest `sha256:4c7d8c42214e8780c6a99d27d44008a420e5903d92490fe6121a34cf682fd3df`, web healthy/0 restart, alembic `20261206_01_comm_drafts`.
+- [x] Creare backup PostgreSQL custom (186 MB, SHA-256 `d9ac2214c47377282736d2b25447acc5cf558133b9fc124c10f8940bfda70631`) e verificare catalogo e restore in container effimero (87 tabelle, 73 organizzazioni, 9.240 soci, stesso alembic).
+- [x] Eseguire i 16 test saltati su ambienti isolati: 53/53 test PostgreSQL/timeout su PostgreSQL 16 effimero (0 skip) e 4/4 test Linux-specifici su container effimero.
+- [x] Controllare pipeline YAML/gate (`test-*` → `build-images` → `deploy`), sintassi bash dei 19 script e test statici; prima esecuzione GitHub dopo il push.
+- [x] Scansionare i 57 file candidati (nessun segreto/artefatto QA), confermare esclusioni `output/`/`.venv/`/`test-results/` e preparare il commit locale di rilascio senza push.
+- [x] Verificare disponibilità rollback: compose/secret/flag presenti, immagine precedente e 12 tag locali, backup ripristinato, nessuna migrazione nuova.
+
+### Revisione della preparazione operativa
+
+- S01, backup/restore, test PostgreSQL/Linux isolati e verifica rollback superati; produzione non modificata, nessun push/deploy. Pipeline GitHub da eseguire dopo autorizzazione; smoke autenticato e canary post-deploy restano operativi. Dettagli in `PRE_RELEASE_REVIEW.md`.

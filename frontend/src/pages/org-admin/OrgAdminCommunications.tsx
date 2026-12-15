@@ -1,15 +1,22 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { applySeo } from "../../lib/seo";
-import { fetchOrgAdminCommunicationSettings } from "../../lib/api";
+import { fetchOrgAdminCommunicationSettings, type OrgAdminCommunicationSettings } from "../../lib/api";
 import Skeleton from "../../components/ui/Skeleton";
 
-const CommunicationsOverview = lazy(() => import("./components/communications/CommunicationsOverview").then((module) => ({ default: module.CommunicationsOverview })));
-const MessagesHub = lazy(() => import("./components/communications/MessagesComposerHub").then((module) => ({ default: module.MessagesHub })));
-const PublicFormsHub = lazy(() => import("./components/communications/PublicFormsHub").then((module) => ({ default: module.PublicFormsHub })));
-const EmailSendingSettings = lazy(() => import("./components/communications/EmailSendingSettings").then((module) => ({ default: module.EmailSendingSettings })));
-const WhatsAppHub = lazy(() => import("./components/communications/WhatsAppHub").then((module) => ({ default: module.WhatsAppHub })));
-const WhatsAppAutomationsHub = lazy(() => import("./components/communications/WhatsAppAutomationsHub").then((module) => ({ default: module.WhatsAppAutomationsHub })));
+const loadCommunicationsOverview = () => import("./components/communications/CommunicationsOverview").then((module) => ({ default: module.CommunicationsOverview }));
+const loadMessagesHub = () => import("./components/communications/MessagesComposerHub").then((module) => ({ default: module.MessagesHub }));
+const loadPublicFormsHub = () => import("./components/communications/PublicFormsHub").then((module) => ({ default: module.PublicFormsHub }));
+const loadEmailSendingSettings = () => import("./components/communications/EmailSendingSettings").then((module) => ({ default: module.EmailSendingSettings }));
+const loadWhatsAppHub = () => import("./components/communications/WhatsAppHub").then((module) => ({ default: module.WhatsAppHub }));
+const loadWhatsAppAutomationsHub = () => import("./components/communications/WhatsAppAutomationsHub").then((module) => ({ default: module.WhatsAppAutomationsHub }));
+
+const CommunicationsOverview = lazy(loadCommunicationsOverview);
+const MessagesHub = lazy(loadMessagesHub);
+const PublicFormsHub = lazy(loadPublicFormsHub);
+const EmailSendingSettings = lazy(loadEmailSendingSettings);
+const WhatsAppHub = lazy(loadWhatsAppHub);
+const WhatsAppAutomationsHub = lazy(loadWhatsAppAutomationsHub);
 import { PageHeader, StatusChip } from "./components/OrgAdminPrimitives";
 
 type WhatsAppView = "inbox" | "automazioni";
@@ -33,6 +40,20 @@ const communicationsTabs: Array<{
 
 /** Tab mostrate nella barra di navigazione. Email e WhatsApp restano raggiungibili via URL e dalle righe "Canali" in Panoramica. */
 const visibleCommunicationsTabs = communicationsTabs.slice(0, 5);
+
+const tabLoaders: Record<TabKey, () => Promise<unknown>> = {
+  panoramica: loadCommunicationsOverview,
+  campagne: loadMessagesHub,
+  modelli: loadMessagesHub,
+  moduli: loadPublicFormsHub,
+  sondaggi: loadPublicFormsHub,
+  whatsapp: loadWhatsAppHub,
+  email: loadEmailSendingSettings,
+};
+
+const preloadTab = (tab: TabKey) => {
+  void tabLoaders[tab]().catch(() => undefined);
+};
 
 function normalizeTab(value: string | null | undefined): TabKey {
   const normalized = (value || "").trim().toLowerCase();
@@ -58,12 +79,32 @@ export default function OrgAdminCommunications() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<TabKey>(normalizeTab(searchParams.get("tab")));
   const [loading, setLoading] = useState(true);
-  const [communicationsLocked, setCommunicationsLocked] = useState(true);
-  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
+  const [settings, setSettings] = useState<OrgAdminCommunicationSettings | null>(null);
+  const [settingsError, setSettingsError] = useState(false);
+  const settingsRequest = useRef(0);
+  const communicationsLocked = settings ? !settings.communications_enabled : false;
+  const whatsappEnabled = Boolean(settings?.whatsapp_enabled ?? settings?.whatsapp_evolution_enabled);
   const activeWhatsAppView = normalizeWhatsAppView(
     searchParams.get("whatsappView"),
     Boolean(searchParams.get("formId")),
   );
+
+  const loadSettings = useCallback(async () => {
+    const requestId = ++settingsRequest.current;
+    setLoading(true);
+    setSettingsError(false);
+    try {
+      const next = await fetchOrgAdminCommunicationSettings();
+      if (requestId !== settingsRequest.current) return;
+      setSettings(next);
+      setSettingsError(false);
+    } catch {
+      if (requestId !== settingsRequest.current) return;
+      setSettingsError(true);
+    } finally {
+      if (requestId === settingsRequest.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     applySeo({
@@ -74,32 +115,17 @@ export default function OrgAdminCommunications() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
+    void loadSettings();
+    return () => { settingsRequest.current += 1; };
+  }, [loadSettings]);
 
-    fetchOrgAdminCommunicationSettings()
-      .then((settings) => {
-        if (!cancelled) {
-          setCommunicationsLocked(!settings.communications_enabled);
-          setWhatsappEnabled(Boolean(settings.whatsapp_enabled ?? settings.whatsapp_evolution_enabled));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCommunicationsLocked(true);
-          setWhatsappEnabled(false);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useEffect(() => {
+    if (loading) return;
+    preloadTab(activeTab);
+  }, [activeTab, loading]);
 
   const selectTab = (tab: TabKey) => {
+    preloadTab(tab);
     setActiveTab(tab);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("tab", tab);
@@ -176,6 +202,26 @@ export default function OrgAdminCommunications() {
     );
   }
 
+  if (settingsError || !settings) {
+    return (
+      <div className="org-admin-communications-page container-shell py-8 pb-28 space-y-5">
+        <PageHeader
+          eyebrow="Comunicazioni"
+          title="Comunicazioni"
+          subtitle="Gestisci campagne, modelli, form pubblici e canali di comunicazione in un workspace operativo."
+        />
+        <section className="communications-workspace rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
+          <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+            <p>Le impostazioni delle comunicazioni sono temporaneamente non disponibili.</p>
+            <button type="button" className="btn-secondary mt-3" onClick={() => void loadSettings()}>
+              Riprova
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   const isChannelTab = activeTab === "email" || activeTab === "whatsapp";
 
   return (
@@ -245,6 +291,9 @@ export default function OrgAdminCommunications() {
                     aria-selected={activeTab === tab.key}
                     aria-current={activeTab === tab.key ? "page" : undefined}
                     tabIndex={activeTab === tab.key || (isChannelTab && tabIndex === 0) ? 0 : -1}
+                    onMouseEnter={() => preloadTab(tab.key)}
+                    onFocus={() => preloadTab(tab.key)}
+                    onTouchStart={() => preloadTab(tab.key)}
                     onKeyDown={(event) => {
                       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
                       event.preventDefault();
@@ -277,6 +326,7 @@ export default function OrgAdminCommunications() {
           <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />} >
           {activeTab === "panoramica" && (
             <CommunicationsOverview
+              settings={settings}
               communicationsLocked={communicationsLocked}
               whatsappEnabled={whatsappEnabled}
               onQuickAction={(intent) => {
@@ -350,7 +400,11 @@ export default function OrgAdminCommunications() {
             <PublicFormsHub locked={communicationsLocked} mode="surveys" />
           )}
           {activeTab === "email" && (
-            <EmailSendingSettings communicationsLocked={communicationsLocked} />
+            <EmailSendingSettings
+              communicationsLocked={communicationsLocked}
+              initialSettings={settings}
+              onSettingsChange={setSettings}
+            />
           )}
           </Suspense>
         </div>

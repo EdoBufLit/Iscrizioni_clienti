@@ -47,7 +47,7 @@ import { RoomFloorMap } from "../../components/bookings/RoomFloorMap";
 import { KpiCard, PageHeader, SectionPanel } from "./components/OrgAdminPrimitives";
 
 type SectionTab = "agenda" | "events" | "rooms" | "tables" | "map";
-type DayStatusFilter = "pending" | "managed" | "all" | "confirmed" | "seated" | "completed";
+type DayStatusFilter = "pending" | "managed" | "all";
 type BookingManagementOverlay = "event" | "room" | "table" | null;
 type BookingDetailsUpdate = {
   customer_name: string;
@@ -217,10 +217,7 @@ function bookingStatusDotClass(status: string) {
 }
 
 function matchesDayStatusFilter(booking: AssociationBooking, filter: DayStatusFilter) {
-  if (filter === "all") return true;
-  if (filter === "pending") return booking.status === "pending" || booking.status === "new";
-  if (filter === "managed") return !isPendingBookingRequest(booking);
-  return booking.status === filter;
+  return filter === "all" || isPendingBookingRequest(booking) === (filter === "pending");
 }
 
 function isPendingBookingRequest(booking: AssociationBooking) {
@@ -473,7 +470,7 @@ export default function OrgAdminBookings() {
   const [mapDate, setMapDate] = useState(todayIso());
   const [mapTime, setMapTime] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [dayFilter, setDayFilter] = useState<DayStatusFilter>(queryBookingId ? "all" : "pending");
+  const [dayFilter, setDayFilterValue] = useState<DayStatusFilter>(queryBookingId ? "all" : "pending");
   const [formFilter, setFormFilter] = useState<number | "">("");
   const [forms, setForms] = useState<AssociationFormSummary[]>([]);
   const [rooms, setRooms] = useState<AssociationRoom[]>([]);
@@ -490,8 +487,15 @@ export default function OrgAdminBookings() {
   const [periodDays, setPeriodDays] = useState<BookingDaySummary[]>([]);
   const [dayTotal, setDayTotal] = useState(0);
   const [dayPage, setDayPage] = useState(0);
+  const setDayFilter = useCallback((filter: DayStatusFilter) => {
+    setDayFilterValue(filter);
+    setDayPage(0);
+  }, []);
   const [ready, setReady] = useState(false);
   const bookingsController = useRef<AbortController | null>(null);
+  const summaryController = useRef<AbortController | null>(null);
+  const dayGeneration = useRef(0);
+  const summaryGeneration = useRef(0);
   const roomGeneration = useRef(0);
   const dailySummary = useMemo(() => new Map(periodDays.map((day) => [day.date, day])), [periodDays]);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(searchParams.get("date") || todayIso());
@@ -660,15 +664,24 @@ export default function OrgAdminBookings() {
   }, []);
 
   useEffect(() => {
-    if (ready && !locked) void loadBookings();
-    return () => bookingsController.current?.abort();
-  }, [ready, statusFilter, formFilter, locked, selectedCalendarDate, agendaMonth, dayPage]);
+    if (locked) return;
+    void loadDay();
+    return () => { bookingsController.current?.abort(); };
+  }, [statusFilter, formFilter, locked, selectedCalendarDate, dayPage, dayFilter]);
+
+  useEffect(() => {
+    if (locked) return;
+    void loadSummary();
+    return () => { summaryController.current?.abort(); };
+  }, [statusFilter, formFilter, locked, selectedCalendarDate]);
 
   useEffect(() => { setDayPage(0); }, [selectedCalendarDate, statusFilter, formFilter]);
 
   useEffect(() => {
-    if (!locked && selectedRoomId) void loadRoomState(selectedRoomId);
-  }, [selectedRoomId, mapDate, mapTime, locked]);
+    if (locked || !selectedRoomId) return;
+    if (section === "map") void loadRoomState(selectedRoomId);
+    else if (section === "rooms") void loadRoomTables(selectedRoomId);
+  }, [section, selectedRoomId, mapDate, mapTime, locked]);
 
   useEffect(() => {
     if (!selectedBookingId || locked) {
@@ -813,10 +826,37 @@ export default function OrgAdminBookings() {
     }
   }
 
-  async function loadBookings() {
+  async function loadDay() {
     bookingsController.current?.abort();
     const controller = new AbortController();
     bookingsController.current = controller;
+    const generation = ++dayGeneration.current;
+    const focusDate = selectedCalendarDate || todayIso();
+    try {
+      const response = await fetchOrgAdminBookingsAgendaDay({
+        date: focusDate,
+        status: statusFilter || undefined,
+        formId: formFilter || null,
+        queue: dayFilter === "all" ? undefined : dayFilter,
+        limit: 100,
+        offset: dayPage * 100,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || generation !== dayGeneration.current) return;
+      setListItems(Array.isArray(response.items) ? response.items : []);
+      setDayTotal(response.total);
+    } catch (err) {
+      if (controller.signal.aborted || generation !== dayGeneration.current) return;
+      showToast({ tone: "error", title: "Agenda non disponibile",
+        message: err instanceof Error ? err.message : "Errore caricamento prenotazioni." });
+    }
+  }
+
+  async function loadSummary() {
+    summaryController.current?.abort();
+    const controller = new AbortController();
+    summaryController.current = controller;
+    const generation = ++summaryGeneration.current;
     const focusDate = selectedCalendarDate || todayIso();
     const monthStart = firstDayOfMonthIso(focusDate);
     const nextMonth = new Date(`${monthStart}T12:00:00`);
@@ -825,19 +865,39 @@ export default function OrgAdminBookings() {
     const dateFrom = [monthStart, addDaysIso(focusDate, -2)].sort()[0];
     const dateTo = [monthEnd, addDaysIso(focusDate, 4)].sort()[1];
     try {
-      const [response, summary] = await Promise.all([
-        fetchOrgAdminBookingsAgendaDay({ date: focusDate, status: statusFilter || undefined, formId: formFilter || null,
-          limit: 100, offset: dayPage * 100, signal: controller.signal }),
-        fetchOrgAdminBookingSummary({ dateFrom, dateTo, status: statusFilter || undefined, formId: formFilter || null, signal: controller.signal }),
-      ]);
-      if (controller.signal.aborted) return;
-      setListItems(Array.isArray(response.items) ? response.items : []);
-      setDayTotal(response.total);
-      setPeriodDays(summary.days);
+      const summary = await fetchOrgAdminBookingSummary({
+        dateFrom,
+        dateTo,
+        status: statusFilter || undefined,
+        formId: formFilter || null,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || generation !== summaryGeneration.current) return;
+      setPeriodDays(Array.isArray(summary.days) ? summary.days : []);
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || generation !== summaryGeneration.current) return;
       showToast({ tone: "error", title: "Agenda non disponibile",
         message: err instanceof Error ? err.message : "Errore caricamento prenotazioni." });
+    }
+  }
+
+  async function loadBookings() {
+    await Promise.all([loadDay(), loadSummary()]);
+  }
+
+  async function loadRoomTables(roomId: number) {
+    const generation = ++roomGeneration.current;
+    try {
+      const tablesResponse = await fetchOrgAdminRoomTables(roomId, { includeInactive: true });
+      if (generation !== roomGeneration.current) return;
+      setRoomTables(Array.isArray(tablesResponse.items) ? tablesResponse.items : []);
+    } catch (err) {
+      if (generation !== roomGeneration.current) return;
+      showToast({
+        tone: "error",
+        title: "Sala non disponibile",
+        message: err instanceof Error ? err.message : "Errore caricamento sala.",
+      });
     }
   }
 
@@ -2331,7 +2391,7 @@ function AgendaSection(props: {
             </header>
 
             <div className="booking-day-panel__stats">
-              <span>{props.dayTotal} totali</span>
+              <span>{selectedSummary?.total ?? props.dayTotal} totali</span>
               <span>{dayPending} da confermare</span>
               <span>{dayCovers} coperti</span>
             </div>
@@ -2357,12 +2417,10 @@ function AgendaSection(props: {
                     {props.isMobileAgendaViewport ? (
                       <span>
                         {filter.key === "pending"
-                          ? props.activeDayItems.filter(isPendingBookingRequest).length
+                          ? dayPending
                           : filter.key === "managed"
-                            ? props.activeDayItems.filter((item) => !isPendingBookingRequest(item)).length
-                            : filter.key === "all"
-                              ? props.activeDayItems.length
-                              : props.activeDayItems.filter((item) => matchesDayStatusFilter(item, filter.key)).length}
+                            ? selectedDayTotal - dayPending
+                            : selectedDayTotal}
                       </span>
                     ) : null}
                   </button>

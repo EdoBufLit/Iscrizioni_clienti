@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useApiCache } from "../../../hooks/useApiCache";
 import {
   AuthError,
   fetchOrgAdminAttendanceLeaderboard,
   fetchOrgAdminMembershipTrend,
   fetchOrgAdminMetrics,
+  type OrgAdminMetrics,
   type MembershipTrendPeriod,
   type MembershipTrendPeriodKey,
 } from "../../../lib/api";
@@ -54,8 +56,11 @@ function ReportError({ message, retry }: { message: string; retry: () => void })
   );
 }
 
+const refreshMembershipMetrics = () => fetchOrgAdminMetrics(true);
+
 export function MembershipSnapshot() {
-  const { data, loading, failed, retry } = useReport(fetchOrgAdminMetrics);
+  const data = useApiCache<OrgAdminMetrics>("org-admin:metrics");
+  const { loading, failed, retry } = useReport(refreshMembershipMetrics);
   const active = data?.active_members_count;
   const remaining = data?.cards_remaining;
   const displayCount = (value: number | null | undefined) => value == null ? "N/D" : formatNumber(value);

@@ -69,6 +69,7 @@ const OrgAdminQuote = () => {
   const canRemind = isQuoteReminderYearAvailable(year);
   const [status, setStatus] = useState(searchParams.get("status") || "");
   const [search, setSearch] = useState(searchParams.get("q") || "");
+  const lastRequestedSearch = useRef(search);
   const [page, setPage] = useState(0);
   const cacheKey = quotesCacheKey({ year, status, q: search, memberId, limit: 25, offset: page * 25 });
   const cachedQuotes = useApiCache<QuoteCenterResponse>(cacheKey);
@@ -119,9 +120,14 @@ const OrgAdminQuote = () => {
   }, [navigate, search, status, year, page, memberId, cacheKey]);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => void load(), 250);
+    const request = () => {
+      lastRequestedSearch.current = search;
+      void load();
+    };
+    const timeout = lastRequestedSearch.current === search ? undefined : window.setTimeout(request, 250);
+    if (timeout === undefined) request();
     return () => { window.clearTimeout(timeout); requestId.current += 1; };
-  }, [load]);
+  }, [load, search]);
 
   useEffect(() => {
     setSelected(new Set());

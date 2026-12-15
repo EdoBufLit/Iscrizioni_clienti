@@ -13,6 +13,8 @@ import { useNavigate } from "react-router-dom";
 
 type EmailSendingSettingsProps = {
   communicationsLocked: boolean;
+  initialSettings?: OrgAdminCommunicationSettings | null;
+  onSettingsChange?: (settings: OrgAdminCommunicationSettings) => void;
 };
 
 const inputClass =
@@ -24,13 +26,13 @@ function normalizeText(value: string | null | undefined): string | null {
   return cleaned || null;
 }
 
-export function EmailSendingSettings({ communicationsLocked }: EmailSendingSettingsProps) {
+export function EmailSendingSettings({ communicationsLocked, initialSettings = null, onSettingsChange }: EmailSendingSettingsProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { admin } = useOrgAdmin();
 
-  const [loading, setLoading] = useState(true);
-  const [settings, setSettings] = useState<OrgAdminCommunicationSettings | null>(null);
+  const [loading, setLoading] = useState(!initialSettings);
+  const [settings, setSettings] = useState<OrgAdminCommunicationSettings | null>(initialSettings);
   const [settingsForm, setSettingsForm] = useState({
     sender_email_local_part: "",
     email_from_name_override: "",
@@ -42,6 +44,16 @@ export function EmailSendingSettings({ communicationsLocked }: EmailSendingSetti
   const [testSending, setTestSending] = useState(false);
 
   useEffect(() => {
+    if (initialSettings) {
+      setSettings(initialSettings);
+      setSettingsForm({
+        sender_email_local_part: initialSettings.sender_email_local_part || "",
+        email_from_name_override: initialSettings.email_from_name_override || "",
+        reply_to_email: initialSettings.reply_to_email || "",
+      });
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
 
@@ -67,7 +79,7 @@ export function EmailSendingSettings({ communicationsLocked }: EmailSendingSetti
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [initialSettings, navigate]);
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -82,6 +94,7 @@ export function EmailSendingSettings({ communicationsLocked }: EmailSendingSetti
         reply_to_email: normalizeText(settingsForm.reply_to_email),
       });
       setSettings(response.settings);
+      onSettingsChange?.(response.settings);
       setSettingsForm({
         sender_email_local_part: response.settings.sender_email_local_part || "",
         email_from_name_override: response.settings.email_from_name_override || "",

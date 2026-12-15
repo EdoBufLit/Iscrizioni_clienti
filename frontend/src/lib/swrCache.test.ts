@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateSwrCache, readCachedApi, subscribeApiCache, withSwrCache } from "./swrCache";
-import { fetchOrgAdminMetrics, markOrgAdminNotificationRead, orgAdminLogout } from "./api";
+import {
+  fetchMemberMembership,
+  fetchMemberNotifications,
+  fetchOrgAdminMetrics,
+  fetchOrgAdminNotifications,
+  fetchOrgAdminUnreadNotificationCount,
+  markMemberNotificationRead,
+  markOrgAdminNotificationRead,
+  orgAdminLogout,
+} from "./api";
 
 afterEach(() => { invalidateSwrCache(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const deferred = <T,>() => {
@@ -54,17 +63,80 @@ describe("session read cache", () => {
     expect(readCachedApi("org:metrics")).toBe(2);
   });
 
-  it("invalidates reads after an API mutation and logout", async () => {
+  it("invalidates notifications selectively and still clears everything on logout", async () => {
     let total = 1;
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(
-      String(input).includes("metrics") ? { active_members_count: total } : { ok: true }), { status: 200 }));
+    let metricsFetches = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/org-admin/metrics")) {
+        metricsFetches += 1;
+        return new Response(JSON.stringify({ active_members_count: total }), { status: 200 });
+      }
+      if (url.includes("/api/org-admin/notifications?")) {
+        return new Response(JSON.stringify({ items: [], unread_count: 1 }), { status: 200 });
+      }
+      if (url.includes("/api/org-admin/notifications/unread-count")) {
+        return new Response(JSON.stringify({ unread_count: 1 }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
     vi.stubGlobal("fetch", fetchMock);
     expect((await fetchOrgAdminMetrics()).active_members_count).toBe(1);
+    expect((await fetchOrgAdminNotifications(20)).unread_count).toBe(1);
+    expect((await fetchOrgAdminUnreadNotificationCount()).unread_count).toBe(1);
     total = 2;
     expect((await fetchOrgAdminMetrics()).active_members_count).toBe(1);
     await markOrgAdminNotificationRead(4);
-    expect((await fetchOrgAdminMetrics()).active_members_count).toBe(2);
+    expect(readCachedApi("org-admin:notifications:20")).toBeUndefined();
+    expect(readCachedApi("org-admin:unread-count")).toBeUndefined();
+    expect(readCachedApi("org-admin:metrics")).toBeDefined();
+    expect((await fetchOrgAdminMetrics()).active_members_count).toBe(1);
+    expect(metricsFetches).toBe(1);
     await orgAdminLogout();
     expect(readCachedApi("org-admin:metrics")).toBeUndefined();
+  });
+
+  it("does not let a late notification read repopulate an invalidated feed", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes("/api/org-admin/notifications?")) {
+        return new Promise<Response>((resolve) => { finish = resolve; });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = fetchOrgAdminNotifications(20);
+    await Promise.resolve();
+    await markOrgAdminNotificationRead(4);
+    finish(new Response(JSON.stringify({ items: [{ id: 1, title: "old", body: "", type: "x", is_read: false, created_at: null }], unread_count: 1 }), { status: 200 }));
+    await pending;
+    expect(readCachedApi("org-admin:notifications:20")).toBeUndefined();
+  });
+
+  it("invalidates only notifications after reading a member notification", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/member/membership")) return new Response(JSON.stringify({ current: null, renewal: null, can_renew: false }), { status: 200 });
+      if (url.includes("/api/member/notifications?")) return new Response(JSON.stringify({ items: [], unread_count: 1 }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchMemberMembership();
+    await fetchMemberNotifications({ limit: 20 });
+    await markMemberNotificationRead(5);
+    expect(readCachedApi("member:notifications:?limit=20")).toBeUndefined();
+    expect(readCachedApi("member:membership")).toBeDefined();
+  });
+
+  it("deduplicates concurrent bell and dashboard reads of the shared notification feed", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    const bell = fetchMemberNotifications({ limit: 20 });
+    const home = fetchMemberNotifications({ limit: 20 });
+    await Promise.resolve();
+    finish(new Response(JSON.stringify({ items: [], unread_count: 0 }), { status: 200 }));
+    await Promise.all([bell, home]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

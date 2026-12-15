@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Booking, BookingStatus, Room, RoomTable
@@ -169,10 +170,26 @@ def get_room_table_for_org_admin(db: Session, *, association_id: int, table_id: 
     return table
 
 
+def list_room_summaries(db: Session, *, association_id: int, include_inactive: bool) -> list[dict[str, Any]]:
+    table_count = select(func.count(RoomTable.id)).where(
+        RoomTable.room_id == Room.id, RoomTable.association_id == association_id,
+    ).scalar_subquery()
+    booking_count = select(func.count(Booking.id)).where(
+        Booking.room_id == Room.id, Booking.association_id == association_id,
+    ).scalar_subquery()
+    query = db.query(Room, table_count, booking_count).filter(Room.association_id == association_id)
+    if not include_inactive:
+        query = query.filter(Room.is_active.is_(True))
+    return [
+        serialize_room(room, table_count=tables, booking_count=bookings)
+        for room, tables, bookings in query.order_by(Room.name.asc(), Room.id.asc())
+    ]
+
+
 def list_rooms_for_org_admin(db: Session, *, association_id: int, include_inactive: bool = False) -> list[Room]:
     query = (
         db.query(Room)
-        .options(joinedload(Room.tables), joinedload(Room.bookings))
+        .options(joinedload(Room.tables))
         .filter(Room.association_id == association_id)
     )
     if not include_inactive:

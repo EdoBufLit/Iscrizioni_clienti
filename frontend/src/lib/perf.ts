@@ -106,12 +106,11 @@ const createRouteCap = (maxPerRoute: number) => {
 
 let lastInteraction: InteractionSnapshot | null = null;
 let observers: PerformanceObserver[] = [];
-let listenersAttached = false;
 let stopPerf: PerfStop | null = null;
+let reportINP: ((metric: unknown) => void) | null = null;
+let inpRegistered = false;
 
 const initInteractionTracking = () => {
-  if (listenersAttached) return;
-  listenersAttached = true;
   const events: Array<keyof WindowEventMap> = [
     "pointerdown",
     "keydown",
@@ -131,13 +130,13 @@ const initInteractionTracking = () => {
       passive: true,
     });
   });
-  stopPerf = () => {
+  return () => {
     events.forEach((event) => {
       window.removeEventListener(event, handler, { capture: true } as AddEventListenerOptions);
     });
     observers.forEach((observer) => observer.disconnect());
     observers = [];
-    listenersAttached = false;
+    lastInteraction = null;
   };
 };
 
@@ -246,15 +245,21 @@ export const setupPerfInstrumentation = (): PerfStop => {
   const longTaskThrottle = createThrottle(config.longTaskThrottleMs);
   const canLogRoute = createRouteCap(config.maxLogsPerRoute);
 
-  initInteractionTracking();
-  onINP(logINPFactory(inpThrottle, canLogRoute, activeRef), {
-    reportAllChanges: true,
-  });
+  const cleanup = initInteractionTracking();
+  reportINP = logINPFactory(inpThrottle, canLogRoute, activeRef);
+  // web-vitals registers for the document lifetime and provides no unsubscribe.
+  if (!inpRegistered) {
+    onINP((metric) => reportINP?.(metric), { reportAllChanges: true });
+    inpRegistered = true;
+  }
   initLongTaskObserver(longTaskThrottle, canLogRoute, activeRef);
 
   const stop = () => {
+    if (!activeRef.active) return;
     activeRef.active = false;
-    stopPerf?.();
+    cleanup();
+    reportINP = null;
+    stopPerf = null;
   };
   stopPerf = stop;
   return stop;

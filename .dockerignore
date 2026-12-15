@@ -8,13 +8,18 @@ __pycache__
 .env.*
 !.env.example
 venv
+.venv/
 data/
 verification/
+output/
 secrets/
 **/secrets/
 **/private.key
 **/pass.pem
 **/wwdr.pem
+*.pem
+*.key
+*.dump
 *.db
 *.db-*
 *.sqlite
@@ -30,6 +35,8 @@ tests/
 test_qa.db
 tasks/
 test-results/
+coverage/
+htmlcov/
 marketing/
 *.png
 !app/static/**/*.png

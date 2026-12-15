@@ -152,6 +152,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Incassi e riconciliazione", () => {
+  it("avvia subito il caricamento e ritarda solo la ricerca", async () => {
+    vi.useFakeTimers();
+    try {
+      renderPage();
+      expect(mocks.list).toHaveBeenCalledOnce();
+      const search = screen.getByLabelText("Cerca incassi");
+      fireEvent.change(search, { target: { value: "L" } });
+      fireEvent.change(search, { target: { value: "Luca" } });
+      await act(() => vi.advanceTimersByTimeAsync(199));
+      expect(mocks.list).toHaveBeenCalledOnce();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: "Luca", offset: 0 }), expect.any(AbortSignal));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("applica lo stato solo dal pannello filtri, conserva la ricerca e azzera la pagina", async () => {
     mocks.list.mockResolvedValue(listResult([receipt], 26));
     renderPage();

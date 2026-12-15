@@ -3,11 +3,11 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 import html
 import re
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_, case
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import settings
 from app.models import Booking, BookingEvent, BookingEventSeries, BookingStatus, Form, FormSubmission, Member
@@ -1144,6 +1144,7 @@ def build_bookings_query(db: Session, *, association_id: int):
             joinedload(Booking.submission).joinedload(FormSubmission.reviewed_by_admin),
             joinedload(Booking.room),
             joinedload(Booking.table),
+            selectinload(Booking.events),
         )
         .filter(Booking.association_id == association_id)
     )
@@ -1176,6 +1177,17 @@ def list_bookings(
     )
 
 
+def _pending_booking_request():
+    pending = (REQUEST_STATUS_PENDING, REQUEST_STATUS_LEGACY_NEW)
+    return or_(
+        Booking.status.in_(pending),
+        Booking.submission.has(
+            (FormSubmission.association_id == Booking.association_id)
+            & func.lower(func.trim(FormSubmission.status)).in_(pending)
+        ),
+    )
+
+
 def agenda_day_payload(
     db: Session,
     *,
@@ -1185,12 +1197,17 @@ def agenda_day_payload(
     form_id: int | None = None,
     limit: int | None = None,
     offset: int = 0,
+    queue: Literal["pending", "managed"] | None = None,
 ) -> dict[str, Any]:
     query = build_bookings_query(db, association_id=association_id).filter(Booking.booking_date == agenda_date)
     if status:
         query = query.filter(Booking.status == status)
     if form_id:
         query = query.filter(Booking.form_id == form_id)
+    if queue == "pending":
+        query = query.filter(_pending_booking_request())
+    elif queue == "managed":
+        query = query.filter(~_pending_booking_request())
     total = query.count()
     query = query.order_by(Booking.booking_time.asc().nulls_last(), Booking.created_at.asc(), Booking.id.asc()).offset(offset)
     if limit is not None:
@@ -1212,8 +1229,8 @@ def agenda_period_summary(db: Session, *, association_id: int, date_from: date, 
         Booking.booking_date, func.count(Booking.id),
         count_if(Booking.status.in_(["new", "pending"])), count_if(Booking.status == "confirmed"),
         count_if(Booking.status.in_(["completed", "seated"])), func.coalesce(func.sum(Booking.party_size), 0),
-        count_if(or_(Booking.status.in_(["new", "pending"]), FormSubmission.status.in_(["new", "pending"]))),
-    ).outerjoin(FormSubmission, FormSubmission.id == Booking.submission_id).filter(
+        count_if(_pending_booking_request()),
+    ).filter(
         Booking.association_id == association_id, Booking.booking_date >= date_from, Booking.booking_date <= date_to)
     if status:
         query = query.filter(Booking.status == status)

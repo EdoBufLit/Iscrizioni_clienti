@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import Skeleton from "../../components/ui/Skeleton";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { applySeo } from "../../lib/seo";
 import ThemeToggle from "../../components/theme/ThemeToggle";
@@ -148,7 +149,7 @@ const AdminLayout = () => {
           </nav>
 
           <div className="mt-6 min-w-0 flex-1 md:mt-0">
-            <Outlet />
+            <Suspense fallback={<Skeleton className="h-28" />}><Outlet /></Suspense>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useSessionRevalidation } from "../../hooks/useSessionRevalidation";
 import { fetchMe, AuthError, type MemberProfile } from "../../lib/api";
 import { applySeo } from "../../lib/seo";
 import Skeleton from "../../components/ui/Skeleton";
@@ -93,7 +94,12 @@ const DashboardLayout = () => {
   const [offlineSavedAt, setOfflineSavedAt] = useState<number | null>(() => navigator.onLine === false ? readMemberSnapshot()?.savedAt ?? null : null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const profileRequest = useRef(0);
+  const profileLoading = useRef(false);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   useEffect(() => {
     applySeo({
@@ -103,21 +109,23 @@ const DashboardLayout = () => {
     });
   }, []);
 
-  const loadProfile = useCallback(async () => {
+  const loadProfile = useCallback(async (initial = true) => {
     const requestId = ++profileRequest.current;
-    setProfileError(null);
+    profileLoading.current = true;
+    if (initial) setProfileError(null);
     try {
       const profile = await fetchMe();
       if (requestId !== profileRequest.current) return;
       setUser(profile);
       saveMemberSnapshot(profile);
       setOfflineSavedAt(null);
+      setProfileError(null);
       if (profile.account) {
         try {
           const hash = sessionStorage.getItem("member-card-link");
           if (hash && memberCardLinkToken(hash)) {
             sessionStorage.removeItem("member-card-link");
-            navigate(`/dashboard/tessere${hash}`, { replace: true });
+            navigateRef.current(`/dashboard/tessere${hash}`, { replace: true });
           }
         } catch { /* The original email link can be reopened after login. */ }
       }
@@ -132,9 +140,10 @@ const DashboardLayout = () => {
           try { sessionStorage.setItem("member-card-link", hash); }
           catch { /* The original email link can be reopened after login. */ }
         }
-        navigate(hasCardLink ? "/login?personal=1" : "/login", { replace: true });
+        navigateRef.current(hasCardLink ? "/login?personal=1" : "/login", { replace: true });
         return;
       }
+      if (!initial && userRef.current) return;
       const cached = readMemberSnapshot();
       if (cached && (navigator.onLine === false || err instanceof TypeError)) {
         setUser(cached.profile);
@@ -145,16 +154,21 @@ const DashboardLayout = () => {
         setProfileError(err instanceof Error ? err.message : "Errore nel caricamento profilo");
       }
     } finally {
-      if (requestId === profileRequest.current) setLoading(false);
+      if (requestId === profileRequest.current) {
+        profileLoading.current = false;
+        setLoading(false);
+      }
     }
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
-    void loadProfile();
-    const reconnect = () => { void loadProfile(); };
-    window.addEventListener("online", reconnect);
-    return () => { profileRequest.current += 1; window.removeEventListener("online", reconnect); };
+    void loadProfile(true);
+    return () => { profileRequest.current += 1; };
   }, [loadProfile]);
+
+  useSessionRevalidation(() => {
+    if (!profileLoading.current) void loadProfile(false);
+  });
 
   const displayName = user ? `${user.first_name} ${user.last_name}` : null;
   const orgName = user?.organization?.club_display_name || user?.organization?.name || null;
@@ -312,7 +326,7 @@ const DashboardLayout = () => {
 
           <div className="member-dashboard-content mt-8 min-w-0 flex-1 md:mt-0">
             {offlineSavedAt ? <div className="member-home__offline" role="status">Tessera offline - Ultima sincronizzazione: {new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short" }).format(offlineSavedAt)}. Lo stato verrà verificato all’ingresso.</div> : null}
-            <Outlet context={{ user, loading, profileError, offline: offlineSavedAt !== null, reloadProfile: loadProfile } satisfies DashboardContext} />
+            <Suspense fallback={<Skeleton className="h-28" />}><Outlet context={{ user, loading, profileError, offline: offlineSavedAt !== null, reloadProfile: () => loadProfile(true) } satisfies DashboardContext} /></Suspense>
           </div>
         </div>
       </main>

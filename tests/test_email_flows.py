@@ -26,6 +26,7 @@ def setup_test_env():
     clear_captured_emails()
 
 def test_member_magic_link_flow(client, drain_email_outbox, caplog):
+    client.cookies.clear()
     # 1. Create Member
     email = "test.member@example.com"
     # We can use a direct DB insert or just rely on register if needed, but direct is safer for isolation

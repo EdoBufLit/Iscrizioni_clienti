@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import Skeleton from "../../../../components/ui/Skeleton";
 import {
-  fetchOrgAdminCommunicationSettings,
   fetchOrgAdminCommunicationUsage,
   fetchOrgAdminEmailCampaigns,
   fetchOrgAdminFormSummaries,
+  type OrgAdminCommunicationSettings,
   type OrgAdminCommunicationUsage,
 } from "../../../../lib/api";
 import { useOrgAdmin } from "../../OrgAdminLayout";
 import { ActionCard, SectionPanel } from "../OrgAdminPrimitives";
 
 type CommunicationsOverviewProps = {
+  settings?: OrgAdminCommunicationSettings | null;
   onTabChange: (
     tab: "panoramica" | "campagne" | "modelli" | "moduli" | "sondaggi" | "whatsapp" | "email" | "invii" | "impostazioni",
   ) => void;
@@ -40,58 +41,38 @@ function pluralizeIt(count: number, singular: string, plural: string) {
 }
 
 export function CommunicationsOverview({
+  settings,
   onTabChange,
   onQuickAction,
   communicationsLocked,
   whatsappEnabled,
 }: CommunicationsOverviewProps) {
   const { admin } = useOrgAdmin();
-  const [loading, setLoading] = useState(true);
-  const [, setStats] = useState({
-    sentCampaigns: 0,
-    drafts: 0,
-    activeForms: 0,
-    totalForms: 0,
-    totalCampaigns: 0,
-  });
-  const [senderInfo, setSenderInfo] = useState<{
-    fromHeader: string;
-    replyTo: string | null;
-    domainLabel: string;
-    configured: boolean;
-  } | null>(null);
   const [usage, setUsage] = useState<OrgAdminCommunicationUsage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(true);
   const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    fetchOrgAdminCommunicationUsage()
+      .then((usageData) => { if (!cancelled) setUsage(usageData); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setUsageLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setActivityLoading(true);
     Promise.all([
-      fetchOrgAdminCommunicationSettings().catch(() => null),
-      fetchOrgAdminCommunicationUsage().catch(() => null),
       fetchOrgAdminEmailCampaigns().catch(() => ({ items: [] })),
       fetchOrgAdminFormSummaries().catch(() => ({ items: [] })),
     ])
-      .then(([settingsData, usageData, campaignData, formData]) => {
+      .then(([campaignData, formData]) => {
         if (cancelled) return;
-
-        setUsage(usageData);
-
         const campaigns = campaignData.items || [];
         const forms = formData.items || [];
-        const sentCampaigns = campaigns.filter((item: any) => ["sent", "partial_failed"].includes(String(item.status || "").toLowerCase()));
-        const draftCampaigns = campaigns.filter((item: any) => String(item.status || "").toLowerCase() === "draft");
-        const activeForms = forms.filter((item: any) => item.is_active);
-
-        setStats({
-          sentCampaigns: sentCampaigns.length,
-          drafts: draftCampaigns.length,
-          activeForms: activeForms.length,
-          totalForms: forms.length,
-          totalCampaigns: campaigns.length,
-        });
-
         const activities: RecentActivity[] = [
           ...campaigns.slice(0, 3).map((item: any) => ({
             id: `campaign-${item.id}`,
@@ -114,40 +95,32 @@ export function CommunicationsOverview({
           .sort((left, right) => new Date(right.date || 0).getTime() - new Date(left.date || 0).getTime())
           .slice(0, 5);
         setRecentActivities(activities);
-
-        if (!settingsData) return;
-
-        const domain = settingsData.mail_from_domain?.toLowerCase() || null;
-        const fromName = settingsData.email_from_name_override || admin?.organization?.name || "ASSONAM";
-        const localPart = settingsData.sender_email_local_part || `org-${admin?.organization?.id || "x"}`;
-        const hasAssociationSender = Boolean(settingsData.communications_enabled && domain && localPart);
-
-        if (hasAssociationSender) {
-          const fromEmail = `${localPart}@${domain}`;
-          setSenderInfo({
-            fromHeader: `${fromName} <${fromEmail}>`,
-            replyTo: settingsData.reply_to_email || null,
-            domainLabel: domain || "Dominio configurato",
-            configured: true,
-          });
-          return;
-        }
-
-        setSenderInfo({
-          fromHeader: settingsData.system_email_sender?.from_header || settingsData.system_email_sender?.from_email || "noreply@assonam.it",
-          replyTo: settingsData.system_email_sender?.reply_to || null,
-          domainLabel: settingsData.mail_from_domain || "Mittente di sistema",
-          configured: Boolean(settingsData.system_email_sender?.from_email || settingsData.system_email_sender?.from_header),
-        });
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .finally(() => { if (!cancelled) setActivityLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
-    return () => {
-      cancelled = true;
+  const senderInfo = useMemo(() => {
+    const settingsData = settings;
+    if (!settingsData) return null;
+    const domain = settingsData.mail_from_domain?.toLowerCase() || null;
+    const fromName = settingsData.email_from_name_override || admin?.organization?.name || "ASSONAM";
+    const localPart = settingsData.sender_email_local_part || `org-${admin?.organization?.id || "x"}`;
+    if (settingsData.communications_enabled && domain && localPart) {
+      return {
+        fromHeader: `${fromName} <${localPart}@${domain}>`,
+        replyTo: settingsData.reply_to_email || null,
+        domainLabel: domain || "Dominio configurato",
+        configured: true,
+      };
+    }
+    return {
+      fromHeader: settingsData.system_email_sender?.from_header || settingsData.system_email_sender?.from_email || "noreply@assonam.it",
+      replyTo: settingsData.system_email_sender?.reply_to || null,
+      domainLabel: settingsData.mail_from_domain || "Mittente di sistema",
+      configured: Boolean(settingsData.system_email_sender?.from_email || settingsData.system_email_sender?.from_header),
     };
-  }, [admin?.organization?.id, admin?.organization?.name]);
+  }, [settings, admin?.organization?.id, admin?.organization?.name]);
 
   const channelRows = useMemo(
     () => [
@@ -172,43 +145,39 @@ export function CommunicationsOverview({
   const usageMonth = usage?.period_label?.split(" ")[0] || new Date().toLocaleDateString("it-IT", { month: "long" });
   const showExtraCost = usagePercent >= 80;
 
-  if (loading) {
-    return (
-      <div className="grid gap-5">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-40 w-full rounded-xl" />
-        <Skeleton className="h-60 w-full rounded-xl" />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <section aria-label="Consumo email del mese">
-        <div className="flex min-w-0 items-baseline justify-between gap-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-slate-950">Email di {usageMonth}</p>
-          <p className="shrink-0 text-sm font-bold tabular-nums text-slate-950">
-            {formatInteger(usage?.used)} di {formatInteger(usageLimit)}
-          </p>
-        </div>
-        <div
-          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
-          role="progressbar"
-          aria-label={`Email inviate a ${usageMonth}`}
-          aria-valuemin={0}
-          aria-valuemax={usageLimit}
-          aria-valuenow={usage?.used ?? 0}
-        >
-          <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${usagePercent}%` }} />
-        </div>
-        {showExtraCost ? (
-          <p className="mt-2 text-xs text-slate-500">
-            {usage && usage.extra > 0
-              ? `${pluralizeIt(usage.extra, "email extra", "email extra")} · ${formatEuroFromCents(usage.extra_cost_cents)} · 0,01 EUR per ogni email oltre limite.`
-              : "0,01 EUR per ogni email oltre le 5.000 incluse."}
-          </p>
-        ) : null}
-      </section>
+      {usageLoading ? (
+        <section aria-label="Consumo email del mese">
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </section>
+      ) : (
+        <section aria-label="Consumo email del mese">
+          <div className="flex min-w-0 items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate text-sm font-semibold text-slate-950">Email di {usageMonth}</p>
+            <p className="shrink-0 text-sm font-bold tabular-nums text-slate-950">
+              {formatInteger(usage?.used)} di {formatInteger(usageLimit)}
+            </p>
+          </div>
+          <div
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+            role="progressbar"
+            aria-label={`Email inviate a ${usageMonth}`}
+            aria-valuemin={0}
+            aria-valuemax={usageLimit}
+            aria-valuenow={usage?.used ?? 0}
+          >
+            <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${usagePercent}%` }} />
+          </div>
+          {showExtraCost ? (
+            <p className="mt-2 text-xs text-slate-500">
+              {usage && usage.extra > 0
+                ? `${pluralizeIt(usage.extra, "email extra", "email extra")} · ${formatEuroFromCents(usage.extra_cost_cents)} · 0,01 EUR per ogni email oltre limite.`
+                : "0,01 EUR per ogni email oltre le 5.000 incluse."}
+            </p>
+          ) : null}
+        </section>
+      )}
 
       <SectionPanel title="Da fare">
         <div className="grid gap-3 md:grid-cols-2">
@@ -232,7 +201,9 @@ export function CommunicationsOverview({
       </SectionPanel>
 
       <SectionPanel title="Attività recenti">
-        {recentActivities.length ? (
+        {activityLoading ? (
+          <Skeleton className="h-20 w-full rounded-xl" />
+        ) : recentActivities.length ? (
           <ul className="divide-y divide-slate-100">
             {recentActivities.map((activity) => (
               <li key={activity.id}>

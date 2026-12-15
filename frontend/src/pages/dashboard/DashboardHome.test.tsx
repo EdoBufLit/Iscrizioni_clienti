@@ -95,6 +95,23 @@ describe("Riepilogo socio", () => {
     expect(api.requestMemberRenewal).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Rinnova tessera 2027" })).not.toBeInTheDocument());
   });
+  it("condivide il feed notifiche da 20 elementi e mostra solo le prime 5 in Riepilogo", async () => {
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1,
+      type: "info",
+      title: `Notifica ${index + 1}`,
+      body: "Dettaglio",
+      href: "/dashboard",
+      is_read: false,
+      created_at: "2026-10-29",
+    }));
+    vi.mocked(api.fetchMemberNotifications).mockResolvedValue({ items, unread_count: 20 });
+    mount();
+    expect(api.fetchMemberNotifications).toHaveBeenCalledWith({ limit: 20 });
+    expect(await screen.findByText("Notifica 1")).toBeVisible();
+    expect(screen.getByText("Notifica 5")).toBeVisible();
+    expect(screen.queryByText("Notifica 6")).not.toBeInTheDocument();
+  });
   it("mantiene visibile la richiesta offline senza proporre invii ripetuti", async () => {
     vi.mocked(api.fetchMemberMembership).mockResolvedValue({ current: null, renewal: { ...term2027, status: "payment_pending" }, can_renew: true, renewal_year: 2027, renewal_checkout_available: false, renewal_opens_on: null, is_account_only: true });
     mount({ ...member, status: "expired" });

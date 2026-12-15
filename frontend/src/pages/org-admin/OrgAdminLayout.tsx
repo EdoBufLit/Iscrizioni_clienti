@@ -1,5 +1,6 @@
 import { prefetchDashboardRoute } from "../../lib/apiPrefetch";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSessionRevalidation } from "../../hooks/useSessionRevalidation";
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AuthError,
@@ -263,6 +264,8 @@ function isSidebarItemActive(item: NavLeaf, location: ReturnType<typeof useLocat
 const OrgAdminLayout = () => {
   const [admin, setAdmin] = useState<OrgAdminProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const [notice, setNotice] = useState<{ module: AddOnModule; pulse: number } | null>(null);
   const noticePulse = useRef(0);
@@ -272,6 +275,11 @@ const OrgAdminLayout = () => {
   const location = useLocation();
   const currentLocation = useRef(location);
   currentLocation.current = location;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const profileRequest = useRef(0);
+  const profileLoading = useRef(false);
+  const profileController = useRef<AbortController | null>(null);
   const { capabilities } = useStatePlatformCapabilities();
   const modulesLocked = admin?.organization?.communications_enabled === false;
   const routeModule = moduleForPath(location.pathname);
@@ -304,18 +312,66 @@ const OrgAdminLayout = () => {
     applySeo({ title: "Admin Associazione", description: "Pannello admin associazione ASSO.N.A.M.", noindex: true });
   }, []);
 
+  const loadProfile = useCallback(async (initial: boolean) => {
+    const requestId = ++profileRequest.current;
+    profileLoading.current = true;
+    if (initial) {
+      setLoading(true);
+      setProfileError("");
+    }
+    const controller = new AbortController();
+    profileController.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const profile = await fetchOrgAdminMe(controller.signal);
+      if (requestId !== profileRequest.current) return;
+      setAdmin(profile);
+      setProfileError("");
+    } catch (err) {
+      if (requestId !== profileRequest.current) return;
+      if (err instanceof AuthError) {
+        setAdmin(null);
+        const target = currentLocation.current;
+        navigateRef.current(orgAdminLoginUrl(`${target.pathname}${target.search}${target.hash}`), { replace: true });
+        return;
+      }
+      if (initial) {
+        setAdmin(null);
+        setProfileError(controller.signal.aborted
+          ? "Il profilo non ha risposto in tempo."
+          : err instanceof Error && !(err instanceof TypeError)
+            ? err.message
+            : "Profilo temporaneamente non disponibile.");
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (requestId === profileRequest.current) {
+        profileLoading.current = false;
+        setLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    fetchOrgAdminMe()
-      .then(setAdmin)
-      .catch((err) => {
-        if (err instanceof AuthError) {
-          const target = currentLocation.current;
-          navigate(orgAdminLoginUrl(`${target.pathname}${target.search}${target.hash}`), { replace: true });
-        }
-      })
-      .finally(() => setLoading(false));
-    fetchVersion().then(setVer).catch(() => {});
-  }, [navigate]);
+    void loadProfile(true);
+  }, [loadProfile, profileAttempt]);
+
+  useEffect(() => () => {
+    profileRequest.current += 1;
+    profileController.current?.abort();
+  }, []);
+
+  useSessionRevalidation(() => {
+    if (!profileLoading.current) void loadProfile(false);
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetchVersion()
+      .then((info) => { if (active) setVer(info); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleLogout = async () => {
     await orgAdminLogout();
@@ -575,7 +631,19 @@ const OrgAdminLayout = () => {
                   )}
                 </aside>
               )}
-              {lockedRoute ? null : loading && routeModule ? <Skeleton className="m-4 h-10 w-44" /> : <Outlet />}
+              {profileError ? (
+                <div className="surface m-4 p-4" role="alert">
+                  <p>{profileError}</p>
+                  <button type="button" className="btn-secondary mt-3" disabled={loading} onClick={() => {
+                    setLoading(true);
+                    setProfileAttempt((attempt) => attempt + 1);
+                  }}>Riprova</button>
+                </div>
+              ) : lockedRoute ? null : loading && routeModule ? <Skeleton className="m-4 h-10 w-44" /> : (
+                <Suspense fallback={<Skeleton className="m-4 h-28" />}>
+                  <Outlet />
+                </Suspense>
+              )}
             </main>
           </div>
         </div>

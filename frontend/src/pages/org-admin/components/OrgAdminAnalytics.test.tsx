@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fetchOrgAdminAttendanceLeaderboard, fetchOrgAdminMembershipTrend, fetchOrgAdminMetrics } from "../../../lib/api";
 import { AttendanceLeaderboard, MembershipSnapshot, MembershipTrend } from "./OrgAdminAnalytics";
+import { invalidateSwrCache, withSwrCache } from "../../../lib/swrCache";
 
 vi.mock("../../../lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../lib/api")>(),
@@ -14,13 +15,39 @@ vi.mock("../../../lib/api", async (importOriginal) => ({
 const trend = vi.mocked(fetchOrgAdminMembershipTrend);
 const attendance = vi.mocked(fetchOrgAdminAttendanceLeaderboard);
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  invalidateSwrCache();
+});
+
+it("replaces a stale snapshot when the real SWR refresh publishes", async () => {
+  const metrics = (count: number) => ({
+    members_count: count, active_members_count: count, cards_total: 12, cards_used: 0, cards_remaining: 12,
+    pending_requests_count: 0, documents_pending_review: 0, documents_rejected: 0,
+  });
+  const original = await vi.importActual<typeof import("../../../lib/api")>("../../../lib/api");
+  await withSwrCache("org-admin:metrics", 0, async () => metrics(11));
+  let respond!: (response: Response) => void;
+  const fetchMetrics = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve; }));
+  vi.stubGlobal("fetch", fetchMetrics);
+  vi.mocked(fetchOrgAdminMetrics).mockImplementation(original.fetchOrgAdminMetrics);
+  try {
+    render(<MemoryRouter><MembershipSnapshot /></MemoryRouter>);
+    const snapshot = screen.getByRole("region", { name: "Situazione attuale del tesseramento" });
+    expect(snapshot).toHaveTextContent("Soci attivi11");
+    await waitFor(() => expect(fetchMetrics).toHaveBeenCalledOnce());
+    respond(new Response(JSON.stringify(metrics(22))));
+    await waitFor(() => expect(snapshot).toHaveTextContent("Soci attivi22"));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 it("shows only the two operational counts and distinguishes zero stock from unavailable data", async () => {
-  vi.mocked(fetchOrgAdminMetrics).mockResolvedValue({
+  vi.mocked(fetchOrgAdminMetrics).mockImplementation(() => withSwrCache("org-admin:metrics", 30_000, async () => ({
     members_count: 21, active_members_count: null, cards_total: 12, cards_used: 12, cards_remaining: 0,
     pending_requests_count: 9, documents_pending_review: 5, documents_rejected: 3,
-  });
+  })));
   render(<MemoryRouter><MembershipSnapshot /></MemoryRouter>);
   const snapshot = screen.getByRole("region", { name: "Situazione attuale del tesseramento" });
   await waitFor(() => expect(snapshot).toHaveAttribute("aria-busy", "false"));

@@ -46,6 +46,7 @@ export default function OrgAdminIncassi() {
   const initialYear = Number.isInteger(requestedYear) && requestedYear >= 2000 && requestedYear <= 2200 ? requestedYear : new Date().getFullYear();
   const [state, setState] = useState<ReceiptStatus | "">("");
   const [query, setQuery] = useState("");
+  const lastRequestedQuery = useRef(query);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draftState, setDraftState] = useState<ReceiptStatus | "">("");
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
@@ -95,7 +96,8 @@ export default function OrgAdminIncassi() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    const timer = window.setTimeout(() => {
+    const request = () => {
+      lastRequestedQuery.current = query;
       void fetchReceipts(
         { state, q: query.trim(), limit: PAGE_SIZE, offset: page * PAGE_SIZE },
         controller.signal,
@@ -126,7 +128,9 @@ export default function OrgAdminIncassi() {
           if (!controller.signal.aborted && current === listGeneration.current)
             setLoading(false);
         });
-    }, 200);
+    };
+    const timer = lastRequestedQuery.current === query ? undefined : window.setTimeout(request, 200);
+    if (timer === undefined) request();
     return () => {
       controller.abort();
       window.clearTimeout(timer);

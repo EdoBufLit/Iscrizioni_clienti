@@ -41,13 +41,11 @@ URL salvati:
 
 - `/uploads/org/{org_id}/wallet/...`
 
-## Serving static `/uploads`
+## Pubblicazione dei file in `/uploads`
 
-FastAPI ora espone direttamente:
+Il proxy applicativo deve inoltrare `/uploads/` a FastAPI con il percorso originale. L'applicazione pubblica i file nei percorsi consentiti per Wallet, comunicazioni e video di affiliazione e applica le intestazioni di protezione agli SVG. La directory `settings.UPLOAD_DIR` ospita anche file riservati. L'esempio `ops/nginx/assonam-uploads-static.conf.example` è ritirato.
 
-- `/uploads/*` -> `settings.UPLOAD_DIR`
-
-In produzione con Nginx e' consigliato servire i file statici direttamente da Nginx (vedi snippet in `ops/nginx/assonam-uploads-static.conf.example`).
+Prima di intervenire sul server, verificare gli include e il blocco effettivo con `nginx -T` in una sessione operativa autorizzata. In staging verificare instradamento, 200 per gli asset pubblici, 404 per un file riservato sintetico e intestazioni SVG attraverso proxy e cache. Controllare eventuali regole di cache preesistenti per `/uploads/` prima di approvare una modifica.
 
 ## Golden Age (oasi-2)
 

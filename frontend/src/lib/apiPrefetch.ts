@@ -14,6 +14,10 @@ export function prefetchDashboardRoute(path: string): void {
   else if (pathname === "/dashboard/prenotazioni") requests = [fetchMemberBookings(), import("../pages/dashboard/DashboardBookings")];
   else if (pathname === "/dashboard/profilo") requests = [import("../pages/dashboard/DashboardProfile")];
   else if (pathname === "/org-admin") requests = [import("../pages/org-admin/OrgAdminDashboard")];
+  else if (pathname === "/org-admin/presenze") requests = [import("../pages/org-admin/OrgAdminAttendance")];
+  else if (pathname === "/super-admin/associazioni") requests = [import("../pages/super-admin/SuperAdminOrganizations")];
+  else if (pathname === "/super-admin/soci") requests = [import("../pages/super-admin/SuperAdminMemberDetail")];
+  else if (pathname === "/super-admin/affiliazioni") requests = [import("../pages/super-admin/SuperAdminAffiliations")];
   else if (pathname === "/org-admin/soci") requests = [fetchOrgAdminMembershipSettings(), fetchOrgAdminMembers({ status: "active", order: "joined_at_desc", limit: 25, offset: 0 }), import("../pages/org-admin/OrgAdminMembers")];
   else if (pathname === "/org-admin/quote") requests = [fetchOrgAdminMembershipSettings(), fetchOrgAdminQuotes({ year: Math.max(FIRST_QUOTE_REMINDER_YEAR, romeYear()), limit: 25, offset: 0 }), import("../pages/org-admin/OrgAdminQuote")];
   else if (pathname === "/org-admin/prenotazioni") requests = [import("../pages/org-admin/OrgAdminBookings")];

@@ -185,7 +185,7 @@ from app.services.booking_rooms import (
     get_room_for_org_admin,
     get_room_table_for_org_admin,
     list_room_tables_for_org_admin,
-    list_rooms_for_org_admin,
+    list_room_summaries,
     resolve_assignment_targets,
     room_map_payload,
     serialize_room,
@@ -8644,12 +8644,12 @@ def list_org_admin_rooms(
     if not admin:
         raise HTTPException(status_code=401, detail="Not authenticated")
     ensure_forms_module_enabled(admin.organization)
-    rooms = list_rooms_for_org_admin(
+    rooms = list_room_summaries(
         db,
         association_id=admin.org_id,
         include_inactive=include_inactive,
     )
-    return {"items": [serialize_room(room) for room in rooms], "total": len(rooms)}
+    return {"items": rooms, "total": len(rooms)}
 
 
 @router.post("/rooms", status_code=201)
@@ -9084,6 +9084,7 @@ def org_admin_bookings_agenda_day(
     limit: int | None = Query(default=None, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    queue: Literal["pending", "managed"] | None = None,
 ):
     admin = _get_current_org_admin(request, db)
     if not admin:
@@ -9098,6 +9099,7 @@ def org_admin_bookings_agenda_day(
         form_id=form_id,
         limit=limit,
         offset=offset,
+        queue=queue,
     )
 
 

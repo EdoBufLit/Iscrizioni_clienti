@@ -144,13 +144,13 @@ const DashboardHome = () => {
   const [renewalMessage, setRenewalMessage] = useState<string | null>(null);
   const [renewalError, setRenewalError] = useState<string | null>(null);
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState<MemberAreaNotification[]>(() => readCachedApi<{ items: MemberAreaNotification[] }>("member:notifications:?limit=5")?.items ?? []);
+  const [notifications, setNotifications] = useState<MemberAreaNotification[]>(() => readCachedApi<{ items: MemberAreaNotification[] }>("member:notifications:?limit=20")?.items ?? []);
 
   useEffect(() => subscribeApiCache(key => {
     if (key === "member:membership") {
       const cached = readCachedApi<MemberMembershipResponse>(key);
       if (cached) setMembership(cached);
-    } else if (key === "member:notifications:?limit=5") {
+    } else if (key === "member:notifications:?limit=20") {
       const cached = readCachedApi<{ items: MemberAreaNotification[] }>(key);
       if (cached) setNotifications(cached.items);
     }
@@ -174,7 +174,7 @@ const DashboardHome = () => {
     if (offline) return;
     const generation = ++notificationsRequest.current;
     try {
-      const payload = await fetchMemberNotifications({ limit: 5 });
+      const payload = await fetchMemberNotifications({ limit: 20 });
       if (generation !== notificationsRequest.current) return;
       setNotifications(payload.items);
       setNotificationsError(null);
@@ -350,7 +350,7 @@ const DashboardHome = () => {
             <section className="surface member-home__notifications" aria-labelledby="member-notifications-title">
               <h2 id="member-notifications-title">Comunicazioni</h2>
               {notificationsError ? <p className="member-home__error" role="alert">{notificationsError}</p> : null}
-              {notifications.map(notification => (
+              {notifications.slice(0, 5).map(notification => (
                 <article key={notification.id}>
                   <div className="member-home__notification-heading">
                     <h3>{notification.title}</h3>

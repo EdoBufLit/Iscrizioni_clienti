@@ -26,11 +26,28 @@ afterEach(() => vi.useRealTimers());
 
 it("paginates by 25 and still allows payment registration after card issuance", async () => {
   render(<MemoryRouter><OrgAdminQuote /></MemoryRouter>);
+  expect(mocks.quotes).toHaveBeenCalledOnce();
   await screen.findByText("Anna Rossi");
   expect(mocks.quotes).toHaveBeenCalledWith(expect.objectContaining({ limit: 25, offset: 0 }));
   expect(screen.getByRole("button", { name: "Registra pagamento" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Successiva" }));
+  expect(mocks.quotes).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25 }));
   await waitFor(() => expect(mocks.quotes).toHaveBeenCalledWith(expect.objectContaining({ limit: 25, offset: 25 })));
+});
+
+it("debounces typing but starts the first request immediately", async () => {
+  vi.useFakeTimers();
+  render(<MemoryRouter><OrgAdminQuote /></MemoryRouter>);
+  expect(mocks.quotes).toHaveBeenCalledOnce();
+  await act(async () => {});
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "A" } });
+  fireEvent.change(search, { target: { value: "Anna" } });
+  await act(() => vi.advanceTimersByTimeAsync(249));
+  expect(mocks.quotes).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(mocks.quotes).toHaveBeenCalledTimes(2);
+  expect(mocks.quotes).toHaveBeenLastCalledWith(expect.objectContaining({ q: "Anna", offset: 0 }));
 });
 
 it("does not offer renewals, payments or reminders while still in 2026", async () => {
