@@ -52,7 +52,6 @@ jobs:
       APP_ENV: test
       SECRET_KEY: test-secret-key-for-qa-ci-not-production
       BASE_URL: http://localhost:8000
-      FRONTEND_URL: http://localhost:8000
       UPLOAD_DIR: data/uploads
       SUMUP_CREDENTIALS_ENCRYPTION_KEY: test-sumup-encryption-key-32-bytes
       AFFILIAZIONE_ENABLED: "true"

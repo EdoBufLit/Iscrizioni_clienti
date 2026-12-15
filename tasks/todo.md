@@ -7581,3 +7581,4 @@ Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Co
 - [x] Rendere deterministici i test card/wallet su runner Linux (font bundled e tolleranza antialiasing wordmark).
 - [x] Rimuovere `cache: pip` da `test-backend`/`test-postgres` (post-step falliva con `--no-cache-dir`).
 - [x] Verifiche locali: 33 test mirati backend, 730/730 frontend, YAML e 21 script bash validi; preparare nuovo commit e nuovo monitoraggio CI.
+- [x] Seconda pipeline (run `49613380833`): frontend e PostgreSQL verdi, 2 test `test_public_signup_meta` falliti per `FRONTEND_URL` CI diverso dal fallback atteso; rimosso `FRONTEND_URL` dal job `test-backend`, nuovo commit da pubblicare e monitorare.
