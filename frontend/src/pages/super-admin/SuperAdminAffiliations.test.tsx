@@ -262,7 +262,7 @@ it("apre l'anteprima del documento, richiede il motivo per rifiutare e approva e
   });
   Object.defineProperty(URL, "createObjectURL", { writable: true, value: vi.fn(() => "blob:preview") });
   Object.defineProperty(URL, "revokeObjectURL", { writable: true, value: vi.fn() });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new Blob(["image"], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("image", { headers: { "Content-Type": "image/png" } })));
 
   renderAffiliations();
   fireEvent.click(await screen.findByRole("button", { name: "Apri pratica Associazione di prova" }));

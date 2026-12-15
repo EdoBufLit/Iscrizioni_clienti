@@ -2,9 +2,10 @@
 
 import io
 import re
+from pathlib import Path
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
@@ -61,6 +62,8 @@ def test_png_long_names_and_club_names_stay_inside_card(slug, brand_mark, monkey
             drawn_text.append((xy, text, self.textbbox(xy, text, font=kwargs["font"])))
         return original(self, xy, text, *args, **kwargs)
 
+    font_path = Path(__file__).resolve().parents[1] / "frontend" / "public" / "card-art" / "geist.ttf"
+    monkeypatch.setattr(card_image, "_load_font", lambda size, bold=False: ImageFont.truetype(font_path, size))
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", record_text)
     card_image.generate_card_image_bytes(**member_data(slug, brand_mark, long_text=True))
 

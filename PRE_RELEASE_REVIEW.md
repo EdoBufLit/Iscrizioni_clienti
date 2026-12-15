@@ -435,3 +435,20 @@ Tutte le verifiche seguenti sono state eseguite via SSH sul server Hetzner con a
 **GO per il push del commit di rilascio su `Main` e l'avvio della pipeline**, con deploy consentito solo se i tre job di test (`test-frontend`, `test-backend`, `test-postgres`) risultano verdi. Il push e il deploy non sono stati eseguiti e richiedono autorizzazione esplicita.
 
 Motivazione: i problemi residui della revisione precedente sono stati risolti o verificati — U13 corretto e testato, S03 implementato e validato staticamente, S01 verificato in produzione senza alias statici su `/uploads/` (pubblico 200, privato 404 non cacheato), commit/immagine di produzione identificati (`85cabf5`, digest `sha256:4c7d8c...`), backup PostgreSQL creato e ripristinato con successo in ambiente effimero (87 tabelle, metadati coerenti), tutti i 16 skip locali verificati su PostgreSQL/Linux isolati (53/53 + 4/4), 57 file candidati senza segreti/artefatti QA e rollback disponibile con immagine precedente locale, digest e backup. Restano solo gate operativi successivi al push: prima esecuzione GitHub Actions, smoke autenticato su staging e canary post-deploy.
+
+## Prima esecuzione pipeline e correzioni di portabilità (15 dicembre 2026)
+
+Il push del commit di rilascio `629fa1b` su `Main` ha avviato il workflow `Deploy to Hetzner` (run GitHub `49609855679`). I tre job di test sono partiti in parallelo; `build-images` e `deploy` sono stati correttamente saltati perché i test non erano verdi. La pipeline non ha modificato la produzione (`HEAD` prod rimasto `85cabf57cd32c50868c0175d4e20687d7eb2ef2c`, health 200).
+
+Fallimenti rilevati dai log GitHub e correzioni applicate:
+
+- **test-frontend** (1 test fallito su 730): `SuperAdminAffiliations.test.tsx` costruiva `new Response(new Blob(...))`; su Node 20/jsdom il `Blob` non espone `.stream()`. Sostituito con `new Response("image", ...)`. Test mirato: 6/6 passati; suite completa locale 730/730.
+- **test-backend** (7 test falliti su 1547, 12 saltati):
+  - 4 fallimenti da `frontend/dist` assente nel job backend (`test_public_signup_meta` x2 e `test_legacy_admin_login_is_not_mounted` / `test_legacy_password_only_admin_login_is_not_mounted`, 404 invece di 405). Il job ora installa Node 20, esegue `npm ci` e `npm run build` prima di `pytest`, così i test SPA usano la build reale come in locale/produzione.
+  - 2 fallimenti in `test_golden_age_card_rendering` per font di sistema diversi sul runner (DejaVu vs Arial/default); il test ora usa il font bundled `frontend/public/card-art/geist.ttf`, rendendo deterministica la verifica di fit.
+  - 1 fallimento in `test_google_wallet_artwork` per antialiasing FreeType leggermente diverso nella sola fascia wordmark; il confronto con l'anteprima ora ammette differenze solo nella fascia wordmark entro l'1% dei pixel, mantenendo identiche emblema e sfondo.
+- **test-postgres**: i 53 test sono passati (0 skip, 0 failure) in 91,89 s; il job è fallito nel post-step `Set up Python` perché `cache: pip` non trovava `/home/runner/.cache/pip` usando `--no-cache-dir`. Rimosso `cache: pip` da `test-backend` e `test-postgres`.
+
+Verifica locale dopo le correzioni: 33 test backend mirati passati (inclusi workflow e pagine pubbliche), `test_deploy_workflow.py` e `test_spa_static_files.py` verdi, YAML valido, 21 script workflow con sintassi bash valida, suite frontend 730/730 passata. Un test non correlato (`test_audit_registry::test_legacy_integration_context...`) è fallito una volta nella suite completa locale ed è passato al rerun isolato; la seconda esecuzione CI resta il gate definitivo.
+
+I file corretti sono stati aggiunti in un nuovo commit locale da pubblicare su `Main` per rieseguire i tre job di test prima di build/deploy.

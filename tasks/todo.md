@@ -7572,3 +7572,12 @@ Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Co
 ### Revisione della preparazione operativa
 
 - S01, backup/restore, test PostgreSQL/Linux isolati e verifica rollback superati; produzione non modificata, nessun push/deploy. Pipeline GitHub da eseguire dopo autorizzazione; smoke autenticato e canary post-deploy restano operativi. Dettagli in `PRE_RELEASE_REVIEW.md`.
+
+### Correzione pipeline dopo il primo deploy
+
+- [x] Push del commit `629fa1b` su `Main`: pipeline 49609855679 avviata; `build-images`/`deploy` saltati per test non verdi, produzione invariata.
+- [x] Correggere test frontend Node 20 (`Response` senza `Blob` jsdom).
+- [x] Costruire `frontend/dist` nel job `test-backend` per i test delle pagine SPA.
+- [x] Rendere deterministici i test card/wallet su runner Linux (font bundled e tolleranza antialiasing wordmark).
+- [x] Rimuovere `cache: pip` da `test-backend`/`test-postgres` (post-step falliva con `--no-cache-dir`).
+- [x] Verifiche locali: 33 test mirati backend, 730/730 frontend, YAML e 21 script bash validi; preparare nuovo commit e nuovo monitoraggio CI.
