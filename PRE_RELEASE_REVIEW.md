@@ -454,3 +454,17 @@ Verifica locale dopo le correzioni: 33 test backend mirati passati (inclusi work
 I file corretti sono stati aggiunti nel commit `33460c2`, pubblicato su `Main`. La seconda esecuzione (run `49613380833`) ha visto `test-frontend`, `test-postgres` e i passi di build backend verdi; `test-backend` ha fallito solo i 2 test `test_public_signup_meta` perché il workflow impostava `FRONTEND_URL=http://localhost:8000`, mentre i test verificano il fallback `http://testserver` quando `FRONTEND_URL` non è configurato (come in locale). Rimossa `FRONTEND_URL` dall'ambiente del job `test-backend`; `build-images`/`deploy` nuovamente saltati, produzione invariata.
 
 Durante il terzo run è emerso un rischio del path-filter: i commit di sola correzione CI (`33460c2`, `6599d1a`) non toccavano i percorsi `app_runtime`, quindi anche con test verdi non avrebbero costruito una nuova immagine contenente le modifiche di `629fa1b`; il run è stato annullato prima di un deploy senza nuova immagine. Aggiunti `.github/workflows/deploy-hetzner.yml` e `.dockerignore` al filtro `app_runtime` e pubblicato un nuovo commit: il cambiamento del workflow stesso forza la build dell'immagine dallo snapshot corrente (che include tutte le modifiche di Fase 1–2) prima del deploy.
+
+## Rilascio completato (15 dicembre 2026)
+
+- Commit distribuito: `0db5718f5cf7f35d29088e08502ba0b66e232ef8` su `Main` (include `629fa1b`, `33460c2`, `6599d1a` e `0db5718`).
+- Pipeline GitHub Actions `49617224076`: **success**. `test-frontend`, `test-backend`, `test-postgres`, `build-images` e `deploy` tutti verdi; i tre job di test sono terminati prima di build e deploy. La build dell'immagine runtime è stata eseguita perché il workflow modificato rientra nel filtro `app_runtime`.
+- Produzione post-deploy (verifica SSH read-only):
+  - `git rev-parse HEAD` = `0db5718f5cf7f35d29088e08502ba0b66e232ef8`, branch `Main`, worktree pulito;
+  - `APP_RUNTIME_IMAGE=ghcr.io/edobuflit/assonam-app-runtime:0db5718f5cf7f35d29088e08502ba0b66e232ef8`, digest `sha256:afd7959ea2151d2f06e327ea8bb97051ef0b2e171e00eb6bc39702d09a01973e`, `GIT_SHA` allineato, `BUILD_TIME=2026-12-15T18:45:45Z`;
+  - tutti i servizi dell'app runtime (web e worker) healthy, web healthy/0 restart, tutti i worker con 0 restart;
+  - `/health` HTTP 200 `{"status":"ok","db":true}`, home HTTPS 200 con asset `/assets/index-B_Yjv4UE.js` e `/assets/index-BDAVgsNO.css` (stessi hash della build locale, entry 200);
+  - `alembic current` = `20261206_01_comm_drafts (head)`, nessuna migrazione nuova applicata;
+  - smoke S01 post-deploy: 0 direttive statiche `/uploads/` in Nginx, upload pubblico 200, upload privato 404; pagina iscrizione pubblica 200 con `<title>Iscriviti ora...` e `og:image` iniettati;
+  - backup pre-release ancora presente; disco 65% (13 GB liberi), inode 19%; immagine precedente `85cabf5` e digest conservati per rollback.
+- [Pipeline di rilascio](https://github.com/EdoBufLit/Iscrizioni_clienti/actions/runs/49617224076).

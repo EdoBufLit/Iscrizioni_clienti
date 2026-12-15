@@ -7583,3 +7583,8 @@ Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Co
 - [x] Verifiche locali: 33 test mirati backend, 730/730 frontend, YAML e 21 script bash validi; preparare nuovo commit e nuovo monitoraggio CI.
 - [x] Seconda pipeline (run `49613380833`): frontend e PostgreSQL verdi, 2 test `test_public_signup_meta` falliti per `FRONTEND_URL` CI diverso dal fallback atteso; rimosso `FRONTEND_URL` dal job `test-backend`, nuovo commit da pubblicare e monitorare.
 - [x] Terzo run annullato prima del deploy: rilevato che i commit di fix CI non attivavano `app_runtime`; aggiunti workflow e `.dockerignore` al filtro `app_runtime` per forzare build dell'immagine dallo snapshot corrente.
+- [x] Pipeline finale `49617224076` verde e deploy completato su `0db5718`: immagine `assonam-app-runtime:0db5718f5cf7f35d29088e08502ba0b66e232ef8` (digest `sha256:afd7959ea2151d2f06e327ea8bb97051ef0b2e171e00eb6bc39702d09a01973e`), servizi healthy/0 restart, health 200, S01 e meta iscrizione verificati, alembic invariato, backup conservato; disco 65%, inode 19%.
+
+### Review del rilascio
+
+- Deploy delle Fasi 1–2 completato con pipeline GitHub Actions verde e verifica post-deploy read-only. `PRE_RELEASE_REVIEW.md` aggiornato con commit, run, digest, evidenze e stato rollback. Backup `/opt/assonam/backups/before-phase1-2-release-20261215T170102Z.dump` disponibile.
