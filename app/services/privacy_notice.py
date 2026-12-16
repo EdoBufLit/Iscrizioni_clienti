@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.time_utils import utcnow_naive
 from app.models import Member
 
 
@@ -27,7 +28,7 @@ def record_privacy_notice_acknowledgement(
 ) -> None:
     """Record association and platform notice evidence without conflating consent."""
 
-    member.accepted_privacy_at = accepted_at or datetime.utcnow()
+    member.accepted_privacy_at = accepted_at or utcnow_naive()
     member.accepted_privacy_version = association_privacy_version
     member.accepted_privacy_notice_version = PRIVACY_NOTICE_VERSION
     member.accepted_privacy_notice_sha256 = PRIVACY_NOTICE_SHA256

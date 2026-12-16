@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 import enum
 import uuid
 from .db import Base
+from .time_utils import utcnow_naive
 
 
 def utcnow_aware() -> datetime:
@@ -405,8 +406,8 @@ class Organization(Base):
     )
 
     created_by_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
+    updated_at = Column(DateTime, default=utcnow_naive, onupdate=utcnow_naive)
 
     numbering_scope = relationship(
         "NumberingScope",
@@ -574,12 +575,12 @@ class NumberingScope(Base):
         Boolean, nullable=False, default=False, server_default=sa.false(), index=True
     )
     owner_org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organizations = relationship(
@@ -608,7 +609,7 @@ class OperationLog(Base):
     __tablename__ = "operation_logs"
 
     id = Column(Integer, primary_key=True, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
     actor_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
     actor_member_id = Column(Integer, ForeignKey("members.id"), nullable=True)
     org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True, index=True)
@@ -687,8 +688,8 @@ class WhatsAppSession(Base):
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
 
@@ -762,8 +763,8 @@ class WhatsAppConnection(Base):
     connected_at = Column(DateTime, nullable=True)
     last_event_at = Column(DateTime, nullable=True)
     last_healthcheck_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     organization = relationship(
         "Organization",
@@ -795,8 +796,8 @@ class WhatsAppChat(Base):
     last_message_text = Column(Text, nullable=True)
     last_message_at = Column(DateTime, nullable=True, index=True)
     unread_count = Column(Integer, nullable=False, default=0, server_default="0")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     organization = relationship(
         "Organization",
@@ -854,8 +855,8 @@ class WhatsAppMessage(Base):
     delivered_at = Column(DateTime, nullable=True)
     read_at = Column(DateTime, nullable=True)
     failed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     organization = relationship(
         "Organization",
@@ -894,7 +895,7 @@ class StripeWebhookEvent(Base):
     event_id = Column(String, nullable=False, unique=True, index=True)
     event_type = Column(String, nullable=False, index=True)
     livemode = Column(Boolean, nullable=False, default=False, server_default="false")
-    processed_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    processed_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
 
 class RechargeRequest(Base):
@@ -909,7 +910,7 @@ class RechargeRequest(Base):
     requested_year = Column(
         Integer,
         nullable=False,
-        default=lambda: datetime.utcnow().year,
+        default=lambda: utcnow_naive().year,
     )
     notes = Column(Text, nullable=True)
     status = Column(String, nullable=False, default="new", server_default="new")
@@ -961,12 +962,12 @@ class RechargeRequest(Base):
         nullable=True,
     )
     super_admin_notified_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
         server_default=sa.func.now(),
     )
 
@@ -1040,7 +1041,7 @@ class RechargeRequestAccountingEvent(Base):
     created_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
+        default=utcnow_naive,
         server_default=sa.func.now(),
         index=True,
     )
@@ -1063,7 +1064,7 @@ class AdminUser(Base):
         Integer, ForeignKey("organizations.id"), nullable=True
     )  # Null for super_admin
     is_active = Column(Boolean, default=True, nullable=False, server_default="1")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
     deleted_at = Column(DateTime, nullable=True)
 
     organization = relationship(
@@ -1141,7 +1142,7 @@ class OrganizationSharedDocument(Base):
     size_bytes = Column(Integer, nullable=True)
     sha256 = Column(String, nullable=True)
     uploaded_by_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
 
     uploaded_by_admin = relationship(
         "AdminUser",
@@ -1163,7 +1164,7 @@ class OrganizationSharedDocumentAssignment(Base):
         Integer, ForeignKey("organization_shared_documents.id"), nullable=False, index=True
     )
     association_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     document = relationship(
         "OrganizationSharedDocument",
@@ -1196,12 +1197,12 @@ class AccountingFolder(Base):
     sort_order = Column(Integer, nullable=False, default=0, server_default="0")
     is_active = Column(Boolean, nullable=False, default=True, server_default="true")
     is_default = Column(Boolean, nullable=False, default=False, server_default="false")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1226,12 +1227,12 @@ class AccountingCategory(Base):
     is_system = Column(Boolean, nullable=False, default=False, server_default="false")
     sort_order = Column(Integer, nullable=False, default=0, server_default="0")
     is_active = Column(Boolean, nullable=False, default=True, server_default="true")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1275,12 +1276,12 @@ class AccountingDocument(Base):
         nullable=True,
         index=True,
     )
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1338,7 +1339,7 @@ class AccountingShareLink(Base):
     expires_at = Column(DateTime, nullable=True, index=True)
     created_by_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
     revoked_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     document = relationship(
         "AccountingDocument",
@@ -1363,7 +1364,7 @@ class AffiliateCommunicationDraft(Base):
     audience = Column(String(16), nullable=False)
     organization_ids = Column(GENERIC_JSON_TYPE, nullable=False, default=list)
     revision = Column(Integer, nullable=False, default=1)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     __mapper_args__ = {"version_id_col": revision}
 
@@ -1381,7 +1382,7 @@ class AffiliateCommunication(Base):
     request_fingerprint = Column(String(64), nullable=False)
     created_by_admin_id = Column(Integer, ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True)
     created_by_email = Column(String, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     recipient_count = Column(Integer, nullable=False, default=0)
     email_count = Column(Integer, nullable=False, default=0)
     notification_count = Column(Integer, nullable=False, default=0)
@@ -1406,7 +1407,7 @@ class AffiliateCommunicationRead(Base):
 
     communication_id = Column(Integer, ForeignKey("affiliate_communications.id", ondelete="CASCADE"), primary_key=True)
     admin_user_id = Column(Integer, ForeignKey("admin_users.id", ondelete="CASCADE"), primary_key=True)
-    read_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    read_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
 
 class AffiliateCommunicationWhatsApp(Base):
@@ -1427,12 +1428,12 @@ class AffiliateCommunicationWhatsApp(Base):
     content_sid = Column(String(34), nullable=True)
     status = Column(String(16), nullable=False, default="queued", server_default="queued")
     attempts = Column(Integer, nullable=False, default=0, server_default="0")
-    next_attempt_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=sa.func.now())
+    next_attempt_at = Column(DateTime, nullable=False, default=utcnow_naive, server_default=sa.func.now())
     last_error = Column(String(80), nullable=True)
     provider_message_id = Column(String(34), nullable=True)
     accepted_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=sa.func.now())
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=sa.func.now())
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, server_default=sa.func.now())
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, server_default=sa.func.now())
 
 
 class OrgAdminNotification(Base):
@@ -1447,7 +1448,7 @@ class OrgAdminNotification(Base):
     href = Column(String, nullable=False)
     is_read = Column(Boolean, nullable=False, default=False, server_default="false", index=True)
     read_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     communication_id = Column(
         Integer, ForeignKey("affiliate_communications.id", ondelete="SET NULL"),
         nullable=True, index=True,
@@ -1550,12 +1551,12 @@ class EmailTemplate(Base):
         Boolean, nullable=False, default=True, server_default="true", index=True
     )
     created_by_user_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1621,7 +1622,7 @@ class EmailCampaign(Base):
     selected_member_ids_json = Column(Text, nullable=True)
     status = Column(String, nullable=False, default="draft", server_default="draft", index=True)
     created_by_user_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     scheduled_at = Column(DateTime, nullable=True)
     sent_at = Column(DateTime, nullable=True)
 
@@ -1656,7 +1657,7 @@ class EmailCampaignRecipient(Base):
     provider_message_id = Column(Text, nullable=True)
     delivery_status = Column(String, nullable=True, index=True)
     error_message = Column(Text, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     sent_at = Column(DateTime, nullable=True)
 
     campaign = relationship(
@@ -1684,12 +1685,12 @@ class EmailBuilderAsset(Base):
     size_bytes = Column(Integer, nullable=False, default=0, server_default="0")
     storage_path = Column(Text, nullable=False)
     public_url = Column(Text, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1719,12 +1720,12 @@ class WhatsAppAutomation(Base):
         Boolean, nullable=False, default=True, server_default="true", index=True
     )
     created_by_user_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1839,12 +1840,12 @@ class Form(Base):
     )
     survey_post_event_message_template = Column(Text, nullable=True)
     created_by_user_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -1925,7 +1926,7 @@ class FormSubmission(Base):
     form_id = Column(Integer, ForeignKey("forms.id"), nullable=False, index=True)
     association_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
     submitted_by_user_id = Column(Integer, ForeignKey("members.id"), nullable=True, index=True)
-    submitted_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    submitted_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     status = Column(String, nullable=False, default="new", server_default="new", index=True)
     payload_json = Column(GENERIC_JSON_TYPE, nullable=False, default=dict)
     reviewed_at = Column(DateTime, nullable=True)
@@ -1970,8 +1971,8 @@ class Booking(Base):
     notes = Column(Text, nullable=True)
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True, index=True)
     table_id = Column(Integer, ForeignKey("room_tables.id"), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
     confirmed_at = Column(DateTime, nullable=True)
     cancelled_at = Column(DateTime, nullable=True)
     customer_note = Column(Text, nullable=True)
@@ -2028,7 +2029,7 @@ class BookingEvent(Base):
     booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=False, index=True)
     event_type = Column(String, nullable=False, index=True)
     payload_json = Column(GENERIC_JSON_TYPE, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     created_by_user_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True, index=True)
 
     booking = relationship(
@@ -2052,7 +2053,7 @@ class BookingActionToken(Base):
     token_hash = Column(String, nullable=False, unique=True, index=True)
     expires_at = Column(DateTime, nullable=False, index=True)
     used_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
 
     booking = relationship(
         "Booking",
@@ -2074,8 +2075,8 @@ class BookingEventSeries(Base):
     is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
     is_default = Column(Boolean, nullable=False, default=False, server_default="false", index=True)
     is_closed = Column(Boolean, nullable=False, default=False, server_default="false", index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     organization = relationship(
         "Organization",
@@ -2103,7 +2104,7 @@ class BookingEventTimeSlot(Base):
     start_time = Column(String, nullable=False, index=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
     sort_order = Column(Integer, nullable=False, default=0, server_default="0", index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
 
     series = relationship(
         "BookingEventSeries",
@@ -2119,12 +2120,12 @@ class Room(Base):
     association_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
     name = Column(String, nullable=False)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -2166,12 +2167,12 @@ class RoomTable(Base):
         server_default="false",
         index=True,
     )
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     updated_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
     )
 
     organization = relationship(
@@ -2203,7 +2204,7 @@ class CardBatch(Base):
     numbering_scope_id = Column(
         Integer, ForeignKey("numbering_scopes.id"), nullable=True, index=True
     )
-    year = Column(Integer, nullable=False, default=lambda: datetime.utcnow().year)
+    year = Column(Integer, nullable=False, default=lambda: utcnow_naive().year)
     # Affects new allocations only. Existing cards and durable holds retain
     # their original year; the stock/order year remains historical.
     issuance_year = Column(Integer, nullable=True)
@@ -2213,7 +2214,7 @@ class CardBatch(Base):
     is_enabled = Column(Boolean, default=True, nullable=False, server_default=sa.true())
     notes = Column(Text, nullable=True)
     released_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     organization = relationship("Organization", back_populates="batches")
     numbering_scope = relationship(
@@ -2242,7 +2243,7 @@ class MemberAccount(Base):
     password_hash = Column(String, nullable=True)
     preferred_member_id = Column(Integer, nullable=True)
     auth_version = Column(Integer, nullable=False, default=1, server_default="1")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     members = relationship("Member", back_populates="account", passive_deletes=True)
 
 
@@ -2635,8 +2636,8 @@ class MemberContactChange(Base):
     confirmed_at = Column(DateTime, nullable=True)
     cancelled_at = Column(DateTime, nullable=True)
     requested_ip_hash = Column(String(length=64), nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     member = relationship("Member", back_populates="contact_changes")
     organization = relationship("Organization", foreign_keys=[org_id])
@@ -2697,7 +2698,7 @@ class IntegrationApiKey(Base):
     key_hash = Column(String, nullable=False, index=True)
     scopes = Column(JSON, nullable=False, default=list)
     is_active = Column(Boolean, default=True, nullable=False, server_default="1")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
     last_used_at = Column(DateTime, nullable=True)
     last_used_ip = Column(String, nullable=True)
     last_used_user_agent = Column(String, nullable=True)
@@ -2717,9 +2718,9 @@ class IngestRateLimit(Base):
     client_ip = Column(String, nullable=False, index=True)
     window_started_at = Column(DateTime, nullable=False)
     request_count = Column(Integer, nullable=False, default=1)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
     updated_at = Column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+        DateTime, default=utcnow_naive, onupdate=utcnow_naive, nullable=False
     )
 
     __table_args__ = (
@@ -2738,7 +2739,7 @@ class MemberDocument(Base):
     mime_type = Column(String)
     size_bytes = Column(Integer)
     sha256 = Column(String)
-    uploaded_at = Column(DateTime, default=datetime.utcnow)
+    uploaded_at = Column(DateTime, default=utcnow_naive)
 
     # Using String for SQLite compatibility to avoid Enum lookup issues with manual migration
     status = Column(String, default=DocStatus.PENDING.value)
@@ -2777,7 +2778,7 @@ class AttendanceStation(Base):
     created_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
+        default=utcnow_naive,
         server_default=sa.func.now(),
     )
     paired_at = Column(DateTime, nullable=True)
@@ -2839,7 +2840,7 @@ class MemberAttendance(Base):
     checked_in_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow,
+        default=utcnow_naive,
         server_default=sa.func.now(),
         index=True,
     )
@@ -2883,7 +2884,7 @@ class MemberPayment(Base):
     method = Column(String, nullable=False)  # cash | bank_transfer | other
     paid_at = Column(DateTime, nullable=False)
     notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     member = relationship("Member", back_populates="payments")
     organization = relationship("Organization")
@@ -3044,7 +3045,7 @@ class MemberImportBatch(Base):
     imported_rows = Column(Integer, nullable=False, default=0, server_default="0")
     activation_mode = Column(String(length=24), nullable=True)
     commit_policy = Column(String(length=24), nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     committed_at = Column(DateTime, nullable=True)
     rolled_back_at = Column(DateTime, nullable=True)
 
@@ -3084,7 +3085,7 @@ class MemberImportRow(Base):
         nullable=True,
         index=True,
     )
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     batch = relationship("MemberImportBatch", back_populates="rows")
     member = relationship("Member", foreign_keys=[member_id])
@@ -3106,7 +3107,7 @@ class Token(Base):
     account_auth_version = Column(Integer, nullable=True)
     expires_at = Column(DateTime)
     used_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     member = relationship("Member", back_populates="tokens")
 
@@ -3122,7 +3123,7 @@ class CardMovement(Base):
     delta = Column(Integer, nullable=False)
     reason = Column(String, nullable=False)
     paid_ref = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     organization = relationship("Organization")
     member = relationship("Member")
@@ -3137,7 +3138,7 @@ class OrgAdminToken(Base):
     token_hash = Column(String, index=True)
     expires_at = Column(DateTime)
     used_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     admin = relationship("AdminUser")
 
@@ -3150,8 +3151,8 @@ class OrgAdminSession(Base):
     token_hash = Column(String, nullable=False, unique=True, index=True)
     expires_at = Column(DateTime, nullable=False, index=True)
     revoked_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    last_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    last_seen_at = Column(DateTime, nullable=False, default=utcnow_naive)
     user_agent = Column(String(512), nullable=True)
     ip_hash = Column(String(64), nullable=True)
     mfa_verified_at = Column(DateTime, nullable=True, index=True)
@@ -3184,9 +3185,9 @@ class AdminMfaFactor(Base):
     status = Column(String, nullable=False, default="pending", server_default="pending", index=True)
     secret_encrypted = Column(Text, nullable=False)
     last_used_timestep = Column(Integer, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     activated_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     admin = relationship("AdminUser", foreign_keys=[admin_id])
 
@@ -3198,7 +3199,7 @@ class AdminRecoveryCode(Base):
     admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=False, index=True)
     code_hash = Column(String(64), nullable=False, index=True)
     used_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     admin = relationship("AdminUser", foreign_keys=[admin_id])
 
@@ -3213,8 +3214,8 @@ class SuperAdminSession(Base):
     id = Column(Integer, primary_key=True, index=True)
     admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=False, index=True)
     token_hash = Column(String(64), nullable=False, unique=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    last_seen_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    last_seen_at = Column(DateTime, nullable=False, default=utcnow_naive)
     idle_expires_at = Column(DateTime, nullable=False, index=True)
     absolute_expires_at = Column(DateTime, nullable=False, index=True)
     revoked_at = Column(DateTime, nullable=True, index=True)
@@ -3236,7 +3237,7 @@ class AdminAuthChallenge(Base):
     attempts = Column(Integer, nullable=False, default=0, server_default="0")
     max_attempts = Column(Integer, nullable=False, default=5, server_default="5")
     consumed_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     admin = relationship("AdminUser", foreign_keys=[admin_id])
 
@@ -3253,7 +3254,7 @@ class OnboardingTour(Base):
     started_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     skipped_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     __table_args__ = (
         UniqueConstraint("user_id", "role", "tour_key", name="uix_user_role_tour"),
@@ -3343,11 +3344,11 @@ class AffiliationApplication(Base):
         Integer, ForeignKey("admin_users.id", name="fk_affiliations_pending_org_admin"), nullable=True
     )
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
     updated_at = Column(
         DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
         nullable=False,
     )
 
@@ -3408,7 +3409,7 @@ class Referral(Base):
         server_default=ReferralStatus.PENDING.value,
         index=True,
     )
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
     approved_at = Column(DateTime, nullable=True)
     rewarded_at = Column(DateTime, nullable=True)
     reward_code = Column(String, nullable=True)
@@ -3449,11 +3450,11 @@ class AffiliationPerson(Base):
     email = Column(String, nullable=True)
     phone = Column(String, nullable=True)
     fiscal_code = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
     updated_at = Column(
         DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_naive,
+        onupdate=utcnow_naive,
         nullable=False,
     )
 
@@ -3495,7 +3496,7 @@ class AffiliationDocument(Base):
     replaces_document_id = Column(
         Integer, ForeignKey("affiliation_documents.id"), nullable=True
     )
-    uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    uploaded_at = Column(DateTime, default=utcnow_naive, nullable=False)
 
     application = relationship("AffiliationApplication", back_populates="documents")
 
@@ -3520,7 +3521,7 @@ class AffiliationEvent(Base):
     actor_type = Column(String, nullable=False, default="system", server_default="system")
     actor_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
     payload_json = Column(GENERIC_JSON_TYPE, nullable=False, default=dict)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False, index=True)
 
     application = relationship("AffiliationApplication", back_populates="events")
 
@@ -3550,10 +3551,10 @@ class VideoJob(Base):
     output_rel_path = Column(String, nullable=True)
     error_text = Column(Text, nullable=True)
     payload_json = Column(GENERIC_JSON_TYPE, nullable=False, default=dict)
-    requested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    requested_at = Column(DateTime, default=utcnow_naive, nullable=False)
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
 
     application = relationship("AffiliationApplication", back_populates="video_jobs")
 

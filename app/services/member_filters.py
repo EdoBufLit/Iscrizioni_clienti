@@ -7,6 +7,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import and_, case, or_
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.models import DocStatus, Member, MemberDocument, MemberStatus
 from app.services.member_activity import member_active_filters, member_expired_filters
 from app.services.annual_memberships import annual_membership_expiry_datetime, as_rome_datetime
@@ -58,7 +59,7 @@ def build_org_member_query(
     order: str | None = None,
     now: datetime | None = None,
 ):
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     status_filter = (status or "").strip().lower()
     query = db.query(Member).filter(Member.org_id == org_id)
     if status_filter == "deleted":

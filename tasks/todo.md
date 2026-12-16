@@ -7588,3 +7588,59 @@ Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Co
 ### Review del rilascio
 
 - Deploy delle Fasi 1–2 completato con pipeline GitHub Actions verde e verifica post-deploy read-only. `PRE_RELEASE_REVIEW.md` aggiornato con commit, run, digest, evidenze e stato rollback. Backup `/opt/assonam/backups/before-phase1-2-release-20261215T170102Z.dump` disponibile.
+
+## Fase 3 · Ottimizzazioni backend e database
+
+- [x] Baseline e benchmark SQLite ripetibili per D03–D07 (`scripts/bench_phase3.py`).
+- [x] D03 campagne comunicazioni: proiezione leggera, aggregato SQL destinatari, paginazione opzionale e test.
+- [x] D04 contabilità: contesto temporaneo in blocco, parità centesimi e test di regressione.
+- [x] D05 soci: singolo aggregato documenti, `include_summary` opzionale e test HTTP/diretti.
+- [x] D06 metriche: aggregato KPI unico e verifica PostgreSQL; rimossa variante `EXISTS` correlata lenta.
+- [x] D07 ricerca: streaming suggerimenti senza materializzare tutti gli ID e test memoria.
+- [x] D08 diagnostica PostgreSQL isolata con catalogo indici e EXPLAIN ANALYZE; nessuna migrazione.
+- [x] D09 import/export: query identificativi a blocchi, commit batch, CSV streaming e test.
+- [x] D10 webhook SumUp: rilascio connessione prima del provider e test connessioni attive.
+- [x] D11 immagini: rimozione sfondo Pillow pixel-equivalente e offload threadpool; resto analizzato e rinviato.
+- [x] D12 worker email: ciclo condiviso, log durate per fase e test ordine.
+- [x] Suite complete: backend 1558 passati/16 saltati, frontend 730/107, PostgreSQL 53/53, Linux 4/4, typecheck/build.
+- [x] Documentare in `PHASE_3_REPORT.md` e aggiornare `OPTIMIZATION_PROGRESS.md`.
+- [ ] Eventuale commit/push/deploy Fase 3: non richiesto, lasciato all’autorizzazione dell’utente.
+
+## Fase 4 · Pulizia e qualità repository
+
+- [x] Acquisire baseline Fase 4 (git status/diff, file, dipendenze, bundle, build, warning, Docker/asset).
+- [x] Q02: grafo import frontend/backend, rimozione codice morto dimostrabile e test di copertura attiva.
+- [x] Q03: rimozione dipendenze 3D/GSAP, pulizia Vite e aggiornamento lockfile con misure prima/dopo.
+- [x] Q05: parser temporale WhatsApp condiviso, contratto UTC/Roma, test DST/anno/scadenze e riduzione warning mirata.
+- [x] Q07: lock worker video, `npm ci` Evolution, filtri immagini/script e build Docker pulite con inventari.
+- [x] Q08: rimozione `.tmp`/asset duplicati orfani, sorgente canonica, sync asset in build, ignore e render sintetico.
+- [x] Aggiornare AGENTS.md, README renderer e QA_CHECKLIST per informazioni obsolete.
+- [x] Eseguire suite complete frontend/backend/PostgreSQL/Linux, typecheck, build, `git diff --check` e creare `PHASE_4_REPORT.md` con metriche finali.
+- [x] Valutare preparazione Fasi 3–4 per revisione pre-release; nessun push/deploy/commit senza autorizzazione.
+
+### Review Fase 4
+
+- Q02–Q08 e documentazione completati; 24 file sorgente morti eliminati (5.197 righe), dipendenze 3D/GSAP rimosse, parser temporale unificato, build Docker/CI riproducibili, asset renderer canonici con sync in build. Suite finali verdi: frontend 731/107, backend 1.575/16 saltati, PostgreSQL 53/53, Linux 4/4; build Docker remote e smoke app/renderer riusciti. Warning backend 32.683 → 11.420; nessun filtro. Modifiche locali non committate/pushate/distribuite; Fasi 3–4 pronte per revisione pre-release indipendente. Dettagli in `PHASE_4_REPORT.md`.
+
+## Revisione pre-release indipendente Fasi 3-4 (16 dicembre 2026)
+
+- [x] Acquisire contesto: TECHNICAL_AUDIT, OPTIMIZATION_PROGRESS, PRE_RELEASE_REVIEW, PHASE_3_REPORT, PHASE_4_REPORT, AGENTS.md.
+- [x] Identificare la baseline di produzione via SSH: `0db5718f5cf7f35d29088e08502ba0b66e232ef8`, worktree pulito.
+- [x] Revisionare il diff Fase 3 (D03-D12) riga per riga e verificare le equivalenze semantiche.
+- [x] Revisionare il diff Fase 4 (Q02, Q03, Q05, Q07, Q08) con grafo import, lockfile, Docker e CI.
+- [x] Correggere la regressione bloccante del renderer (loop di rebuild + crescita illimitata cache bundle) con test di regressione riprodotti in rosso.
+- [x] Correggere il difetto latente di `membersCacheKey` senza `include_summary` con test di regressione.
+- [x] Eseguire suite frontend completa, typecheck e build di produzione.
+- [x] Eseguire suite backend completa (10 esecuzioni per caratterizzare il test intermittente).
+- [x] Eseguire la suite PostgreSQL dedicata su database isolato effimero.
+- [x] Costruire le tre immagini Docker da contesto pulito ed eseguire gli smoke di app, worker e renderer.
+- [x] Ripetere i benchmark Fase 3 con `scripts/bench_phase3.py` e `scripts/bench_phase3_io.py`.
+- [x] Verificare la protezione delle Fasi 1-2 con Playwright desktop e mobile.
+- [x] Preparazione operativa: stato produzione, digest, rollback, Nginx, risorse, Alembic, backup e ripristino verificati.
+- [x] Scrivere `PRE_RELEASE_REVIEW_PHASE_3_4.md` e aggiornare `OPTIMIZATION_PROGRESS.md`.
+- [ ] Commit di rilascio, push e deploy (autorizzati solo con giudizio GO e gate CI verdi).
+- [ ] Verifiche post-deploy e `RELEASE_2_DEPLOY_REPORT.md`.
+
+### Review della revisione
+
+Giudizio **GO** condizionato ai tre job di test della pipeline. Tutte le metriche dichiarate dalle Fasi 3 e 4 sono riproducibili; una regressione bloccante introdotta dalla Fase 4 (Q08) e un difetto latente della Fase 3 (D05) sono stati corretti con test di regressione. Suite: frontend 734/734, backend 1.578/1.578, PostgreSQL 53/53, tre immagini Docker costruite, smoke worker/renderer/app superati, Fasi 1-2 preservate. Rischi residui documentati in `PRE_RELEASE_REVIEW_PHASE_3_4.md` §9, fra cui il test intermittente `test_legacy_integration_context_is_resolved_without_changing_the_tenant_boundary` (area non modificata, non corretto per vincolo di perimetro). Fase 5 non avviata.

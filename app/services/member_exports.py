@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import csv
+import io
 from datetime import datetime
 from io import BytesIO
 
-from app.models import Member, Organization
+from sqlalchemy import and_, or_
+
+from app.db import SessionLocal
+from app.models import Member, MemberStatus, Organization
 from app.services.card_identity import DIGITAL_CARD_NAMESPACE, card_namespace, card_number_label
 from app.services.csv_safety import neutralize_csv_formula
+from app.services.member_activity import member_active_filters
 
 
 MEMBER_EXPORT_HEADERS = [
@@ -27,6 +33,52 @@ MEMBER_STATUS_LABELS = {
     "rejected": "Rifiutato",
     "expired": "Scaduto",
 }
+
+
+def iter_members_csv(*, org_id: int, now: datetime, chunk_size: int = 500):
+    """Yield the existing CSV format in bounded chunks with its own session."""
+    session = SessionLocal()
+    try:
+        pending_statuses = [
+            MemberStatus.PENDING_VERIFICATION,
+            MemberStatus.PENDING_DOCS,
+            MemberStatus.PENDING_CARDS,
+        ]
+        query = (
+            session.query(Member)
+            .filter(
+                Member.org_id == org_id,
+                Member.deleted_at.is_(None),
+                or_(
+                    and_(*member_active_filters(now=now)),
+                    Member.status.in_(pending_statuses),
+                ),
+            )
+            .order_by(Member.last_name, Member.first_name)
+            .yield_per(chunk_size)
+        )
+        output = io.StringIO()
+        output.write("\ufeff")
+        writer = csv.writer(output, delimiter=";", lineterminator="\r\n")
+        writer.writerow(MEMBER_EXPORT_HEADERS)
+        yield output.getvalue()
+        output.seek(0)
+        output.truncate(0)
+        for member in query:
+            values = member_export_values(member)
+            values[7] = (
+                member.joined_at.strftime("%Y-%m-%d") if member.joined_at else ""
+            )
+            writer.writerow(values)
+            if output.tell() >= 64 * 1024:
+                yield output.getvalue()
+                output.seek(0)
+                output.truncate(0)
+        remaining = output.getvalue()
+        if remaining:
+            yield remaining
+    finally:
+        session.close()
 
 
 def _export_card_number(member: Member) -> int | str:

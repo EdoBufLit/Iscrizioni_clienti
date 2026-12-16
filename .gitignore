@@ -43,3 +43,15 @@ google-wallet*.json
 data/annual-artwork/
 frontend/src/themes/editions/2027/*.webp
 frontend/src/pages/org-admin/components/cards/annual/artwork/
+# Welcome-video renderer build outputs and generated asset copies.
+video-renderer/**/.cache/
+video-renderer/**/.tmp/
+video-renderer/**/out/
+video-renderer/**/node_modules/
+video-renderer/**/dist/
+video-renderer/services/welcome-video/public/welcome_hud_audio.wav
+video-renderer/services/welcome-video/public/logo-transparent.png
+video-renderer/services/welcome-video/assets/sfx/rise/rise1.mp3
+video-renderer/services/welcome-video/assets/sfx/impact/DSGNBoom-High-quality_FM_radi-Elevenlabs (1).mp3
+video-renderer/services/welcome-video/assets/sfx/whoosh/whoosh1.mp3
+video-renderer/services/welcome-video/assets/sfx/sparkle/sparkle1.mp3

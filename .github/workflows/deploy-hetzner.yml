@@ -183,6 +183,10 @@ jobs:
             echo "::error::Missing scripts/render_evolution_lite_env.py"
             exit 1
           fi
+          if [ ! -f "scripts/patch_evolution_lite.js" ]; then
+            echo "::error::Missing scripts/patch_evolution_lite.js"
+            exit 1
+          fi
           for deploy_file in \
             scripts/prepare_deploy_bundle.py \
             scripts/render_pgloader_load.py \
@@ -221,6 +225,7 @@ jobs:
               - '.github/workflows/deploy-hetzner.yml'
               - 'requirements.txt'
               - 'requirements.lock'
+              - 'alembic.ini'
               - 'init_db.py'
               - 'alembic/**'
               - 'app/**'
@@ -231,17 +236,17 @@ jobs:
               - 'docker-compose.apple-wallet.yml'
             video_worker:
               - 'Dockerfile.affiliation-video-worker'
+              - '.dockerignore'
               - 'docker-compose.yml'
               - 'requirements.txt'
-              - 'app/config.py'
-              - 'app/db.py'
-              - 'app/models_affiliation.py'
-              - 'app/services/affiliation_video.py'
-              - 'app/workers/affiliation_video_worker.py'
+              - 'requirements.lock'
+              - 'app/**'
               - 'video-renderer/**'
             evolution:
+              - '.dockerignore'
               - 'docker-compose.evolution-lite.yml'
               - 'docker/evolution-lite/**'
+              - 'scripts/patch_evolution_lite.js'
 
       - name: Compute image tags
         id: image_vars
@@ -370,6 +375,10 @@ jobs:
           fi
           if [ ! -f "scripts/render_evolution_lite_env.py" ]; then
             echo "::error::Missing scripts/render_evolution_lite_env.py"
+            exit 1
+          fi
+          if [ ! -f "scripts/patch_evolution_lite.js" ]; then
+            echo "::error::Missing scripts/patch_evolution_lite.js"
             exit 1
           fi
           for deploy_file in \

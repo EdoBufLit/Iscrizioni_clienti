@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import hashlib
 import html
 import json
@@ -15,6 +15,12 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.log_redaction import hash_identifier
+from app.time_utils import (
+    as_naive_utc as _as_naive_utc,
+    parse_iso_datetime_utc as _parse_datetime,
+    parse_timestamp_utc as _timestamp_to_datetime,
+    utcnow_naive as utcnow,
+)
 from app.models import (
     Booking,
     BookingEvent,
@@ -52,10 +58,6 @@ logger = logging.getLogger(__name__)
 OUTBOUND_STATUS_QUEUED = "queued"
 OUTBOUND_STATUS_SENDING = "sending"
 OUTBOUND_SENT_STATUSES = ("sent", "delivered", "read")
-
-
-def utcnow() -> datetime:
-    return datetime.utcnow()
 
 
 def get_or_create_connection(db: Session, org: Organization) -> WhatsAppConnection:
@@ -651,12 +653,6 @@ def _last_successful_outbound_at(
         .first()
     )
     return message.sent_at if message is not None else None
-
-
-def _as_naive_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def finalize_outbound_send(
@@ -1665,40 +1661,6 @@ def _extract_message_timestamp(payload: dict[str, Any]) -> datetime | None:
         if parsed is not None:
             return parsed
     return None
-
-
-def _timestamp_to_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
-    if isinstance(value, str):
-        value = value.strip()
-        if not value:
-            return None
-        parsed = _parse_datetime(value)
-        if parsed is not None:
-            return parsed
-        if value.isdigit():
-            value = int(value)
-    if isinstance(value, (int, float)):
-        timestamp = float(value)
-        if timestamp > 10_000_000_000:
-            timestamp = timestamp / 1000.0
-        return datetime.fromtimestamp(timestamp, tz=timezone.utc).replace(tzinfo=None)
-    return None
-
-
-def _parse_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
-    if not isinstance(value, str):
-        return None
-    raw = value.strip()
-    if not raw:
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00")).replace(tzinfo=None)
-    except ValueError:
-        return None
 
 
 def _is_outbound_message(payload: dict[str, Any], *, event_name: str) -> bool:

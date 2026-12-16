@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from app.config import parse_ip_network_allowlist, settings
 from app.log_redaction import redact_for_log
 from app.models import WhatsAppConnection
+from app.time_utils import utcnow_naive
 from app.services.credential_crypto import decrypt_secret, encrypt_secret
 from app.services.whatsapp_evolution import (
     EvolutionApiError,
@@ -342,7 +343,7 @@ class GreenApiProvider:
             phone_number=_extract_green_phone(raw),
             profile_name=_extract_green_profile_name(raw),
             last_error=None if status != "error" else f"Stato Green API: {normalized or 'unknown'}",
-            connected_at=datetime.utcnow() if status == "connected" else None,
+            connected_at=utcnow_naive() if status == "connected" else None,
             raw=raw,
         )
 

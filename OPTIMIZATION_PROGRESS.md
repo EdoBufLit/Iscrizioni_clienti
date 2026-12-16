@@ -166,3 +166,100 @@ Restano preservate le modifiche locali preesistenti a `tests/test_email_flows.py
 - **Super Admin**: in mobile la barra di navigazione orizzontale resta compressa secondo il design esistente; header, shell e protezione dei contenuti sono verificati. Registro, filtro associazioni e dettaglio restano indipendenti con il filtro associazioni disabilitato solo durante il caricamento dell'elenco organizzazioni.
 - **Bundle/CSS**: il motore del tour è rimosso dal percorso inattivo, ma `index.css`/`theme.css` e i CSS di area restano invariati per preservare design e temi annuali. Non è stato eseguito uno split CSS per ruolo oltre agli import già presenti.
 - **Ambiente**: nessun deploy, nessuna modifica a schema o servizi live; non verificati PostgreSQL, CDN, configurazione proxy reale, service worker attivo e PWA offline. La suite backend completa e i test PostgreSQL di concorrenza restano fuori perimetro come nella Fase 1.
+
+---
+
+## Fase 3 · Scalabilità, backend e database (15 dicembre 2026)
+
+Base di partenza: release di produzione `0db5718f5cf7f35d29088e08502ba0b66e232ef8`. Nessun push, deploy, design/framework, riscrittura o Fase 4; nessuna migrazione DDL aggiunta. Dettagli, metriche e piani completi in [`PHASE_3_REPORT.md`](PHASE_3_REPORT.md).
+
+| Rilievo | Esito | Sintesi |
+|---|---|---|
+| D03 Comunicazioni | Completato | Lista campagne leggera con aggregato destinatari e paginazione opzionale; dettaglio completo preservato. 5.000 destinatari: 785 → 4,5 ms, picco 265,7 MB → 0,20 MB |
+| D04 Contabilità | Completato | Allocazioni/pagamenti temporanei caricati in blocco; parità al centesimo verificata. 59 → 7 SELECT |
+| D05 Soci | Completato | Singolo aggregato documenti e `include_summary` omettibile. Fixture diretta 7 → 6/5 SELECT; HTTP 10 → 9/7 |
+| D06 Metriche | Completato | KPI soci in un’unica aggregazione; stock separato. HTTP 10 → 5 SELECT; 107,4 → 9,0 ms su 5.000 soci; PostgreSQL 50k: 151 ms |
+| D07 Ricerca | Completato | Streaming suggerimenti con soli ID pagina; 50k soci: picco 2,53 MB → 0,52 MB, 3 SELECT invariati |
+| D08 PostgreSQL | Diagnosi completata | DB isolato PostgreSQL 16, 99 indici analizzati, 7 indici `ix_*_id` ridondanti rispetto alle PK; nessuna migrazione o rimozione indice |
+| D09 Import/export | Completato con limite XLSX | Query identificativi solo sui valori file, flush unico del lotto, CSV streaming; XLSX resta in memoria e job temp è rinviato. 5.000 righe: commit 13 SELECT; CSV 50k picco ~3,84 MB |
+| D10 Connessioni provider | Completato | Connessione DB rilasciata prima della verifica SumUp; test 30 ms con 0 connessioni attive, idempotenza preservata |
+| D11 Operazioni sincrone | Parziale | Rimozione sfondo Pillow 139,3 → 21,3 ms con pixel identici e threadpool; restano ORM/Stripe sincroni rinviati |
+| D12 Worker email | Misure introdotte | Ciclo condiviso e log durata per fase, ordine invariato; separazione consumatore rinviata per assenza di p95 produttivo |
+
+**Verifiche**: backend completo 1558 passati/16 saltati; frontend 730 passati in 107 file con typecheck e build; PostgreSQL dedicato 53/53 su container effimero; 4 test Linux-specifici 4/4 su container effimero; compileall e `git diff --check` superati.
+
+**Rinvii e limiti**: indici compositi/trigramma da valutare con workload reale; XLSX su file temporaneo/job; prova provider reale e pool; offload completo route async/webhook Stripe; separazione consumatore worker con metriche produttive; ricerche testuali ancora proporzionali ai candidati. Le misure sono sintetiche/locali e non sostituiscono carico di produzione. Modifiche locali non committate né distribuite.
+
+---
+
+## Fase 4 · Pulizia, consolidamento e qualità (15 dicembre 2026)
+
+Base: albero di lavoro con Fasi 1–3 preservate, nessun commit/push/deploy, nessuna Fase 5, nessuna modularizzazione di router/componenti, nessuna modifica funzionale/grafica o migrazione. Dettagli e metriche complete in [`PHASE_4_REPORT.md`](PHASE_4_REPORT.md).
+
+### Baseline acquisita prima delle modifiche
+
+- File tracciati 1.198, file di lavoro 1.205; frontend 354 TS/TSX e 48 CSS; backend 524 file Python (194 in `app/`), 184 test Python; renderer 76 file.
+- Frontend: 19 dipendenze + 13 dev (32 dirette), 676 voci nel lockfile; `node_modules` pulito 426.112.173 byte; bundle `dist` 13.045.810 byte (JS 6.745.663 in 133 file, CSS 719.188); build 29,23 s (Vite 14,11 s); `npm ci` a cache fredda 11,78 s.
+- Backend: 27 requisiti diretti, 69 pacchetti in `requirements.lock`, 70 pacchetti nel venv; suite 1558 passati/16 saltati con 32.683 warning Python 3.12; 5.435 warning citati dall'audit su altro snapshot.
+- Test frontend baseline 730/107 con 102 warning React Router Future Flag, 43 `act` e 148 righe `Warning:`; build con 1 avviso chunk >500 kB e PWA 864,20 KiB.
+- Docker/CI: immagini di produzione esistenti `app-runtime` 134.515.086 byte (9 layer), `affiliation-video-worker` 601.478.314 byte (15 layer), `evolution-api-lite` 184.744.148 byte (16 layer); contesto stimato ~30,65 MB/957 file.
+
+### Interventi completati
+
+| Gruppo | Esito | Evidenza |
+|---|---|---|
+| Q02 codice morto | Eliminati 9 moduli frontend non raggiungibili + 1 test del componente morto, sostituito con test della preview attiva; rimossi 1 servizio backend senza import, router admin non montato, script SQLite legacy e 7 script `verify_*` | Frontend 3.961 righe di produzione e 18 righe di test rimosse; backend 1.236 righe rimosse (15 file Python); typecheck e test mirati verdi |
+| Q03 dipendenze | Rimosse `three`, `@react-three/fiber`, `@react-three/drei`, `gsap` e regola `vendor-gsap` | Dirette 32 → 28; voci lock 676 → 610 (−66); `node_modules` pulito 426,1 → 267,1 MB (−37,3%); `npm ci` 11,78 → 9,33 s; bundle JS sostanzialmente invariato |
+| Q05 date/warning | Consolidati parser Evolution/Sync in `app/time_utils.py`; normalizzazione esplicita UTC/offset/naive/Roma; sostituiti default ORM e chiamate runtime mirate con `utcnow_naive()` | Nuovi test offset, ora legale, cambio anno, scadenza retry; nessun filtro warning; riduzione warning da misurare nella suite finale |
+| Q07 build/CI | Worker video usa `requirements.lock` con hash; Evolution usa `npm ci` con lock upstream e rewrite HTTPS per Baileys; filtri immagini corretti; Dockerfile con copie runtime ristrette | Build Docker remote pulite riuscite; app 122.055.211 byte, worker 592.855.137 byte, Evolution 184.763.765 byte; smoke `/health` 200 e renderer sintetico riuscito |
+| Q08 asset/renderer | Rimossi 7 file `.tmp`, font vuoti e asset orfani; canonical sources in `assets/`; `scripts/sync-assets.cjs` genera copie pubbliche/compatibilità durante build/preview; `.gitignore`/`.dockerignore` aggiornati | 6 copie generate con SHA-256 identico; render sintetico 12,05 s h264/aac 2.570.538 byte con logo statico e audio locale; 1 test dedicato |
+| Documentazione | `AGENTS.md` aggiornato con domini, entry point, comandi, sicurezza e canonicità; README renderer aggiornato | Nessuna nuova documentazione duplicata; `QA_CHECKLIST.md` allineato alla rimozione del router admin |
+
+### Verifiche intermedie
+
+- Frontend dopo Q02/Q03: typecheck superato, 731 test passati in 107 file, build superata (Vite 14,99 s, `dist` 13.038.991 byte, JS 6.745.679 byte).
+- Backend mirato Q02/Q05/Q07/Q08: test deploy/workflow, renderer, sicurezza, MFA, WhatsApp, Phase 3 e sincronizzazione asset verdi.
+- Docker remoto: contesto caricato 23.232.121 byte compressi; build Evolution 227,77 s, video worker 253,66 s, app runtime 196,08 s; inventari app 72/72 pacchetti identici, worker allineato al lock (69 pacchetti), Evolution 989 voci lock/64 top-level identiche; artefatti temporanei rimossi.
+- Verifiche finali complete: frontend 731 passati/107 file con typecheck e build; backend 1.575 passati/16 saltati (229,94 s) con warning 32.683 → 11.420 (−65,1%); PostgreSQL 53/53 (191,07 s); Linux-specifici 4/4; compileall e `git diff --check` superati; smoke Docker `/health` 200 e renderer sintetico riuscito. Working file 1.205 → 1.165; 5.197 righe di codice morte eliminate (24 file sorgente). Dettagli, eliminazioni e valutazione pre-release in [`PHASE_4_REPORT.md`](PHASE_4_REPORT.md).
+
+---
+
+## Revisione pre-release indipendente delle Fasi 3 e 4 (16 dicembre 2026)
+
+Base di confronto: produzione `0db5718f5cf7f35d29088e08502ba0b66e232ef8`, verificata via SSH. Dettagli completi, metriche, checklist e procedura di rollback in [`PRE_RELEASE_REVIEW_PHASE_3_4.md`](PRE_RELEASE_REVIEW_PHASE_3_4.md).
+
+### Esito
+
+**GO**, condizionato ai tre job di test della pipeline (`test-frontend`, `test-backend`, `test-postgres`) verdi.
+
+### Problemi individuati e corretti
+
+| # | Problema | Introduzione | Correzione | Test di regressione |
+|---|---|---|---|---|
+| 1 | Il worker video ricostruiva il renderer a ogni job e la cache bundle Remotion cresceva senza limite (nuova directory per render, nessuna potatura) | Fase 4 · Q08 | `scripts/sync-assets.cjs` salta la copia quando la destinazione è già identica (mtime stabile); `_ensure_renderer_build` persiste il fingerprint **post-build** | `test_ensure_renderer_build_persists_post_build_fingerprint`, `test_sync_assets_is_idempotent_and_preserves_mtimes`, `test_sync_assets_rewrites_a_diverging_copy` (riprodotti in rosso) |
+| 2 | `membersCacheKey` non includeva `include_summary`: due chiamate con filtri identici ma riepilogo diverso avrebbero condiviso la voce di cache | Fase 3 · D05 | La chiave include `include_summary=true` solo quando richiesto; la chiave di default resta identica | `frontend/src/lib/dashboardCacheKeys.test.ts` (3 casi) |
+
+Verifica end-to-end del punto 1 nel container costruito: due render consecutivi con lo stesso seed, `bundleCacheHit` `false` poi **`true`**, stesso fingerprint, **una sola** directory bundle.
+
+### Verifiche eseguite
+
+- Frontend: **734 superati in 108 file**, typecheck exit 0, build exit 0 (PWA 15 voci, 857,58 KiB).
+- Backend: **1.578 superati, 16 saltati, 0 falliti** (229,00 s, 11.420 warning, nessun filtro).
+- PostgreSQL isolata: **53 superati, 0 saltati, 0 falliti** (191,53 s).
+- Docker: 3/3 immagini costruite da contesto pulito — app 122.147.097 B/11 layer, video worker 590.288.185 B/16 layer, Evolution 184.763.755 B/16 layer.
+- Smoke: app runtime `/health` 200, worker `email_sender --once` exit 0, renderer 2 render `status=done` 12,05 s h264/aac 2.565.829 B.
+- Playwright 1366 e 390 px: **0 frame con menu nascosto**, prefetch 20/20, 1 GET profilo/versione, 5 richieste iniziali in Agenda, 1 GET impostazioni, motore del tour differito.
+- Benchmark Fase 3 ripetuti con `scripts/bench_phase3.py` e `scripts/bench_phase3_io.py`: tutti i valori confermano il report di Fase 3.
+- `git diff --check` e `compileall` superati; nessun segreto nei file nuovi o nel diff.
+
+### Preparazione operativa
+
+Produzione pulita a `0db5718f`; 10/10 container healthy con 0 restart; `/health` 200; `alembic current` `20261206_01_comm_drafts (head)`; Nginx con **0 direttive statiche su `/uploads/`**; disco 71%, inode 24%, 12,4 GB di RAM disponibile. Backup PostgreSQL `/opt/assonam/backups/before-phase3-4-release-20261215T221417Z.dump` (186 MB, SHA-256 `b2fbee94…`), ripristino verificato in container effimero (87 tabelle, 73 organizzazioni, 9.240 soci, stesso head Alembic). 13 tag `assonam-app-runtime` disponibili per il rollback; nessuna migrazione da invertire.
+
+### Rischi residui principali
+
+1. `test_legacy_integration_context_is_resolved_without_changing_the_tenant_boundary` fallisce in modo intermittente (~20% delle esecuzioni complete): difetto di isolamento del test in un'area non modificata dalle Fasi 3–4. Non corretto per vincolo di perimetro; contromisura operativa: rilanciare il workflow se il job fallisce solo su quel test.
+2. Il rilascio ridistribuisce anche il container Evolution e il worker video; la sessione WhatsApp è persistita nel volume `evolution_instances`.
+3. 4 test Linux-specifici non rieseguiti in questa revisione.
+4. Restano 247 `datetime.utcnow` in `app/`, XLSX in memoria, nessun nuovo indice (D08), ORM sincroni in route async (D11), ciclo worker seriale (D12).
+5. La Fase 5 non è stata avviata.

@@ -6,6 +6,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.log_redaction import hash_identifier
 from app.models import AdminMfaFactor, AdminRole, AdminUser, Organization, OrgAdminSession
@@ -47,7 +48,7 @@ def create_org_admin_persistent_session(
     *,
     mfa_verified: bool = False,
 ) -> tuple[OrgAdminSession, str]:
-    now = datetime.utcnow()
+    now = utcnow_naive()
     raw_token = generate_token()
     session = OrgAdminSession(
         admin_id=admin.id,
@@ -109,7 +110,7 @@ def revoke_current_org_admin_persistent_session(
     if not session:
         return None
 
-    session.revoked_at = datetime.utcnow()
+    session.revoked_at = utcnow_naive()
     return session
 
 
@@ -136,7 +137,7 @@ def resolve_org_admin_session(
     if not raw_token:
         return None
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     session = (
         db.query(OrgAdminSession)
         .join(AdminUser, AdminUser.id == OrgAdminSession.admin_id)

@@ -5,13 +5,14 @@ This is a production-ready implementation of the ASSONAM welcome video rendering
 ## Setup
 
 ```bash
-npm install
+npm ci
 ```
 
 Note:
 - `ffmpeg` must be in PATH.
 - NVENC available => GPU encoding enabled automatically.
 - SFX folders in `assets/sfx/<category>` must contain at least 1 mp3 each.
+- Canonical assets live in `assets/` (`assets/audio/welcome_hud_audio.wav`, `assets/logo.png`, and the SFX sources). `npm run build` and `npm run preview` run `npm run sync-assets` first to generate the public and compatibility copies used by Remotion; generated copies are ignored by Git.
 
 ## Development
 

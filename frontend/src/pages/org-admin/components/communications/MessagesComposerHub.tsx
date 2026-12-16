@@ -577,7 +577,7 @@ function WizardHero({
   );
 }
 
-function PreviewFrame({
+export function PreviewFrame({
   html,
   device,
   emptyMessage,

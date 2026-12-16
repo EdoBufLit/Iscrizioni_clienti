@@ -8,6 +8,11 @@ from typing import Any
 import requests
 
 from app.config import settings
+from app.time_utils import (
+    parse_iso_datetime_utc as _parse_datetime,
+    parse_timestamp_utc as _parse_timestamp_value,
+    utcnow_naive,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -298,36 +303,6 @@ def _extract_phone_number(payload: Any) -> str | None:
     return None
 
 
-def _parse_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
-    if not isinstance(value, str):
-        return None
-    raw = value.strip()
-    if not raw:
-        return None
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00")).replace(tzinfo=None)
-    except ValueError:
-        return None
-
-
-def _parse_timestamp_value(value: Any) -> datetime | None:
-    parsed = _parse_datetime(value)
-    if parsed is not None:
-        return parsed
-    if isinstance(value, str):
-        stripped = value.strip()
-        if stripped.isdigit():
-            value = int(stripped)
-    if isinstance(value, (int, float)):
-        timestamp = float(value)
-        if timestamp > 10_000_000_000:
-            timestamp = timestamp / 1000.0
-        return datetime.utcfromtimestamp(timestamp)
-    return None
-
-
 def _parse_contact(payload: Any) -> EvolutionContact | None:
     if not isinstance(payload, dict):
         return None
@@ -451,7 +426,7 @@ def parse_connection_snapshot(payload: Any) -> EvolutionConnectionSnapshot:
     profile_name = _extract_profile_name(raw) or _extract_profile_name(instance)
     phone_number = _extract_phone_number(raw) or _extract_phone_number(instance)
     status = resolve_connection_status(raw_state, has_qr=bool(qrcode), last_error=last_error)
-    connected_at = datetime.utcnow() if status == "connected" else None
+    connected_at = utcnow_naive() if status == "connected" else None
     return EvolutionConnectionSnapshot(
         raw_state=raw_state.lower(),
         status=status,

@@ -127,6 +127,60 @@ def test_renderer_source_fingerprint_is_stable_non_security_checksum(tmp_path):
     assert len(first) == 40
 
 
+def test_ensure_renderer_build_persists_post_build_fingerprint(monkeypatch, tmp_path):
+    """A build that regenerates fingerprinted inputs must not force a rebuild.
+
+    `npm run build` runs scripts/sync-assets.cjs, which writes copies under
+    `public/` and the SFX directories. Those paths are fingerprinted, so storing
+    the pre-build fingerprint would make every following job rebuild and would
+    defeat the Remotion bundle cache.
+    """
+    renderer_dir = tmp_path / "renderer"
+    src_dir = renderer_dir / "src"
+    src_dir.mkdir(parents=True)
+    (renderer_dir / "package.json").write_text('{"scripts":{"build":"node sync"}}', encoding="utf-8")
+    (src_dir / "renderHud.ts").write_text("export const value = 1;", encoding="utf-8")
+    pre_build_fingerprint = affiliation_video_service._compute_renderer_source_fingerprint(
+        renderer_dir
+    )
+
+    def fake_build(command, cwd=None, capture_output=None, text=None, **kwargs):
+        assert command[1:] == ["run", "build"]
+        public_dir = renderer_dir / "public"
+        public_dir.mkdir(parents=True, exist_ok=True)
+        (public_dir / "logo-transparent.png").write_bytes(b"generated-logo")
+        render_script = renderer_dir / "dist" / "renderHud.cjs"
+        render_script.parent.mkdir(parents=True, exist_ok=True)
+        render_script.write_text("// built", encoding="utf-8")
+        return subprocess.CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(affiliation_video_service.subprocess, "run", fake_build)
+
+    render_script = affiliation_video_service._ensure_renderer_build(renderer_dir)
+
+    assert render_script.exists()
+    meta = affiliation_video_service._read_renderer_build_meta(
+        renderer_dir / affiliation_video_service._RENDER_BUILD_META_RELATIVE
+    )
+    assert meta is not None
+    post_build_fingerprint = affiliation_video_service._compute_renderer_source_fingerprint(
+        renderer_dir
+    )
+    assert post_build_fingerprint != pre_build_fingerprint
+    assert meta["source_fingerprint"] == post_build_fingerprint
+
+    build_calls: list[list[str]] = []
+
+    def counting_build(command, cwd=None, capture_output=None, text=None, **kwargs):
+        build_calls.append(command)
+        return fake_build(command, cwd=cwd, capture_output=capture_output, text=text, **kwargs)
+
+    monkeypatch.setattr(affiliation_video_service.subprocess, "run", counting_build)
+    affiliation_video_service._ensure_renderer_build(renderer_dir)
+
+    assert build_calls == []
+
+
 def test_process_video_job_rejects_renderer_output_outside_allowed_directories(
     monkeypatch,
     tmp_path,

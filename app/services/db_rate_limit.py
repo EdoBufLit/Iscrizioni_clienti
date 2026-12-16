@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.models import IngestRateLimit
 
 
@@ -52,7 +53,7 @@ def _now_for_dialect(dialect_name: str, now: datetime | None) -> datetime:
         return now
     if dialect_name == "postgresql":
         return datetime.now(timezone.utc)
-    return datetime.utcnow()
+    return utcnow_naive()
 
 
 def _as_utc_aware(value: datetime) -> datetime:

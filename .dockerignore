@@ -41,7 +41,10 @@ marketing/
 *.png
 !app/static/**/*.png
 !frontend/public/**/*.png
+!video-renderer/services/welcome-video/assets/**/*.png
 *.mp4
 video-renderer/**/.cache/
 video-renderer/**/.tmp/
 video-renderer/**/out/
+video-renderer/**/node_modules/
+video-renderer/**/dist/

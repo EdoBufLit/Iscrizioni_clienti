@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, or_
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.time_utils import utcnow_naive
 from app.models import Member, MemberStatus
 from app.services.annual_memberships import as_rome_datetime
 from app.services.member_membership import is_member_membership_expired
@@ -35,7 +36,7 @@ def _normalize_member_status(status: object) -> str:
 
 
 def get_member_inactive_reason(member: Member | None, now: datetime | None = None) -> str:
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     if member is None:
         return MEMBER_INACTIVE_REASON_DELETED
 
@@ -100,7 +101,7 @@ def _has_rolling_annual_validity() -> ColumnElement[bool]:
 
 
 def member_active_filters(now: datetime | None = None) -> tuple[ColumnElement[bool], ...]:
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     local_today = as_rome_datetime(current_time).date()
     database_current_time = (
         current_time
@@ -128,7 +129,7 @@ def member_active_filters(now: datetime | None = None) -> tuple[ColumnElement[bo
 
 
 def member_expired_filters(now: datetime | None = None) -> tuple[ColumnElement[bool], ...]:
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     local_today = as_rome_datetime(current_time).date()
     database_current_time = (
         current_time

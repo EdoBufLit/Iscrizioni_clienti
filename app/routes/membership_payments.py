@@ -799,8 +799,14 @@ def handle_sumup_webhook(
     if not org:
         return {"ok": True, "ignored": True}
 
-    # Provider I/O precedes domain/payment locks; the state updater reloads
-    # under those locks and cannot regress a concurrent paid confirmation.
+    # Release the pooled connection before provider I/O, then reload and lock
+    # payment/domain state in update_payment_state_from_sumup. This preserves
+    # provider-before-lock ordering while avoiding occupied DB connections
+    # during a slow provider call.
+    payment_id = payment.id
+    db.expunge(payment)
+    db.expunge(org)
+    db.rollback()
     verified_payload = verify_sumup_checkout(org, payment)
     fulfillment = update_payment_state_from_sumup(
         db=db,
@@ -809,11 +815,20 @@ def handle_sumup_webhook(
         verified_payload=verified_payload,
         request=request,
     )
-    log_sumup_webhook_event(db=db, payment=payment, payload=payload, request=request)
+    updated_payment = (
+        db.query(MembershipPayment)
+        .filter(MembershipPayment.id == payment_id)
+        .populate_existing()
+        .one()
+    )
+    log_sumup_webhook_event(
+        db=db, payment=updated_payment, payload=payload, request=request
+    )
+    payment_status = updated_payment.status
     db.commit()
     return {
         "ok": True,
-        "payment_id": payment.id,
-        "payment_status": payment.status,
+        "payment_id": payment_id,
+        "payment_status": payment_status,
         "fulfilled": fulfillment.issued_card,
     }

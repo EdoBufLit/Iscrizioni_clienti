@@ -15,6 +15,7 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.models import (
     AdminUser,
@@ -168,7 +169,7 @@ def _normalize_row(raw: dict[str, str], *, org: Organization) -> tuple[dict, lis
         except ValueError as exc:
             errors.append(_row_error("joined_at", "invalid", str(exc)))
     else:
-        payload["joined_at"] = datetime.utcnow().date().isoformat()
+        payload["joined_at"] = utcnow_naive().date().isoformat()
 
     raw_membership_type = (payload["membership_type"] or "annual").strip().lower()
     if raw_membership_type not in {"annual", "temporary"}:
@@ -238,55 +239,46 @@ def parse_member_import(
     if missing:
         raise MemberImportError("Il CSV deve contenere almeno le colonne nome e cognome")
 
-    source_rows = list(reader)
-    if len(source_rows) > MAX_IMPORT_ROWS:
-        raise MemberImportError("Il CSV supera il limite di 5.000 righe")
-    if not source_rows:
-        raise MemberImportError("Il CSV non contiene righe da importare")
-
-    existing_emails = {
-        str(value).strip().lower()
-        for (value,) in db.query(Member.email)
-        .filter(
-            Member.org_id == organization.id,
-            Member.deleted_at.is_(None),
-            Member.email.isnot(None),
-        )
-        .all()
-        if value
-    }
-    existing_fiscal_codes = {
-        str(value).strip().upper()
-        for (value,) in db.query(Member.fiscal_code)
-        .filter(
-            Member.org_id == organization.id,
-            Member.deleted_at.is_(None),
-            Member.fiscal_code.isnot(None),
-        )
-        .all()
-        if value
-    }
-    seen_emails: set[str] = set()
-    seen_fiscal_codes: set[str] = set()
-
-    batch = MemberImportBatch(
-        org_id=organization.id,
-        created_by_admin_id=admin.id,
-        file_sha256=hashlib.sha256(content).hexdigest(),
-        delimiter=delimiter,
-        status="previewed",
-        total_rows=len(source_rows),
-    )
-    db.add(batch)
-    db.flush()
-
-    valid_count = 0
-    for row_number, raw in enumerate(source_rows, start=2):
+    prepared_rows: list[tuple[int, dict, list[dict], str]] = []
+    for row_number, raw in enumerate(reader, start=2):
+        if len(prepared_rows) >= MAX_IMPORT_ROWS:
+            raise MemberImportError("Il CSV supera il limite di 5.000 righe")
         canonical_raw = {
             canonical: raw.get(original, "")
             for original, canonical in mapped_headers.items()
         }
         payload, errors = _normalize_row(canonical_raw, org=organization)
+        row_json = json.dumps(canonical_raw, sort_keys=True, ensure_ascii=False)
+        prepared_rows.append(
+            (
+                row_number,
+                payload,
+                errors,
+                hashlib.sha256(row_json.encode("utf-8")).hexdigest(),
+            )
+        )
+    if not prepared_rows:
+        raise MemberImportError("Il CSV non contiene righe da importare")
+
+    file_emails = {
+        str(payload.get("email") or "").strip().lower()
+        for _, payload, _, _ in prepared_rows
+    }
+    file_fiscal_codes = {
+        str(payload.get("fiscal_code") or "").strip().upper()
+        for _, payload, _, _ in prepared_rows
+    }
+    file_emails.discard("")
+    file_fiscal_codes.discard("")
+    existing_emails, existing_fiscal_codes = _existing_member_identifiers(
+        db,
+        org_id=organization.id,
+        emails=file_emails,
+        fiscal_codes=file_fiscal_codes,
+    )
+    seen_emails: set[str] = set()
+    seen_fiscal_codes: set[str] = set()
+    for _, payload, errors, _ in prepared_rows:
         email = str(payload.get("email") or "").lower()
         fiscal_code = str(payload.get("fiscal_code") or "").upper()
         if email:
@@ -302,24 +294,82 @@ def parse_member_import(
                 errors.append(_row_error("fiscal_code", "duplicate_existing", "Codice fiscale già presente nell'associazione"))
             seen_fiscal_codes.add(fiscal_code)
 
+    batch = MemberImportBatch(
+        org_id=organization.id,
+        created_by_admin_id=admin.id,
+        file_sha256=hashlib.sha256(content).hexdigest(),
+        delimiter=delimiter,
+        status="previewed",
+        total_rows=len(prepared_rows),
+    )
+    db.add(batch)
+    db.flush()
+
+    valid_count = 0
+    for row_number, payload, errors, row_sha256 in prepared_rows:
         status = "invalid" if errors else "valid"
         if status == "valid":
             valid_count += 1
-        row_json = json.dumps(canonical_raw, sort_keys=True, ensure_ascii=False)
         db.add(
             MemberImportRow(
                 batch_id=batch.id,
                 row_number=row_number,
                 payload_encrypted=_encrypt_payload(payload),
-                row_sha256=hashlib.sha256(row_json.encode("utf-8")).hexdigest(),
+                row_sha256=row_sha256,
                 errors_json=errors,
                 status=status,
             )
         )
     batch.valid_rows = valid_count
-    batch.error_rows = len(source_rows) - valid_count
+    batch.error_rows = len(prepared_rows) - valid_count
     db.flush()
     return batch
+
+
+def _existing_member_identifiers(
+    db: Session,
+    *,
+    org_id: int,
+    emails: set[str],
+    fiscal_codes: set[str],
+    chunk_size: int = 500,
+) -> tuple[set[str], set[str]]:
+    """Read only identifiers present in the import file, in bounded chunks."""
+    existing_emails: set[str] = set()
+    existing_fiscal_codes: set[str] = set()
+    ordered_emails = sorted(emails)
+    for start in range(0, len(ordered_emails), chunk_size):
+        chunk = ordered_emails[start:start + chunk_size]
+        rows = (
+            db.query(func.lower(func.trim(Member.email)))
+            .filter(
+                Member.org_id == org_id,
+                Member.deleted_at.is_(None),
+                Member.email.isnot(None),
+                func.lower(func.trim(Member.email)).in_(chunk),
+            )
+            .all()
+        )
+        existing_emails.update(
+            str(value).strip().lower() for (value,) in rows if value
+        )
+    ordered_fiscal_codes = sorted(fiscal_codes)
+    for start in range(0, len(ordered_fiscal_codes), chunk_size):
+        chunk = ordered_fiscal_codes[start:start + chunk_size]
+        rows = (
+            db.query(func.upper(func.trim(Member.fiscal_code)))
+            .filter(
+                Member.org_id == org_id,
+                Member.deleted_at.is_(None),
+                Member.fiscal_code.isnot(None),
+                func.upper(func.trim(Member.fiscal_code)).in_(chunk),
+            )
+            .all()
+        )
+        existing_fiscal_codes.update(
+            str(value).strip().upper() for (value,) in rows if value
+        )
+    return existing_emails, existing_fiscal_codes
 
 
 def serialize_import_batch(
@@ -427,7 +477,8 @@ def commit_member_import(
     if policy == "all_or_nothing" and batch.error_rows:
         raise MemberImportError("Correggi tutte le righe non valide oppure scegli Solo righe valide")
     organization = batch.organization
-    rows = [row for row in batch.rows if row.status == "valid"]
+    all_rows = list(batch.rows)
+    rows = [row for row in all_rows if row.status == "valid"]
     if not rows:
         raise MemberImportError("Non ci sono righe valide da importare")
     if activation_mode == "active":
@@ -442,24 +493,37 @@ def commit_member_import(
     if not _claim_member_import_batch(db, batch=batch):
         return batch.imported_rows
 
-    now = datetime.utcnow()
+    row_data = [(row, _decrypt_payload(row.payload_encrypted)) for row in rows]
+    existing_emails, existing_fiscal_codes = _existing_member_identifiers(
+        db,
+        org_id=organization.id,
+        emails={
+            str(data.get("email") or "").lower()
+            for _, data in row_data
+            if data.get("email")
+        },
+        fiscal_codes={
+            str(data.get("fiscal_code") or "").upper()
+            for _, data in row_data
+            if data.get("fiscal_code")
+        },
+    )
+    now = utcnow_naive()
     created = 0
-    for row in rows:
-        data = _decrypt_payload(row.payload_encrypted)
+    prepared_members = []
+    for row, data in row_data:
         email = data.get("email") or None
         fiscal_code = data.get("fiscal_code") or None
-        if email and db.query(Member.id).filter(
-            Member.org_id == organization.id,
-            Member.deleted_at.is_(None),
-            func.lower(Member.email) == str(email).lower(),
-        ).first():
+        email_key = str(email).lower() if email else None
+        fiscal_key = str(fiscal_code).upper() if fiscal_code else None
+        if email_key and email_key in existing_emails:
             raise MemberImportError(f"Riga {row.row_number}: email già presente; genera una nuova anteprima")
-        if fiscal_code and db.query(Member.id).filter(
-            Member.org_id == organization.id,
-            Member.deleted_at.is_(None),
-            func.upper(Member.fiscal_code) == str(fiscal_code).upper(),
-        ).first():
+        if fiscal_key and fiscal_key in existing_fiscal_codes:
             raise MemberImportError(f"Riga {row.row_number}: codice fiscale già presente; genera una nuova anteprima")
+        if email_key:
+            existing_emails.add(email_key)
+        if fiscal_key:
+            existing_fiscal_codes.add(fiscal_key)
 
         joined_at = datetime.combine(date.fromisoformat(data["joined_at"]), datetime.min.time())
         member = Member(
@@ -480,8 +544,6 @@ def commit_member_import(
             member.decision_at = now
             member.decision_by_admin_id = admin.id
             member.decision_notes = "Approvazione esplicita durante importazione CSV"
-        db.add(member)
-        db.flush()
         apply_membership_defaults(
             member=member,
             org=organization,
@@ -489,6 +551,11 @@ def commit_member_import(
             reference_time=joined_at,
             membership_fee_snapshot=data.get("membership_fee_snapshot"),
         )
+        db.add(member)
+        prepared_members.append((row, data, member))
+    # Insert the whole valid batch in one flush instead of flushing per row.
+    db.flush()
+    for row, data, member in prepared_members:
         if activation_mode == "active":
             fulfillment = maybe_fulfill_member_card(
                 db=db,
@@ -505,7 +572,7 @@ def commit_member_import(
         row.payload_encrypted = _encrypt_payload({})
         created += 1
 
-    for invalid_row in (row for row in batch.rows if row.status == "invalid"):
+    for invalid_row in (row for row in all_rows if row.status == "invalid"):
         invalid_row.status = "skipped"
         invalid_row.payload_encrypted = _encrypt_payload({})
     batch.status = "committed"
@@ -566,7 +633,7 @@ def rollback_member_import(db: Session, *, batch: MemberImportBatch) -> int:
     for member in members:
         db.delete(member)
     batch.status = "rolled_back"
-    batch.rolled_back_at = datetime.utcnow()
+    batch.rolled_back_at = utcnow_naive()
     db.flush()
     return count
 

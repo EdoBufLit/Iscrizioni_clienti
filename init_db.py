@@ -19,6 +19,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 
+from app.time_utils import utcnow_naive
 from app.db import Base, SessionLocal, engine
 import app.models
 import app.models_affiliation_telegram
@@ -356,7 +357,7 @@ def _run_legacy_table_bootstrap() -> None:
                            updated_at = COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)
                     """
                 ),
-                {"current_year": datetime.utcnow().year},
+                {"current_year": utcnow_naive().year},
             )
 
     if "numbering_scopes" not in inspect(engine).get_table_names():
@@ -1156,7 +1157,7 @@ def _run_legacy_column_migrations() -> None:
                  WHERE year IS NULL
                 """
             ),
-            {"current_year": datetime.utcnow().year},
+            {"current_year": utcnow_naive().year},
         )
         is_enabled_type = _column_type_name(conn, "card_batches", "is_enabled")
         if "bool" in is_enabled_type:
@@ -1398,7 +1399,7 @@ def _seed_database() -> None:
             batch = CardBatch(
                 org_id=org.id,
                 numbering_scope_id=org.numbering_scope_id,
-                year=datetime.utcnow().year,
+                year=utcnow_naive().year,
                 start_no=100,
                 end_no=200,
                 next_no=100,

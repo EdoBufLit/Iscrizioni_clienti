@@ -125,15 +125,19 @@ def _missing_surname_match(terms: list[str], name_words: list[str], local_part: 
     return False
 
 
-def is_similar_member(search: str, first_name: str | None, last_name: str | None, email: str | None) -> bool:
-    search = search.lower()
+def _is_similar_member_normalized(
+    search: str,
+    terms: list[str],
+    first_name: str | None,
+    last_name: str | None,
+    email: str | None,
+) -> bool:
     email = (email or "").strip().lower()
     if _one_typo(search, email):
         return True
     if "@" in search:
         # Compare the whole address, never only a shared email provider.
         return False
-    terms = search.split()
     name_words = f"{first_name or ''} {last_name or ''}".lower().split()
     if _words_match(terms, name_words):
         return True
@@ -147,6 +151,13 @@ def is_similar_member(search: str, first_name: str | None, last_name: str | None
         _word_cost(search, word) <= 1
         for word in [local_part, *re.split(r"[._+\-]", local_part)]
         if word
+    )
+
+
+def is_similar_member(search: str, first_name: str | None, last_name: str | None, email: str | None) -> bool:
+    search = search.lower()
+    return _is_similar_member_normalized(
+        search, search.split(), first_name, last_name, email
     )
 
 
@@ -184,8 +195,16 @@ def _iter_similar_member_ids(query: Query, search: str):
             .with_entities(Member.id, Member.first_name, Member.last_name, Member.email)
             .yield_per(500)
         )
+        search_lower = search.lower()
+        search_terms = search_lower.split()
         for candidate in candidates:
-            if is_similar_member(search, candidate.first_name, candidate.last_name, candidate.email):
+            if _is_similar_member_normalized(
+                search_lower,
+                search_terms,
+                candidate.first_name,
+                candidate.last_name,
+                candidate.email,
+            ):
                 yield candidate.id
 
 
@@ -205,12 +224,19 @@ def search_member_page(query: Query, search: str, *, limit: int, offset: int) ->
 
     exact_query = query.filter(_exact_match(search))
     exact_total = exact_query.order_by(None).count()
-    similar_ids = list(_iter_similar_member_ids(query, search))
 
     members = exact_query.offset(offset).limit(limit).all() if offset < exact_total else []
     similar_offset = max(0, offset - exact_total)
-    page_ids = similar_ids[similar_offset:similar_offset + max(0, limit - len(members))]
+    needed = max(0, limit - len(members))
+    page_ids: list[int] = []
+    similar_total = 0
+    page_end = similar_offset + needed
+    # Stream suggestions to count the total without retaining all candidate IDs.
+    for member_id in _iter_similar_member_ids(query, search):
+        if similar_offset <= similar_total < page_end:
+            page_ids.append(member_id)
+        similar_total += 1
     if page_ids:
         # Limit the IN clause to a single page even for a very large result set.
         members.extend(query.filter(Member.id.in_(page_ids)).all())
-    return members, exact_total + len(similar_ids), set(page_ids)
+    return members, exact_total + similar_total, set(page_ids)

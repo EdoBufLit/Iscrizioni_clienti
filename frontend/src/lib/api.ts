@@ -2490,11 +2490,18 @@ export async function searchOrgAdminCommunicationMembers(input?: {
   return res.json();
 }
 
-export async function fetchOrgAdminEmailCampaigns(): Promise<{
+export async function fetchOrgAdminEmailCampaigns(params?: {
+  limit?: number;
+  offset?: number;
+}): Promise<{
   items: OrgAdminEmailCampaign[];
   total: number;
 }> {
-  const res = await fetch("/api/org-admin/communications/campaigns");
+  const sp = new URLSearchParams();
+  if (params?.limit != null) sp.set("limit", String(params.limit));
+  if (params?.offset != null) sp.set("offset", String(params.offset));
+  const qs = sp.toString();
+  const res = await fetch(`/api/org-admin/communications/campaigns${qs ? `?${qs}` : ""}`);
   if (res.status === 401) throw new AuthError("Not authenticated");
   if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Errore caricamento campagne"));
   return res.json();
@@ -7233,6 +7240,7 @@ export async function fetchOrgAdminMembers(params?: {
   order?: string;
   limit?: number;
   offset?: number;
+  include_summary?: boolean;
 }): Promise<OrgAdminMembersResponse> {
   const sp = new URLSearchParams();
   if (params?.q) sp.set("q", params.q);
@@ -7243,6 +7251,7 @@ export async function fetchOrgAdminMembers(params?: {
   if (params?.order) sp.set("order", params.order);
   if (params?.limit != null) sp.set("limit", String(params.limit));
   if (params?.offset != null) sp.set("offset", String(params.offset));
+  if (params?.include_summary !== true) sp.set("include_summary", "false");
   const qs = sp.toString();
   return withSwrCache(membersCacheKey(params ?? {}), 30_000, async () => {
     const res = await fetch(`/api/org-admin/members${qs ? `?${qs}` : ""}`);

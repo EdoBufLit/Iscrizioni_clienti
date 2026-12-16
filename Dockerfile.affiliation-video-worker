@@ -46,14 +46,15 @@ RUN apt-get update \
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-COPY requirements.txt ./
-RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 RUN python -c "import sys; print(sys.version)"
 
 COPY video-renderer/services/welcome-video/package.json video-renderer/services/welcome-video/package-lock.json /app/video-renderer/services/welcome-video/
 RUN npm --prefix /app/video-renderer/services/welcome-video ci
 
-COPY . .
+COPY app ./app
+COPY video-renderer ./video-renderer
 RUN npm --prefix /app/video-renderer/services/welcome-video run build
 
 CMD ["python3", "-m", "app.workers.affiliation_video_worker", "--limit", "1"]

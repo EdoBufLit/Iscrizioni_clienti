@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.models import EmailTemplate
 from app.services.annual_memberships import as_rome_datetime
@@ -662,13 +663,13 @@ def build_template_context(
         recipient_phone = recipient_phone or "+39 333 1234567"
         association_phone = association_phone or "+39 02 123456"
         card_no = card_no or 12345
-        card_year = card_year or datetime.utcnow().year
+        card_year = card_year or utcnow_naive().year
 
     valid_until = resolve_member_valid_until(member) if card_year else None
     expiry = as_rome_datetime(valid_until).strftime("%d/%m/%Y") if valid_until is not None else ""
     if fake and not expiry:
         expiry = f"01/01/{int(card_year) + 1}"
-    today = datetime.utcnow().strftime("%d/%m/%Y")
+    today = utcnow_naive().strftime("%d/%m/%Y")
     if base_url and association_slug:
         signup_link = f"{base_url}/associazioni/{association_slug}/iscrizione"
         document_link = f"{base_url}/associazioni/{association_slug}"
@@ -1050,7 +1051,7 @@ def seed_system_email_templates(db: Session) -> int:
         .all()
     }
     created = 0
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for template in SYSTEM_EMAIL_TEMPLATES:
         if template["name"] in existing_names:
             continue

@@ -11,6 +11,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import update
 from sqlalchemy.orm import Session, object_session
 
+from app.time_utils import utcnow_naive
 from app.models import Member, MemberAccount, Token, TokenType
 from app.services.member_accounts import ensure_member_account, lock_member
 from app.utils import generate_token, hash_token
@@ -144,7 +145,7 @@ def consume_member_auth_token(
 ) -> Member | None:
     if purpose not in MEMBER_AUTH_TOKEN_PURPOSES:
         raise ValueError("Unsupported member authentication token purpose")
-    checked_at = now or datetime.utcnow()
+    checked_at = now or utcnow_naive()
     token_hash = hash_token(raw_token)
     query = db.query(Token).filter(
         Token.token_hash == token_hash,
@@ -197,7 +198,7 @@ def replace_member_password(
     member = _lock_member(db, member_id, include_deleted=password_hash is None)
     if member is None or member.auth_version != expected_version:
         raise HTTPException(status_code=401, detail="Sessione scaduta. Accedi nuovamente.")
-    changed_at = now or datetime.utcnow()
+    changed_at = now or utcnow_naive()
     account = db.get(MemberAccount, member.account_id) if member.account_id is not None else None
     if account is not None and password_hash is not None:
         if getattr(member, "_account_auth_proved", True) is False or (expected_account_version is not None and account.auth_version != expected_account_version):

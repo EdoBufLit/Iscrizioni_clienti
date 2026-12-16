@@ -21,9 +21,11 @@ COPY requirements.txt requirements.lock ./
 # used by production builds.
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
-COPY . .
+COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini init_db.py ./
 
-# Overwrite frontend dir with only the built assets from stage 1
+# The runtime only serves the built SPA assets from stage 1.
 COPY --from=frontend-build /frontend/dist /app/frontend/dist
 
 EXPOSE 8000

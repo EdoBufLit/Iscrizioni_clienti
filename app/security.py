@@ -6,6 +6,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.db import get_db
 from app.models import IntegrationApiKey
@@ -83,7 +84,7 @@ def require_integration_key(scope: str):
         if not _has_required_scope(api_key, scope):
             raise HTTPException(status_code=403, detail="Integration API key scope not allowed")
 
-        api_key.last_used_at = datetime.utcnow()
+        api_key.last_used_at = utcnow_naive()
         api_key.last_used_user_agent = request.headers.get("user-agent")
         api_key.last_used_ip = request.client.host if request.client else None
         db.commit()

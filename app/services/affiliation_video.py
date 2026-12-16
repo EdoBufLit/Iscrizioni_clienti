@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.db import SessionLocal
 from app.models_affiliation import (
@@ -111,7 +112,7 @@ def enqueue_affiliation_video_job(
             reusable_job.status = VideoJobStatus.DONE.value
             reusable_job.output_rel_path = relative_path
             reusable_job.error_text = None
-            reusable_job.finished_at = datetime.utcnow()
+            reusable_job.finished_at = utcnow_naive()
             db.flush()
             logger.info(
                 "affiliation_video_job_reused_ready job_id=%s application_id=%s mode=%s output_rel_path=%s",
@@ -266,7 +267,7 @@ def _write_renderer_build_meta(
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "source_fingerprint": source_fingerprint,
-        "built_at": datetime.utcnow().isoformat(),
+        "built_at": utcnow_naive().isoformat(),
         "render_script_mtime": int(render_script.stat().st_mtime),
     }
     meta_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -300,7 +301,7 @@ def _ensure_renderer_build(renderer_dir: Path) -> Path:
         return render_script
 
     npm_binary = "npm.cmd" if os.name == "nt" else "npm"
-    build_started_at = datetime.utcnow()
+    build_started_at = utcnow_naive()
     rebuild_reason = "missing_dist"
     if render_script.exists() and not build_meta:
         rebuild_reason = "missing_build_meta"
@@ -322,12 +323,16 @@ def _ensure_renderer_build(renderer_dir: Path) -> Path:
 
     if not render_script.exists():
         raise RuntimeError("Renderer build completed but dist/renderHud.cjs is missing.")
+    # The build can regenerate fingerprinted inputs (the asset copies produced by
+    # scripts/sync-assets.cjs live under public/ and the SFX directories), so the
+    # meta must describe the post-build tree. Persisting the pre-build value would
+    # make every following job rebuild and would defeat the Remotion bundle cache.
     _write_renderer_build_meta(
         build_meta_path,
-        source_fingerprint=source_fingerprint,
+        source_fingerprint=_compute_renderer_source_fingerprint(renderer_root),
         render_script=render_script,
     )
-    build_ms = int((datetime.utcnow() - build_started_at).total_seconds() * 1000)
+    build_ms = int((utcnow_naive() - build_started_at).total_seconds() * 1000)
     logger.info(
         "affiliation_video_build_end renderer_dir=%s build_ms=%s source_fingerprint=%s",
         renderer_root,
@@ -422,7 +427,7 @@ def _extract_json_line(stdout: str) -> dict[str, Any]:
 
 
 def _render_job(db: Session, job: VideoJob) -> None:
-    started_processing_at = datetime.utcnow()
+    started_processing_at = utcnow_naive()
     queue_wait_ms: int | None = None
     if job.requested_at and job.started_at:
         queue_wait_ms = max(
@@ -444,7 +449,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
     if application is None:
         job.status = VideoJobStatus.FAILED.value
         job.error_text = "Application not found"
-        job.finished_at = datetime.utcnow()
+        job.finished_at = utcnow_naive()
         return
 
     renderer_dir = _resolve_directory(Path(settings.AFFILIATION_VIDEO_RENDERER_DIR), label="Renderer")
@@ -471,7 +476,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
         job.status = VideoJobStatus.DONE.value
         job.output_rel_path = relative_path
         job.error_text = None
-        job.finished_at = datetime.utcnow()
+        job.finished_at = utcnow_naive()
         return
 
     # Snapshot command inputs and release the read transaction before build
@@ -509,7 +514,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
     except Exception:
         payload = None
 
-    finalize_started_at = datetime.utcnow()
+    finalize_started_at = utcnow_naive()
     logger.info(
         "affiliation_video_finalize_start job_id=%s application_id=%s output=%s renderer_output=%s",
         job.id,
@@ -529,7 +534,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
         if resolved_source != absolute_path.resolve():
             absolute_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(resolved_source, absolute_path)
-    finalize_ms = int((datetime.utcnow() - finalize_started_at).total_seconds() * 1000)
+    finalize_ms = int((utcnow_naive() - finalize_started_at).total_seconds() * 1000)
     logger.info(
         "affiliation_video_finalize_end job_id=%s application_id=%s finalize_ms=%s output_ready=%s",
         job.id,
@@ -550,7 +555,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
         job.status = VideoJobStatus.DONE.value
         job.output_rel_path = relative_path
         job.error_text = None
-        job.finished_at = datetime.utcnow()
+        job.finished_at = utcnow_naive()
         processing_ms = int((job.finished_at - (job.started_at or started_processing_at)).total_seconds() * 1000)
         total_ms = None
         if job.requested_at:
@@ -583,7 +588,7 @@ def _render_job(db: Session, job: VideoJob) -> None:
 
     job.status = VideoJobStatus.FAILED.value
     job.error_text = "Renderer completed without producing the expected MP4 output."
-    job.finished_at = datetime.utcnow()
+    job.finished_at = utcnow_naive()
 
 
 def _error_mentions_missing_video_jobs_table(exc: Exception) -> bool:
@@ -617,7 +622,7 @@ def _claim_jobs_for_processing(db: Session, batch_limit: int) -> list[VideoJob]:
                 break
 
             job.status = VideoJobStatus.PROCESSING.value
-            job.started_at = datetime.utcnow()
+            job.started_at = utcnow_naive()
             job.finished_at = None
             job.error_text = None
             db.flush()
@@ -699,7 +704,7 @@ def process_video_jobs_once(limit: int | None = None) -> dict[str, int]:
                 if failed_job is not None:
                     failed_job.status = VideoJobStatus.FAILED.value
                     failed_job.error_text = str(exc)
-                    failed_job.finished_at = datetime.utcnow()
+                    failed_job.finished_at = utcnow_naive()
                     db.commit()
                 stats["failed"] += 1
                 logger.exception(

@@ -33,6 +33,31 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def run_email_worker_cycle(limit: int) -> tuple[dict[str, dict], dict[str, float]]:
+    """Run the shared worker cycle and measure every phase independently."""
+    phases = (
+        ("booking_communications", process_booking_communications_once),
+        ("scheduled_campaigns", process_scheduled_campaigns_once),
+        ("monthly_communications_overage", process_monthly_communications_overage_report_once),
+        (
+            "whatsapp_outbound",
+            lambda: process_queued_outbound_messages_once(
+                limit=settings.WHATSAPP_OUTBOUND_BATCH_SIZE
+            ),
+        ),
+        ("email", lambda: process_outbox_once(limit=limit)),
+        ("affiliation_telegram", process_affiliation_telegram_once),
+    )
+    stats: dict[str, dict] = {}
+    timings_ms: dict[str, float] = {}
+    for name, phase in phases:
+        started = time.perf_counter()
+        stats[name] = phase()
+        timings_ms[name] = round((time.perf_counter() - started) * 1000, 2)
+    logger.info("email_worker_phase_timings %s", timings_ms)
+    return stats, timings_ms
+
+
 def main() -> int:
     args = _parse_args()
     logger.info(
@@ -43,30 +68,12 @@ def main() -> int:
     )
 
     if args.once:
-        stats = {
-            "booking_communications": process_booking_communications_once(),
-            "scheduled_campaigns": process_scheduled_campaigns_once(),
-            "monthly_communications_overage": process_monthly_communications_overage_report_once(),
-            "whatsapp_outbound": process_queued_outbound_messages_once(
-                limit=settings.WHATSAPP_OUTBOUND_BATCH_SIZE
-            ),
-            "email": process_outbox_once(limit=args.limit),
-            "affiliation_telegram": process_affiliation_telegram_once(),
-        }
+        stats, _timings = run_email_worker_cycle(args.limit)
         logger.info("email_worker_cycle %s", stats)
         return 0
 
     while True:
-        stats = {
-            "booking_communications": process_booking_communications_once(),
-            "scheduled_campaigns": process_scheduled_campaigns_once(),
-            "monthly_communications_overage": process_monthly_communications_overage_report_once(),
-            "whatsapp_outbound": process_queued_outbound_messages_once(
-                limit=settings.WHATSAPP_OUTBOUND_BATCH_SIZE
-            ),
-            "email": process_outbox_once(limit=args.limit),
-            "affiliation_telegram": process_affiliation_telegram_once(),
-        }
+        stats, _timings = run_email_worker_cycle(args.limit)
         logger.info("email_worker_cycle %s", stats)
         sleep_seconds = max(1, int(settings.EMAIL_OUTBOX_POLL_SECONDS))
         if (

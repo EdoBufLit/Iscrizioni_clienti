@@ -2,6 +2,7 @@ import logging
 from sqlalchemy.orm import Session
 from datetime import datetime
 
+from app.time_utils import utcnow_naive
 from app.models import AdminUser, AdminRole
 from app.security import get_password_hash
 from app.config import settings
@@ -55,7 +56,7 @@ def bootstrap_super_admin(db: Session) -> None:
             role=AdminRole.SUPER_ADMIN,
             org_id=None,
             is_active=True,
-            created_at=datetime.utcnow()
+            created_at=utcnow_naive()
         )
         db.add(new_sa)
         db.commit()

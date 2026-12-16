@@ -20,7 +20,7 @@ LABEL version="2.2.1-assonam-patched" description="ASSONAM-patched Evolution API
 FROM node:20-alpine AS builder
 
 RUN apk update && \
-    apk add bash openssl dos2unix
+    apk add bash openssl dos2unix git
 
 WORKDIR /evolution
 
@@ -28,7 +28,9 @@ COPY --from=source /tmp/evolution/package.json ./package.json
 COPY --from=source /tmp/evolution/package-lock.json ./package-lock.json
 COPY --from=source /tmp/evolution/tsconfig.json ./tsconfig.json
 
-RUN npm install
+RUN git config --system url."https://github.com/".insteadOf "ssh://git@github.com/" \
+    && git config --system --add url."https://github.com/".insteadOf "git@github.com:"
+RUN npm ci --no-audit --no-fund
 
 COPY --from=source /tmp/evolution/src ./src
 COPY --from=source /tmp/evolution/public ./public

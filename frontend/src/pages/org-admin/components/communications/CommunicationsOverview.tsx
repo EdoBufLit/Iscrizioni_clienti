@@ -66,7 +66,7 @@ export function CommunicationsOverview({
     let cancelled = false;
     setActivityLoading(true);
     Promise.all([
-      fetchOrgAdminEmailCampaigns().catch(() => ({ items: [] })),
+      fetchOrgAdminEmailCampaigns({ limit: 3 }).catch(() => ({ items: [] })),
       fetchOrgAdminFormSummaries().catch(() => ({ items: [] })),
     ])
       .then(([campaignData, formData]) => {

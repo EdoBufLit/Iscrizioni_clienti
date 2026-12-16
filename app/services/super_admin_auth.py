@@ -17,6 +17,7 @@ from fastapi import HTTPException, Request, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.time_utils import utcnow_naive
 from app.config import settings
 from app.log_redaction import hash_identifier
 from app.models import (
@@ -45,7 +46,7 @@ class AuthenticatedSuperAdmin:
 
 
 def _utcnow() -> datetime:
-    return datetime.utcnow()
+    return utcnow_naive()
 
 
 def _mfa_fernet() -> Fernet:

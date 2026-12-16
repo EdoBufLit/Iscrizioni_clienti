@@ -1,8 +1,9 @@
-export function membersCacheKey(input: { q?: string; status?: string; access?: string; source?: string; docs?: string; order?: string; limit?: number; offset?: number }) {
+export function membersCacheKey(input: { q?: string; status?: string; access?: string; source?: string; docs?: string; order?: string; limit?: number; offset?: number; include_summary?: boolean }) {
   const params = new URLSearchParams();
   for (const name of ["q", "status", "access", "source", "docs", "order"] as const) if (input[name]) params.set(name, input[name]!);
   if (input.limit != null) params.set("limit", String(input.limit));
   if (input.offset != null) params.set("offset", String(input.offset));
+  if (input.include_summary === true) params.set("include_summary", "true");
   return `org-admin:members:${params.toString()}`;
 }
 

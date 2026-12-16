@@ -31,7 +31,6 @@ python -m py_compile app/routes/join.py
 python -m py_compile app/routes/member.py
 python -m py_compile app/routes/org_admin.py
 python -m py_compile app/routes/super_admin.py
-python -m py_compile app/routes/admin.py
 python -m py_compile app/models.py
 ```
 

@@ -11,13 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Form, Body, Head
 from fastapi.responses import StreamingResponse, FileResponse, Response
 from sqlalchemy import func, or_, case, and_, select, cast, String
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, defer, joinedload, selectinload
 from datetime import datetime, timedelta, date
 from decimal import Decimal
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, field_validator, model_validator
 
 from fastapi import UploadFile, File
+from starlette.concurrency import run_in_threadpool
 from app.db import get_db
 from app.services.enrollment_qr import build_enrollment_qr
 from app.services.org_admin_navigation import safe_org_admin_next
@@ -99,6 +100,10 @@ from app.services.email_campaigns import (
     normalize_selected_member_ids,
     RECIPIENT_MODE_ALL_MEMBERS,
     RECIPIENT_MODE_SELECTED_MEMBERS,
+    RECIPIENT_STATUS_FAILED,
+    RECIPIENT_STATUS_PROCESSING,
+    RECIPIENT_STATUS_QUEUED,
+    RECIPIENT_STATUS_SENT,
     resolve_audience_recipients,
     send_test_email_now,
     send_campaign,
@@ -221,6 +226,7 @@ from app.services.member_imports import (
 from app.services.member_exports import (
     MEMBER_EXPORT_HEADERS,
     build_members_workbook,
+    iter_members_csv,
     member_export_values,
 )
 from app.services.card_lot_registry import format_card_number
@@ -712,19 +718,21 @@ def _serialize_card_style(org: Organization) -> dict[str, object]:
 
 def _remove_light_logo_background_from_disk(path: str) -> None:
     try:
-        from PIL import Image
+        from PIL import Image, ImageChops
 
         with Image.open(path) as image:
-            image = image.convert("RGBA")
-            pixels = []
-            for r, g, b, a in image.getdata():
-                if a and r > 232 and g > 232 and b > 232:
-                    pixels.append((r, g, b, 0))
-                else:
-                    pixels.append((r, g, b, a))
-            cleaned = Image.new("RGBA", image.size)
-            cleaned.putdata(pixels)
-            cleaned.save(path, format="PNG")
+            rgba = image.convert("RGBA")
+            red, green, blue, alpha = rgba.split()
+            light_red = red.point(lambda value: 255 if value > 232 else 0)
+            light_green = green.point(lambda value: 255 if value > 232 else 0)
+            light_blue = blue.point(lambda value: 255 if value > 232 else 0)
+            visible = alpha.point(lambda value: 255 if value > 0 else 0)
+            light_mask = ImageChops.darker(
+                ImageChops.darker(light_red, light_green),
+                ImageChops.darker(light_blue, visible),
+            )
+            rgba.putalpha(ImageChops.subtract(alpha, light_mask))
+            rgba.save(path, format="PNG")
     except Exception:
         logger.exception("Unable to remove light background from card logo path=%s", path)
 
@@ -1133,12 +1141,61 @@ def _serialize_org_admin_notification(
     }
 
 
+def _campaign_recipient_stats(
+    db: Session,
+    association_id: int,
+    campaign_ids: list[int],
+) -> dict[int, tuple[int, dict[str, int]]]:
+    """Aggregate recipient totals and delivery states without loading rows."""
+    empty_counts = {
+        RECIPIENT_STATUS_QUEUED: 0,
+        RECIPIENT_STATUS_PROCESSING: 0,
+        RECIPIENT_STATUS_SENT: 0,
+        RECIPIENT_STATUS_FAILED: 0,
+    }
+    result = {campaign_id: [0, dict(empty_counts)] for campaign_id in campaign_ids}
+    if not campaign_ids:
+        return {}
+    rows = (
+        db.query(
+            EmailCampaignRecipient.campaign_id,
+            EmailCampaignRecipient.delivery_status,
+            func.count(EmailCampaignRecipient.id),
+        )
+        .filter(
+            EmailCampaignRecipient.association_id == association_id,
+            EmailCampaignRecipient.campaign_id.in_(campaign_ids),
+        )
+        .group_by(EmailCampaignRecipient.campaign_id, EmailCampaignRecipient.delivery_status)
+        .all()
+    )
+    for campaign_id, delivery_status, count in rows:
+        total_and_counts = result.get(campaign_id)
+        if total_and_counts is None:
+            continue
+        total_and_counts[0] += int(count or 0)
+        normalized = (delivery_status or "").strip().lower()
+        if normalized in total_and_counts[1]:
+            total_and_counts[1][normalized] += int(count or 0)
+    return {
+        campaign_id: (total_and_counts[0], total_and_counts[1])
+        for campaign_id, total_and_counts in result.items()
+    }
+
+
 def _serialize_email_campaign(
     campaign: EmailCampaign,
     *,
     include_body: bool = False,
+    recipient_count: int | None = None,
+    recipient_status_counts: dict[str, int] | None = None,
 ) -> dict[str, object]:
-    recipients = list(campaign.recipients or [])
+    if recipient_count is None or recipient_status_counts is None:
+        recipients = list(campaign.recipients or [])
+        if recipient_count is None:
+            recipient_count = len(recipients)
+        if recipient_status_counts is None:
+            recipient_status_counts = campaign_status_counts(recipients)
     recipient_mode = normalize_recipient_mode(
         getattr(campaign, "recipient_mode", None) or RECIPIENT_MODE_ALL_MEMBERS
     )
@@ -1181,9 +1238,9 @@ def _serialize_email_campaign(
         "created_at": campaign.created_at.isoformat() if campaign.created_at else None,
         "scheduled_at": campaign.scheduled_at.isoformat() if campaign.scheduled_at else None,
         "sent_at": campaign.sent_at.isoformat() if campaign.sent_at else None,
-        "recipient_count": len(recipients),
-        "planned_recipient_count": len(recipients) or selected_member_count,
-        "recipient_status_counts": campaign_status_counts(recipients),
+        "recipient_count": recipient_count,
+        "planned_recipient_count": recipient_count or selected_member_count,
+        "recipient_status_counts": recipient_status_counts,
         "design": normalize_email_design(getattr(campaign, "design_json", None)),
         "linked_form_id": getattr(campaign, "linked_form_id", None),
         "linked_form": _serialize_form_summary(getattr(campaign, "linked_form", None)),
@@ -4870,27 +4927,65 @@ def send_communications_builder_test(
 @router.get("/communications/campaigns")
 def list_communications_campaigns(
     request: Request,
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
     admin = _get_current_org_admin(request, db)
     if not admin:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    campaigns = (
+    base_query = (
         db.query(EmailCampaign)
         .options(
-            joinedload(EmailCampaign.recipients),
+            defer(EmailCampaign.body_html),
+            defer(EmailCampaign.body_text),
+            defer(EmailCampaign.compiled_html),
+            defer(EmailCampaign.mjml_source),
+            defer(EmailCampaign.grapesjs_project_json),
             joinedload(EmailCampaign.created_by_user),
             joinedload(EmailCampaign.linked_form).joinedload(AssociationForm.organization),
-            joinedload(EmailCampaign.source_template),
+            joinedload(EmailCampaign.source_template).options(
+                defer(EmailTemplate.body_html),
+                defer(EmailTemplate.body_text),
+                defer(EmailTemplate.compiled_html),
+                defer(EmailTemplate.mjml_source),
+                defer(EmailTemplate.grapesjs_project_json),
+            ),
         )
         .filter(EmailCampaign.association_id == admin.org_id)
-        .order_by(EmailCampaign.created_at.desc(), EmailCampaign.id.desc())
-        .all()
     )
+    ordered_query = base_query.order_by(
+        EmailCampaign.created_at.desc(), EmailCampaign.id.desc()
+    )
+    if limit is None and offset == 0:
+        campaigns = ordered_query.all()
+        total = len(campaigns)
+    else:
+        total = base_query.order_by(None).count()
+        campaigns = (
+            ordered_query.offset(offset).limit(limit)
+            if limit is not None
+            else ordered_query.offset(offset)
+        ).all()
+    recipient_stats = _campaign_recipient_stats(
+        db, admin.org_id, [campaign.id for campaign in campaigns]
+    )
+    items = []
+    for campaign in campaigns:
+        recipient_count, status_counts = recipient_stats.get(
+            campaign.id, (0, campaign_status_counts([]))
+        )
+        items.append(
+            _serialize_email_campaign(
+                campaign,
+                recipient_count=recipient_count,
+                recipient_status_counts=status_counts,
+            )
+        )
     return {
-        "items": [_serialize_email_campaign(campaign) for campaign in campaigns],
-        "total": len(campaigns),
+        "items": items,
+        "total": total,
     }
 
 
@@ -5350,7 +5445,7 @@ async def upload_card_assets(
         logo_rel_path, logo_size, logo_sha = await save_wallet_logo_file(logo, org_id=org.id)
         if remove_background:
             disk_path = os.path.join(settings.UPLOAD_DIR, logo_rel_path)
-            _remove_light_logo_background_from_disk(disk_path)
+            await run_in_threadpool(_remove_light_logo_background_from_disk, disk_path)
         org.card_logo_url = f"/uploads/{logo_rel_path.replace(os.sep, '/')}"
     except HTTPException as exc:
         if exc.status_code in {400, 413, 415, 422}:
@@ -5396,8 +5491,8 @@ async def upload_card_assets(
 def org_metrics(request: Request, db: Session = Depends(get_db)):
     """Return scoped metrics for the authenticated org admin's organization.
 
-    PERFORMANCE: Uses combined queries with conditional aggregation to minimize
-    database round-trips (was 4+ queries, now 3).
+    PERFORMANCE: member KPIs share one conditional aggregate; documents use a
+    second aggregate and card stock stays bounded (3-5 SELECTs total).
     """
     admin = _get_current_org_admin(request, db)
     if not admin:
@@ -5411,43 +5506,98 @@ def org_metrics(request: Request, db: Session = Depends(get_db)):
         MemberStatus.PENDING_DOCS,
         MemberStatus.PENDING_CARDS,
     ]
-
-    active_members_count = int(
-        db.query(func.count(Member.id))
+    pending_documents = (
+        db.query(MemberDocument.member_id.label("member_id"))
         .filter(
-            Member.org_id == org_id,
-            *member_active_filters(now=current_time),
+            MemberDocument.status.in_(
+                [DocStatus.PENDING.value, DocStatus.UPLOADED.value]
+            )
         )
-        .scalar()
-        or 0
+        .group_by(MemberDocument.member_id)
+        .subquery()
     )
-    pending_requests_count = int(
-        db.query(func.count(Member.id))
-        .filter(
-            Member.org_id == org_id,
-            Member.deleted_at.is_(None),
+    has_pending_documents = pending_documents.c.member_id.isnot(None)
+    not_rejected_or_expired = Member.status.notin_(
+        [MemberStatus.REJECTED, MemberStatus.EXPIRED]
+    )
+    review_condition = and_(
+        Member.deleted_at.is_(None),
+        or_(
             Member.status.in_(pending_statuses),
+            and_(not_rejected_or_expired, has_pending_documents),
+        ),
+    )
+    member_stats = (
+        db.query(
+            func.coalesce(
+                func.sum(
+                    case((and_(*member_active_filters(now=current_time)), 1), else_=0)
+                ),
+                0,
+            ).label("active"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Member.deleted_at.is_(None),
+                                Member.status.in_(pending_statuses),
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("pending"),
+            func.coalesce(
+                func.sum(
+                    case((and_(*member_expiring_filters(now=current_time)), 1), else_=0)
+                ),
+                0,
+            ).label("expiring"),
+            func.coalesce(
+                func.sum(case((review_condition, 1), else_=0)),
+                0,
+            ).label("review"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Member.deleted_at.is_(None),
+                                not_rejected_or_expired,
+                                has_pending_documents,
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("pending_documents_review"),
+            func.coalesce(
+                func.sum(
+                    case((and_(*member_expired_filters(now=current_time)), 1), else_=0)
+                ),
+                0,
+            ).label("expired"),
         )
-        .scalar()
-        or 0
+        .select_from(Member)
+        .outerjoin(pending_documents, pending_documents.c.member_id == Member.id)
+        .filter(Member.org_id == org_id)
+        .one()
     )
-    members_count = active_members_count + pending_requests_count
-    expiring_members_count = int(db.query(func.count(Member.id)).filter(
-        Member.org_id == org_id, *member_expiring_filters(now=current_time),
-    ).scalar() or 0)
-    members_to_review_count = int(db.query(func.count(Member.id)).filter(
-        Member.org_id == org_id, *member_review_filters(db),
-    ).scalar() or 0)
-    members_pending_documents_review_count = int(
-        build_org_member_query(
-            db, org_id=org_id, status="review", docs="pending", now=current_time,
-        ).order_by(None).with_entities(func.count(func.distinct(Member.id))).scalar() or 0
-    )
-    expired_members_count = int(db.query(func.count(Member.id)).filter(
-        Member.org_id == org_id, *member_expired_filters(now=current_time),
-    ).scalar() or 0)
 
-    # Query 2: Document counts with conditional aggregation (combines 2 queries into 1)
+    active_members_count = int(member_stats.active or 0)
+    pending_requests_count = int(member_stats.pending or 0)
+    members_count = active_members_count + pending_requests_count
+    expiring_members_count = int(member_stats.expiring or 0)
+    members_to_review_count = int(member_stats.review or 0)
+    members_pending_documents_review_count = int(member_stats.pending_documents_review or 0)
+    expired_members_count = int(member_stats.expired or 0)
+
+    # Query 2: Document counts with conditional aggregation.
     doc_stats = (
         db.query(
             func.sum(
@@ -6171,6 +6321,7 @@ def list_org_members(
     order: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
+    include_summary: bool = Query(default=True),
     db: Session = Depends(get_db),
 ):
     """Return a paginated list of members scoped to the org admin's organization."""
@@ -6194,30 +6345,56 @@ def list_org_members(
         offset=max(0, offset),
     )
 
-    # Avoid N+1 for docs_count
+    # Aggregate document counts and precedence flags in one query.
     member_ids = [m.id for m in members]
     docs_counts = {}
     docs_statuses = {}
     if member_ids:
-        rows = (
-            db.query(MemberDocument.member_id, func.count(MemberDocument.id))
+        nonempty_status = and_(
+            MemberDocument.status.isnot(None),
+            MemberDocument.status != "",
+        )
+        doc_rows = (
+            db.query(
+                MemberDocument.member_id,
+                func.count(MemberDocument.id),
+                func.sum(case((MemberDocument.status == DocStatus.REJECTED.value, 1), else_=0)),
+                func.sum(
+                    case(
+                        (
+                            MemberDocument.status.in_(
+                                [DocStatus.PENDING.value, DocStatus.UPLOADED.value]
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                func.sum(case((nonempty_status, 1), else_=0)),
+                func.sum(
+                    case(
+                        (and_(nonempty_status, MemberDocument.status != DocStatus.APPROVED.value), 1),
+                        else_=0,
+                    )
+                ),
+            )
             .filter(MemberDocument.member_id.in_(member_ids))
             .group_by(MemberDocument.member_id)
             .all()
         )
-        docs_counts = {r[0]: r[1] for r in rows}
-        status_rows = (
-            db.query(MemberDocument.member_id, MemberDocument.status)
-            .filter(MemberDocument.member_id.in_(member_ids))
-            .all()
-        )
-        status_map = {}
-        for member_id, doc_status in status_rows:
-            status_map.setdefault(member_id, []).append(doc_status)
-        docs_statuses = {
-            member_id: _document_status_from_statuses(status_map.get(member_id, []))
-            for member_id in member_ids
-        }
+        for member_id, doc_count, rejected_count, pending_count, nonempty_count, non_approved_count in doc_rows:
+            docs_counts[member_id] = int(doc_count or 0)
+            if not nonempty_count:
+                document_status = "not_provided"
+            elif rejected_count:
+                document_status = DocStatus.REJECTED.value
+            elif pending_count:
+                document_status = DocStatus.PENDING.value
+            elif not non_approved_count:
+                document_status = DocStatus.APPROVED.value
+            else:
+                document_status = DocStatus.PENDING.value
+            docs_statuses[member_id] = document_status
 
     payments_latest = {}
     if member_ids:
@@ -6241,40 +6418,7 @@ def list_org_members(
         )
         membership_latest = {r[0]: r[1] for r in membership_rows}
 
-    summary_row = (
-        db.query(
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            Member.membership_type == MEMBERSHIP_TYPE_TEMPORARY,
-                            organization_membership_fee_amount(
-                                admin.organization, MEMBERSHIP_TYPE_TEMPORARY
-                            )
-                            or Decimal("0.00"),
-                        ),
-                        else_=organization_membership_fee_amount(
-                            admin.organization, MEMBERSHIP_TYPE_ANNUAL
-                        )
-                        or Decimal("0.00"),
-                    )
-                ),
-                0,
-            ),
-            func.count(Member.id),
-        )
-        .filter(
-            Member.org_id == admin.org_id,
-            Member.deleted_at.is_(None),
-            Member.card_no.isnot(None),
-            Member.card_year.isnot(None),
-        )
-        .one()
-    )
-    summary_total = summary_row[0]
-    summary_issued_count = int(summary_row[1] or 0)
-
-    return {
+    response = {
         "items": [
             {
                 "id": m.id,
@@ -6337,12 +6481,44 @@ def list_org_members(
             for m in members
         ],
         "total": total,
-        "summary": {
-            "total_theoretical_membership_fees": membership_amount_to_float(summary_total)
-            or 0.0,
-            "issued_members_count": summary_issued_count,
-        },
     }
+    if include_summary:
+        summary_row = (
+            db.query(
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                Member.membership_type == MEMBERSHIP_TYPE_TEMPORARY,
+                                organization_membership_fee_amount(
+                                    admin.organization, MEMBERSHIP_TYPE_TEMPORARY
+                                )
+                                or Decimal("0.00"),
+                            ),
+                            else_=organization_membership_fee_amount(
+                                admin.organization, MEMBERSHIP_TYPE_ANNUAL
+                            )
+                            or Decimal("0.00"),
+                        )
+                    ),
+                    0,
+                ),
+                func.count(Member.id),
+            )
+            .filter(
+                Member.org_id == admin.org_id,
+                Member.deleted_at.is_(None),
+                Member.card_no.isnot(None),
+                Member.card_year.isnot(None),
+            )
+            .one()
+        )
+        response["summary"] = {
+            "total_theoretical_membership_fees": membership_amount_to_float(summary_row[0])
+            or 0.0,
+            "issued_members_count": int(summary_row[1] or 0),
+        }
+    return response
 
 
 @router.post("/members")
@@ -7603,39 +7779,8 @@ def export_members_csv(
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     now = datetime.utcnow()
-    pending_statuses = [
-        MemberStatus.PENDING_VERIFICATION,
-        MemberStatus.PENDING_DOCS,
-        MemberStatus.PENDING_CARDS,
-    ]
-    active_filters = member_active_filters(now=now)
-
-    members = (
-        db.query(Member)
-        .filter(
-            Member.org_id == admin.org_id,
-            Member.deleted_at.is_(None),
-            or_(
-                and_(*active_filters),
-                Member.status.in_(pending_statuses),
-            ),
-        )
-        .order_by(Member.last_name, Member.first_name)
-        .all()
-    )
-
-    buf = io.StringIO()
-    buf.write("\ufeff")
-    writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
-    writer.writerow(MEMBER_EXPORT_HEADERS)
-    for m in members:
-        values = member_export_values(m)
-        values[7] = m.joined_at.strftime("%Y-%m-%d") if m.joined_at else ""
-        writer.writerow(values)
-
-    buf.seek(0)
     return StreamingResponse(
-        buf,
+        iter_members_csv(org_id=admin.org_id, now=now),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": "attachment; filename=soci.csv"},
     )
@@ -7670,7 +7815,9 @@ def export_members_xlsx(
         )]
     elif any(value is not None for value in (status, q, access, source, docs, order)):
         query = build_org_member_query(db, org_id=admin.org_id, status=status, access=access, source=source, docs=docs, order=order, now=now)
-        members, _, _ = search_member_page(query, normalize_member_search(q), limit=max(1, query.count()), offset=0)
+        members, _, _ = search_member_page(
+            query, normalize_member_search(q), limit=2_147_483_647, offset=0
+        )
     else:
         members = (
             db.query(Member)

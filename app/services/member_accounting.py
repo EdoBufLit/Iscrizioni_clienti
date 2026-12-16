@@ -154,18 +154,57 @@ def guard_partial_manual_payment(db: Session, *, member: Member, year: int | Non
 
 
 def _temporary_target(db, purchase):
+    allocation_map, payment_map = _temporary_context(db, [purchase])
+    return _temporary_target_from_context(purchase, allocation_map, payment_map)
+
+
+def _temporary_context(db, purchases):
+    """Batch allocations and provider/manual payments for temporary purchases."""
+    if not purchases:
+        return {}, {}
+    org_ids = {purchase.org_id for purchase in purchases}
+    member_ids = {purchase.member_id for purchase in purchases}
+    purchase_ids = [purchase.id for purchase in purchases]
+    target_keys = [f"temporary:{purchase_id}" for purchase_id in purchase_ids]
+    allocations = (
+        db.query(AccountingAllocation)
+        .options(joinedload(AccountingAllocation.receipt))
+        .filter(
+            AccountingAllocation.org_id.in_(org_ids),
+            AccountingAllocation.member_id.in_(member_ids),
+            AccountingAllocation.target_key.in_(target_keys),
+        )
+        .all()
+    )
+    payments = (
+        db.query(MembershipPayment)
+        .filter(
+            MembershipPayment.org_id.in_(org_ids),
+            MembershipPayment.temporary_purchase_id.in_(purchase_ids),
+            MembershipPayment.status.in_(PAID),
+        )
+        .all()
+    )
+    allocation_map = defaultdict(list)
+    payment_map = defaultdict(list)
+    for item in allocations:
+        allocation_map[(item.org_id, item.member_id, item.target_key)].append(item)
+    for item in payments:
+        payment_map[(item.org_id, item.temporary_purchase_id)].append(item)
+    return allocation_map, payment_map
+
+
+def _temporary_target_from_context(purchase, allocation_map, payment_map):
     member = purchase.member
     key = f"temporary:{purchase.id}"
-    allocations = db.query(AccountingAllocation).join(AccountingReceipt).filter(
-        AccountingAllocation.org_id == purchase.org_id, AccountingAllocation.target_key == key,
-        AccountingAllocation.member_id == member.id,
-    ).all()
+    allocations = allocation_map.get((purchase.org_id, member.id, key), [])
     covered = {a.payment_id for a in allocations if a.payment_id is not None}
     paid = sum(a.amount_cents for a in allocations if a.reversed_at is None and not a.receipt.voided)
-    paid += sum(_amount(p.amount) for p in db.query(MembershipPayment).filter(
-        MembershipPayment.org_id == purchase.org_id, MembershipPayment.temporary_purchase_id == purchase.id,
-        MembershipPayment.status.in_(PAID),
-    ).all() if p.id not in covered)
+    paid += sum(
+        _amount(p.amount)
+        for p in payment_map.get((purchase.org_id, purchase.id), [])
+        if p.id not in covered
+    )
     expected = max([a.expected_cents for a in allocations] or [_amount(purchase.amount)])
     return dict(target_key=key, kind="temporary", target_id=purchase.id,
                 member_id=member.id, member_name=_name(member), email=member.email,
@@ -345,12 +384,27 @@ def suggestions(db, *, receipt, search=None, year=None, limit=25, offset=0):
     total = db.query(func.count()).select_from(candidates).scalar()
     rows = db.execute(select(candidates).order_by(func.lower(candidates.c.last_name), func.lower(candidates.c.first_name), candidates.c.member_id, candidates.c.purchase_id).offset(offset).limit(limit)).all()
     members = db.query(Member).filter(Member.id.in_({r.member_id for r in rows}), Member.org_id == receipt.org_id).all()
-    ctx = _context(db, members, year)
     member_map = {m.id: m for m in members}
-    purchases = {p.id: p for p in db.query(TemporaryMembershipPurchase).options(joinedload(TemporaryMembershipPurchase.member)).filter(TemporaryMembershipPurchase.id.in_({r.purchase_id for r in rows if r.purchase_id})).all()}
+    purchase_ids = {r.purchase_id for r in rows if r.purchase_id}
+    purchases = {
+        p.id: p
+        for p in db.query(TemporaryMembershipPurchase)
+        .options(joinedload(TemporaryMembershipPurchase.member))
+        .filter(
+            TemporaryMembershipPurchase.id.in_(purchase_ids),
+            TemporaryMembershipPurchase.org_id == receipt.org_id,
+        )
+        .all()
+    }
+    ctx = _context(db, members, year) if any(r.purchase_id is None for r in rows) else ({}, {}, {}, {}, {})
+    allocation_map, payment_map = _temporary_context(db, list(purchases.values()))
     result = []
     for row in rows:
-        target = _temporary_target(db, purchases[row.purchase_id]) if row.purchase_id else _annual_target(member_map[row.member_id], year, ctx)
+        target = (
+            _temporary_target_from_context(purchases[row.purchase_id], allocation_map, payment_map)
+            if row.purchase_id
+            else _annual_target(member_map[row.member_id], year, ctx)
+        )
         if target is None:
             continue
         target["exact_match"] = target["outstanding_cents"] == receipt.amount_cents and target["outstanding_cents"] > 0

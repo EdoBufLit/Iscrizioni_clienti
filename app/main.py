@@ -27,7 +27,6 @@ from app.middleware import (
 from app.public_uploads import PublicUploadsStaticFiles
 from app.runtime_guard import EventLoopWatchdog
 from app.routes import (
-    admin,
     affiliate_communications,
     attendance_stations,
     ingest_pienissimo,
@@ -313,10 +312,8 @@ app.include_router(temporary_memberships.router)
 app.include_router(member.router)
 app.include_router(member_onboarding.router)
 app.include_router(renewals.router)
-# The historical HTML admin router carried a second password-only super-admin
-# login and mutation surface. The public `/admin` React demo remains available
-# through the SPA catch-all, but its legacy backend routes are intentionally not
-# mounted so privileged access has exactly one MFA-protected entry point.
+# The public `/admin` React demo remains available through the SPA catch-all;
+# privileged access has a single MFA-protected backend entry point.
 app.include_router(org_admin.router)
 app.include_router(org_admin_accounting.router)
 app.include_router(org_admin_analytics.router)
