@@ -55,3 +55,10 @@ video-renderer/services/welcome-video/assets/sfx/rise/rise1.mp3
 video-renderer/services/welcome-video/assets/sfx/impact/DSGNBoom-High-quality_FM_radi-Elevenlabs (1).mp3
 video-renderer/services/welcome-video/assets/sfx/whoosh/whoosh1.mp3
 video-renderer/services/welcome-video/assets/sfx/sparkle/sparkle1.mp3
+# Serena local/persistent state (project.yml stays shareable)
+.serena/project.local.yml
+.serena/cache/
+.serena/memories/
+.serena/logs/
+# Persistent local test environment (PostgreSQL binaries/data/logs)
+.test-env/

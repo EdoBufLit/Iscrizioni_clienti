@@ -263,3 +263,64 @@ Produzione pulita a `0db5718f`; 10/10 container healthy con 0 restart; `/health`
 3. 4 test Linux-specifici non rieseguiti in questa revisione.
 4. Restano 247 `datetime.utcnow` in `app/`, XLSX in memoria, nessun nuovo indice (D08), ORM sincroni in route async (D11), ciclo worker seriale (D12).
 5. La Fase 5 non è stata avviata.
+
+---
+
+## Fase 5 · Primo incremento di modularizzazione architetturale (16 dicembre 2026)
+
+Base: `Main` `07e0ea9` (release Fasi 3–4 `7fdd7c4`). Modifiche locali non committate, nessun push/deploy, nessuna Fase 6, nessuna migrazione, nessuna modifica a URL/payload/design/schema/dipendenze. Piano e dettagli in [`PHASE_5_ARCHITECTURE_PLAN.md`](PHASE_5_ARCHITECTURE_PLAN.md) e [`PHASE_5_PARTIAL_REPORT.md`](PHASE_5_PARTIAL_REPORT.md).
+
+### Interventi completati
+
+| Dominio | Esito | Evidenza |
+|---|---|---|
+| Analisi architetturale | Completato | Mappa domini/dipendenze in `PHASE_5_ARCHITECTURE_PLAN.md`; 192 moduli Python (77.537 righe), 238 file TS/TSX produzione (71.910 righe); 5 SCC ciclici preesistenti nei servizi documentati e rinviati |
+| Caratterizzazione | Completato | Snapshot route FastAPI effettivo (inclusi `_IncludedRouter` annidati), 324 export runtime API, test utility; 10 nuovi casi |
+| Client API frontend | Completato | `api.ts` 7.734 → 51 righe (facade) + 25 moduli dominio (7.837 righe); client HTTP unico in `api/http.ts`; cache/auth/invalidazione invariati; 533 statement AST identici; export runtime invariati |
+| Backend Org Admin | Completato | 80 route handler in 4 subrouter (`communications` 31, `referrals` 4, `forms` 17, `bookings` 28) + `_shared`; `org_admin.py` 9.782 → 5.850 righe (−40,2%); ordine route invariato |
+| Backend Super Admin | Completato | 54 funzioni/58 registrazioni in 3 subrouter (`organizations`, `documents`, `cards`, entrambi i prefissi `/api/super-admin` e `/api/admin`) + `_shared`; `super_admin.py` 5.222 → 2.142 righe (−59,0%); auth lasciata nel parent |
+| Backend Join | Completato | `join.py` 1.471 → 209 righe; rinnovi in `join_renewal.py`, start/continue/submit in `join_signup.py`, logger in `join_shared.py`; ordine route invariato |
+| UI Bookings | Completato | `OrgAdminBookings.tsx` 3.274 → 1.727 righe (−47,2%); 9 moduli in `components/bookings/` (tipi, utility, primitive, `AgendaSection`, `BookingEventSeriesPanel`, `BookingRow`, `BookingQuickEdit`, `BookingControls`, `BookingDetailPanel`); DOM/CSS/stato/cache invariati |
+| UI Forms | Parziale | `OrgAdminForms.tsx` 3.569 → 3.031 righe; 3 moduli in `components/forms/` (tipi, utility pure, icona tab); workspace React lasciato intatto e dichiarato rinvio |
+
+### Metriche e verifiche
+
+- **Backend completa**: `pytest -q -rs` → **1.580 passati, 16 saltati, 0 falliti** (221,63 s; 11.420 warning invariati). `compileall` e `git diff --check` superati.
+- **Frontend completa**: `npm run test:run -- --maxWorkers=4 --reporter=dot` → **742 passati in 111 file** (prima 734/108); typecheck superato; `npm run build` superato (unico avviso preesistente `GrapesEmailBuilder`).
+- **Build**: JS 6.745.679 → 6.755.207 B (+9.528 B, +0,14%) in 148 file (prima 133); CSS 712.353 B invariato; `dist` 13.038.991 → 13.057.668 B (+18.677 B); PWA 15 voci, 767,33 KiB.
+- **Equivalenza**: hash route contratto invariato (`tests/test_phase5_route_contract.py`); AST backend identico per tutti i def spostati (unica differenza intenzionale `logger` con nome preservato); AST frontend identico per `api.ts` e solo export/commento per Bookings/Forms; 324 export runtime facade invariati.
+- **Test aggiornati**: solo 4 righe di patch target in 3 test esistenti (`booking_read_regressions`, `join_auto_issue`, `membership_payments_sumup`) spostate ai moduli di dominio; asserzioni invariate.
+- **PostgreSQL**: non eseguita su questa macchina (Docker/psql/postgres/WSL non disponibili); i 16 skip nella suite completa includono i test PostgreSQL, da rieseguire in CI o ambiente effimero autorizzato.
+
+### Rinvii dichiarati
+
+Workspace React Form (`OrgAdminFormsWorkspace`), hook/stato di dominio Bookings, route residue di soci/incassi/upload/quote, estrazione auth/MFA, contratti di risposta Q04, cicli servizi e confini transazionali/lock, split CSS/PWA. Nessuna Fase 6 avviata.
+
+## Audit architetturale finale · 19 dicembre 2026
+
+- Baseline quantitativa pre-ottimizzazione verificata su `85cabf57`; misure dettagliate, top 20 e matrice Phase 5 in `FINAL_ARCHITECTURE_AUDIT.md`.
+- Audit completo eseguito. Corretti i default booleani incompatibili con PostgreSQL e il backfill `strftime` non portabile. La successiva [verifica di rilascio](RELEASE_3_READINESS.md) ha corretto la revisione inedita del flag `is_manual` per preservare il default false.
+- Installazione Alembic verificata da database PostgreSQL vuoto e isolato fino a `20261207_01_manual_bool`, senza `init_db()` o stamp.
+- Route archive/accounting, facade frontend e cicli email/renewals e booking-room/booking verificati. Nessuna collisione route rilevata dal test di contratto.
+- Esito validazione completa con `.venv`: compileall; backend 1.588 passati/16 saltati; PostgreSQL 53 passati/0 saltati; frontend 746 passati; typecheck, build e `git diff --check` superati.
+- Verdetto: CONDITIONAL GO, subordinato alle verifiche di proxy/staging, prova Linux supervisor e gate CI. Rischi e limiti sono nel report finale.
+
+## Fase 5 — completamento architetturale · 19 dicembre 2026
+
+Le misure di `scripts/audit_architecture_metrics.py` confrontano il commit `85cabf57`, la fotografia dell’audit con tre cicli e il worktree finale. I valori intermedi riportati in precedenza erano stati raccolti durante le estrazioni.
+
+| Indicatore | Origine | Audit precedente | Finale |
+|---|---:|---:|---:|
+| File / righe backend | 195 / 77.800 | 218 / 78.434 | 248 / 79.348 |
+| File / righe frontend | 245 / 75.469 | 286 / 72.721 | 317 / 74.547 |
+| Cicli Python (componenti fortemente connesse) | 5 | 3 | 0 |
+| Righe Org Admin / Super Admin | 9.633 / 5.222 | 2.257 / 1.284 | 349 / 218 |
+| Righe Bookings / Forms | 3.216 / 3.569 | 1.607 / 1.930 | 219 / 44 |
+
+- **Router.** I due parent mantengono composizione e re-export. Separati autenticazione/MFA, amministratori, soci, quote, contabilità, upload, impostazioni, metriche, tessere, export e affiliazioni. Le quote restano montate tramite il router dei rinnovi. Dieci sequenze di route sono coperte dal contratto.
+- **Interfaccia.** I due workspace coordinano hook di stato e navigazione, richieste e azioni. Le viste di agenda, sale, finestre di dialogo, catalogo, builder, impostazioni e risposte sono separate. Aggiunte prove per caricamento differito, risposte obsolete, salvataggio dei campi e paginazione.
+- **Dipendenze.** Registro ORM comune, modelli per dominio, listener wallet, lock di allocazione, regole di accesso, saldi, prenotazioni di tessere, gateway ed emissioni separati. Un test verifica l’assenza di cicli nelle importazioni Python statiche. Preservate le correzioni PostgreSQL fino a `20261207_01_manual_bool`.
+- **Complessità.** Dal baseline al finale il punteggio AST scende da 52 a 36 per la migrazione degli ambiti condivisi, da 40 a 24 per il submit di iscrizione e da 31 a 21 per la composizione email. La fotografia a tre cicli contiene soltanto le dimensioni. Il confronto con il successivo rilevamento AST è in `FINAL_ARCHITECTURE_AUDIT.md`.
+- **Warning.** Da 11.435 a 18 senza filtri. Restano 14 avvisi di reflection SQLite, 3 identificatori OpenAPI condivisi e 1 avviso TestClient. La distribuzione originale esatta non è disponibile. Il report distingue il log vicino da 11.430 e la verifica intermedia da 74.
+- **Validazione.** Una sola invocazione finale di `validate`. Compileall superato, backend 1.591 superati, 16 saltati e un fallimento per un suffisso casuale interpretato come telefono. Corretta la fixture senza cambiare l’oscuramento dei dati. I 7 test del registro audit, inclusa la regressione sulla privacy, sono passati. Completati separatamente PostgreSQL (53 superati, zero saltati), typecheck, frontend (749 test in 113 file) e build. Nessuna seconda esecuzione integrale.
+- **Limiti.** Rimangono da verificare OpenSSL, symlink, supervisor Linux, proxy di staging e gate CI. Nessun deploy, push o intervento sull’infrastruttura.

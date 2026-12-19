@@ -6,6 +6,7 @@ database named assonam_phase3_test or stock_tests.
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import argparse
 import json
 import os
@@ -72,8 +73,8 @@ def seed_database(session, *, members: int, documents: int, bookings: int, campa
     existing = session.query(Organization).filter_by(slug="phase3-d08-main").first()
     if existing is not None:
         return existing
-    now = datetime.utcnow()
-    suffix = datetime.utcnow().strftime("%H%M%S")
+    now = utcnow_naive()
+    suffix = utcnow_naive().strftime("%H%M%S")
     _insert(session, Organization, [
         {"name": "Phase3 D08 Main", "slug": "phase3-d08-main", "is_active": True, "communications_enabled": True, "membership_fee_amount": Decimal("25.00"), "membership_fee_currency": "EUR"},
         {"name": "Phase3 D08 Other A", "slug": f"phase3-d08-other-a-{suffix}", "is_active": True, "communications_enabled": False, "membership_fee_amount": Decimal("25.00"), "membership_fee_currency": "EUR"},
@@ -361,7 +362,7 @@ def main() -> int:
                 reports.append(explain(session, sql, f"D06_metrics_{index}"))
             capture.statements.clear()
             with QueryCapture() as capture:
-                query = build_org_member_query(session, org_id=org_id, order="last_name_asc", now=datetime.utcnow())
+                query = build_org_member_query(session, org_id=org_id, order="last_name_asc", now=utcnow_naive())
                 member_search.search_member_page(query, "rossa", limit=25, offset=0)
             for index, sql in enumerate(capture.statements):
                 reports.append(explain(session, sql, f"D07_search_{index}"))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import gc
 import json
 import os
@@ -125,7 +126,7 @@ def main():
                 {"org_id": export_org.id, "first_name": "Export", "last_name": f"Socio {i:05}",
                  "email": f"export-{export_suffix}-{i}@example.com",
                  "status": MemberStatus.ACTIVE.value,
-                 "card_no": 500000 + i, "card_year": datetime.utcnow().year,
+                 "card_no": 500000 + i, "card_year": utcnow_naive().year,
                  "card_namespace": "digital", "joined_at": datetime(2026, 1, 1)}
                 for i in range(size)
             ]
@@ -138,7 +139,7 @@ def main():
             first_byte_ms = None
             chunks = 0
             total_bytes = 0
-            for chunk in iter_members_csv(org_id=export_org.id, now=datetime.utcnow(), chunk_size=500):
+            for chunk in iter_members_csv(org_id=export_org.id, now=utcnow_naive(), chunk_size=500):
                 if first_byte_ms is None:
                     first_byte_ms = (time.perf_counter() - started) * 1000
                 chunks += 1

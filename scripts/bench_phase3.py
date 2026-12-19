@@ -6,6 +6,7 @@ Run with an isolated temporary database:
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import argparse
 import gc
 import json
@@ -130,7 +131,7 @@ def new_org(db, kind: str, size: int, *, login: bool = False):
             OrgAdminToken(
                 admin_id=admin.id,
                 token_hash=hash_token(raw),
-                expires_at=datetime.utcnow() + timedelta(minutes=15),
+                expires_at=utcnow_naive() + timedelta(minutes=15),
             )
         )
         db.commit()
@@ -281,7 +282,7 @@ def bench_d05(size: int):
                 card_no=100000 + index,
                 card_year=date.today().year,
                 password_hash="hash",
-                joined_at=datetime.utcnow() - timedelta(days=index),
+                joined_at=utcnow_naive() - timedelta(days=index),
             )
             members.append(member)
         db.add_all(members)
@@ -339,7 +340,7 @@ def bench_d06(size: int):
     db = SessionLocal()
     try:
         org = new_org(db, "d06", size, login=True)
-        now = datetime.utcnow()
+        now = utcnow_naive()
         members = []
         for index in range(size):
             status = MemberStatus.PENDING_DOCS if index % 10 == 0 else MemberStatus.ACTIVE
@@ -416,7 +417,7 @@ def bench_d07(size: int):
             session = SessionLocal()
             try:
                 query = build_org_member_query(
-                    session, org_id=org.id, order="last_name_asc", now=datetime.utcnow()
+                    session, org_id=org.id, order="last_name_asc", now=utcnow_naive()
                 )
                 return search_member_page(
                     query, normalize_member_search("rossa"), limit=25, offset=0
