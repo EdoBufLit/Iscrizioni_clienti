@@ -480,3 +480,5 @@ Do not interpret "date without slots" as closed when a default booking schedule 
 - 13 dicembre 2026: per un cambio palette usare un token semantico per volta e verificare i contrasti con uno script, non a occhio; emerald/teal usati come stato positivo restano verdi, il verde di marca diventa blu.
 - 13 dicembre 2026: confrontare anche il peso della dicitura verticale con il riferimento di Connessioni e usare lo stesso grassetto nel fronte web e nel PNG.
 - 13 dicembre 2026: usare un solo account socio per indirizzo di accesso; riusare la password provata in iscrizione e consolidare i duplicati storici dopo conferma esplicita della casella.
+
+- 2026-12-19 · Per questa remediation il titolare ha scelto SHA-256 per gli archivi storici e restore completo del solo set corrente. Non riavviare i restore storici individuali.

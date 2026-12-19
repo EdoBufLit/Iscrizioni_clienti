@@ -1,0 +1,9 @@
+[Unit]
+Description=ASSO.N.A.M. verify one seventh of Restic data on the independent host
+
+[Timer]
+OnCalendar=*-*-02..31 08:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

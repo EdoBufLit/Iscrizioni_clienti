@@ -36,11 +36,9 @@ if ! flock -w 1200 9; then
   exit 1
 fi
 chmod 600 "$DEPLOY_ROOT/deploy.lock"
-find "$DEPLOY_ROOT" -mindepth 1 -maxdepth 1 -type d -name 'run.*' \
-  -mmin +60 ! -samefile "$DEPLOY_STAGE" -exec rm -rf -- {} +
 
 chmod 700 "$DEPLOY_STAGE"
-for required_file in app.env control.env ghcr.token deploy_remote.sh; do
+for required_file in app.env control.env ghcr.token deploy_remote.sh infrastructure_guard.py rollback_guard.py; do
   candidate="$DEPLOY_STAGE/$required_file"
   if [ ! -f "$candidate" ] || [ -L "$candidate" ]; then
     echo "::error::Protected deployment file is missing or unsafe: $required_file"
@@ -48,6 +46,8 @@ for required_file in app.env control.env ghcr.token deploy_remote.sh; do
   fi
   chmod 600 "$candidate"
 done
+
+python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" expire-stages --deploy-stage "$DEPLOY_STAGE"
 
 APP_ENV_SOURCE="$DEPLOY_STAGE/app.env"
 CONTROL_SOURCE="$DEPLOY_STAGE/control.env"
@@ -92,6 +92,13 @@ if ! git check-ref-format --branch "$BRANCH" >/dev/null 2>&1; then
 fi
 
 cd "$APP_PATH"
+# Use the guard shipped with this release, before touching the checkout or services.
+python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" deploy
+if [ "$APP_RUNTIME_CHANGED" = "true" ] || [ "$RUNTIME_CONFIG_CHANGED" = "true" ] \
+  || [ "$VIDEO_WORKER_CHANGED" = "true" ] || [ "$EVOLUTION_CHANGED" = "true" ] \
+  || [ "$MIGRATE" = "true" ] || [ "$WORKFLOW_EVENT" = "workflow_dispatch" ]; then
+  python3 -I -B "$DEPLOY_STAGE/rollback_guard.py"
+fi
 if [ ! -f docker-compose.yml ]; then
   echo "::error::docker-compose.yml not found in configured APP_PATH"
   exit 1
@@ -241,15 +248,40 @@ if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ]; then
     exit 1
   fi
   chmod 600 "$EVOLUTION_ENV_TMP"
+  # A release without an Evolution rollout must preserve the live bind mount.
+  if [ "$EVOLUTION_CHANGED" != "true" ] && [ -f secrets/evolution-api-lite.env ]; then
+    if ! cmp -s "$EVOLUTION_ENV_TMP" secrets/evolution-api-lite.env; then
+      echo "::error::Existing Evolution configuration differs. Schedule a separate rollout."
+      exit 1
+    fi
+    rm -f -- "$EVOLUTION_ENV_TMP"
+    EVOLUTION_ENV_TMP=""
+  fi
   COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.evolution-lite.yml"
 fi
 
+# Enable only after the scheduled service-by-service rollout. Otherwise a
+# normal deploy could recreate the database just to change its log driver.
+if [ -f "$DEPLOY_ROOT/logging.enabled" ] && [ ! -L "$DEPLOY_ROOT/logging.enabled" ]; then
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.logging.yml"
+  if [ -f "$DEPLOY_ROOT/db-logging.enabled" ] && [ ! -L "$DEPLOY_ROOT/db-logging.enabled" ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.db-logging.yml"
+  fi
+  if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ] \
+    && [ -f "$DEPLOY_ROOT/evolution-logging.enabled" ] && [ ! -L "$DEPLOY_ROOT/evolution-logging.enabled" ]; then
+    COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.evolution-logging.yml"
+  fi
+fi
+
+python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" deploy
 # Only replace active configuration after all validation and derived-file
 # rendering has succeeded. Both temporary files live beside their targets.
 mv -f "$ENV_TMP" .env
 ENV_TMP=""
 if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ]; then
-  mv -f "$EVOLUTION_ENV_TMP" secrets/evolution-api-lite.env
+  if [ -n "$EVOLUTION_ENV_TMP" ]; then
+    mv -f "$EVOLUTION_ENV_TMP" secrets/evolution-api-lite.env
+  fi
   EVOLUTION_ENV_TMP=""
 else
   rm -f secrets/evolution-api-lite.env || true
@@ -366,12 +398,14 @@ if [ "$APP_RUNTIME_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed app-runtime image"
   docker compose $COMPOSE_FILES --profile ops pull web email-worker low-cards-worker file-deletion-worker whatsapp-webhook-worker membership-payments-worker google-wallet-sync-worker migrate
   log_memory_snapshot "after_app_pull"
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   echo "[deploy] Running Alembic migrations from pulled runtime image"
   docker compose $COMPOSE_FILES --profile ops run -T --rm --no-deps migrate </dev/null
   log_memory_snapshot "after_migrate"
 fi
 
 if [ "$APP_RUNTIME_ROLLOUT_NEEDED" = "true" ]; then
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   if [ "$(dotenv_value APPLE_WALLET_ENABLED)" = "true" ]; then
     docker compose $COMPOSE_FILES run -T --rm --no-deps web python -c \
       'from app.services.apple_wallet import apple_wallet_available; import sys; sys.exit(0 if apple_wallet_available() else "Apple Wallet signing credentials are invalid or expired")' </dev/null
@@ -394,6 +428,7 @@ fi
 if [ "$AFFILIATION_VIDEO_WORKER_ENABLED" = "true" ] && [ "$VIDEO_WORKER_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed affiliation-video-worker image"
   docker compose $COMPOSE_FILES --profile video-worker pull affiliation-video-worker
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   docker compose $COMPOSE_FILES --profile video-worker up -d --no-deps affiliation-video-worker
   log_memory_snapshot "after_video_rollout"
 fi
@@ -404,6 +439,7 @@ fi
 if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ] && [ "$EVOLUTION_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed evolution-api image"
   docker compose $COMPOSE_FILES pull evolution-api
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   docker compose $COMPOSE_FILES up -d --no-deps evolution-api
   log_memory_snapshot "after_evolution_rollout"
 fi
@@ -417,6 +453,7 @@ sleep 60
 log_memory_snapshot "post_deploy_60s"
 sleep 120
 log_memory_snapshot "post_deploy_180s"
+python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
 
 for required_service in db web email-worker low-cards-worker file-deletion-worker whatsapp-webhook-worker membership-payments-worker google-wallet-sync-worker; do
   wait_for_service_ready "" "$required_service" 60

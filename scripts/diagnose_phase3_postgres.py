@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from app.time_utils import utcnow_naive
 import argparse
+from contextlib import ExitStack
 import json
 import os
 import sys
@@ -15,6 +16,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from sqlalchemy import event, insert, text
 from sqlalchemy.engine import make_url
@@ -336,9 +338,15 @@ def main() -> int:
         ensure_migration_indexes(session)
         org_id = org.id
         fake_admin = SimpleNamespace(org_id=org_id, organization=org, id=1)
-        original_admin = org_admin._get_current_org_admin
-        org_admin._get_current_org_admin = lambda _request, _db: fake_admin
-        try:
+        # Phase 5 moved the handlers into separate modules. Patch their local
+        # bindings only in this isolated benchmark, restoring each on exit.
+        with ExitStack() as overrides:
+            for handler in (org_admin.list_communications_campaigns,
+                            org_admin.list_org_members, org_admin.org_metrics):
+                overrides.enter_context(patch(
+                    f"{handler.__module__}._get_current_org_admin",
+                    new=lambda _request, _db: fake_admin,
+                ))
             reports = []
             queries = []
             with QueryCapture() as capture:
@@ -441,8 +449,6 @@ def main() -> int:
             if args.output:
                 Path(args.output).write_text(payload, encoding="utf-8")
             print(payload)
-        finally:
-            org_admin._get_current_org_admin = original_admin
     finally:
         session.close()
     return 0

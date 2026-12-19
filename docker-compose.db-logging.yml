@@ -1,0 +1,8 @@
+# Shared with Evolution. Apply only during a separate database maintenance window.
+services:
+  db:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

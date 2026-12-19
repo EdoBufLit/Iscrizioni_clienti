@@ -1,0 +1,9 @@
+[Unit]
+Description=ASSO.N.A.M. stale infrastructure observations
+
+[Timer]
+OnCalendar=*-*-* *:02,07,12,17,22,27,32,37,42,47,52,57:00 UTC
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

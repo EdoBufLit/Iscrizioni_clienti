@@ -1,0 +1,19 @@
+# Opt in during a scheduled rollout, one service at a time. Never start the
+# full stack just to apply this override: db and Evolution hold live sessions.
+x-log-policy: &bounded
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  web: *bounded
+  migrate: *bounded
+  email-worker: *bounded
+  membership-payments-worker: *bounded
+  low-cards-worker: *bounded
+  google-wallet-sync-worker: *bounded
+  file-deletion-worker: *bounded
+  whatsapp-webhook-worker: *bounded
+  affiliation-video-worker: *bounded

@@ -1,3 +1,21 @@
+## Fase 5 ? Primo incremento di modularizzazione architetturale (16 dicembre 2026)
+
+- [x] Analizzare domini, dipendenze, cicli e dimensioni; produrre `PHASE_5_ARCHITECTURE_PLAN.md`.
+- [x] Aggiungere test di caratterizzazione: snapshot route FastAPI effettivo, export runtime client API, utility estratte.
+- [x] Suddividere `frontend/src/lib/api.ts` in 25 moduli di dominio con facade compatibile, client HTTP unico e stessi export runtime.
+- [x] Estrarre domini route da `org_admin.py`, `super_admin.py` e `join.py` in subrouter ordinati con helper condivisi e re-export compatibili.
+- [x] Estrarre tipi/utility/primitive/componenti di presentazione da `OrgAdminBookings.tsx` e tipi/utility da `OrgAdminForms.tsx`.
+- [x] Eseguire test mirati e completi: backend 1.580 passati/16 saltati, frontend 742 passati/111 file, typecheck, build, compileall, diff check.
+- [ ] Eseguire la suite PostgreSQL dedicata in ambiente effimero autorizzato (non disponibile su questa macchina).
+- [x] Redigere `PHASE_5_PARTIAL_REPORT.md`, aggiornare `OPTIMIZATION_PROGRESS.md`, `AGENTS.md` e il piano architetturale.
+
+### Review
+
+- Estratti 4 domini route Org Admin (80 handler), 3 domini Super Admin (54 funzioni/58 registrazioni con alias `/api/admin`) e 2 domini Join (7 handler); `join.py` 1.471 ? 209 righe, `org_admin.py` 9.782 ? 5.850, `super_admin.py` 5.222 ? 2.142. Snapshot route e AST equivalence verdi.
+- Client API: `api.ts` 7.734 ? facade 51 righe + 25 moduli (7.837 righe); 324 export runtime invariati; nessun ciclo runtime tra moduli.
+- Bookings: 9 moduli (1.570 righe) estratti, componente principale 3.274 ? 1.727; Forms: 3 moduli (521 righe), workspace React rinviato.
+- Verifiche: backend 1.580 passati/16 saltati (221,63 s), frontend 742/111, typecheck, build, compileall e git diff --check superati. PostgreSQL non eseguibile localmente (nessun Docker/psql/WSL): rimandata a CI/ambiente effimero. Nessun commit, push, deploy o Fase 6.
+
 ## Bozze nelle Comunicazioni del Super Admin
 
 - [x] Salvare sul server le bozze per account Super Admin, con oggetto, testo, formattazione e destinatari, anche prima che il messaggio sia pronto per l’invio.
@@ -7644,3 +7662,11 @@ Build di produzione riuscita, 708 test frontend e 47 backend mirati superati. Co
 ### Review della revisione
 
 Giudizio **GO** condizionato ai tre job di test della pipeline. Tutte le metriche dichiarate dalle Fasi 3 e 4 sono riproducibili; una regressione bloccante introdotta dalla Fase 4 (Q08) e un difetto latente della Fase 3 (D05) sono stati corretti con test di regressione. Suite: frontend 734/734, backend 1.578/1.578, PostgreSQL 53/53, tre immagini Docker costruite, smoke worker/renderer/app superati, Fasi 1-2 preservate. Rischi residui documentati in `PRE_RELEASE_REVIEW_PHASE_3_4.md` §9, fra cui il test intermittente `test_legacy_integration_context_is_resolved_without_changing_the_tenant_boundary` (area non modificata, non corretto per vincolo di perimetro). Fase 5 non avviata.
+
+## Completamento Fase 5
+- [ ] Verificare incremento iniziale e misurare baseline
+- [ ] Completare Forms e Bookings con prove di equivalenza
+- [ ] Separare domini backend e verificare dipendenze
+- [ ] Consolidare Q04 con gate CI
+- [ ] Verificare suite, prestazioni, PWA, browser, PostgreSQL e Docker
+- [ ] Aggiornare mappa architetturale e rapporto comparativo

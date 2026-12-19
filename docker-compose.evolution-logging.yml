@@ -1,0 +1,8 @@
+# Include only alongside docker-compose.evolution-lite.yml.
+services:
+  evolution-api:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

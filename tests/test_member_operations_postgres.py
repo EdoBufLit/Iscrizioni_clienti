@@ -21,6 +21,60 @@ from app.services import member_accounting as ledger, member_bulk as bulk
 from sqlalchemy import text
 
 
+def test_member_status_revision_accepts_enum_and_preserves_history(stock_db, monkeypatch):
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+    from app.services.member_filters import build_org_member_query
+    from app.services.public_renewals import find_annual_cardholder
+
+    sessions, org_id, _ = stock_db
+    revision = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(
+        "20261219_01_member_status_text"
+    ).module
+    with sessions() as db:
+        conn = db.connection()
+        monkeypatch.setattr(revision, "op", Operations(MigrationContext.configure(conn)))
+        sql = conn.exec_driver_sql
+        sql("CREATE TYPE memberstatus AS ENUM "
+            "('PENDING_VERIFICATION','PENDING_DOCS','PENDING_CARDS','ACTIVE')")
+        sql("ALTER TABLE members ALTER COLUMN status TYPE memberstatus USING status::memberstatus")
+        sql("INSERT INTO members (status) SELECT unnest(enum_range(NULL::memberstatus))")
+        sql("INSERT INTO members (status) VALUES (NULL)")
+        before = sql("SELECT id, lower(status::text), xmin::text FROM members ORDER BY id").all()
+        revision.upgrade()
+        assert sql("SELECT id, status FROM members ORDER BY id").all() == [
+            (key, value) for key, value, _ in before
+        ]
+        assert sql("SELECT pg_typeof(status)::text FROM members LIMIT 1").scalar_one() == "text"
+        sql("INSERT INTO members (status) VALUES ('REJECTED'), ('EXPIRED'), ('custom_legacy')")
+        revision.upgrade()
+        assert sql("SELECT status FROM members ORDER BY id DESC LIMIT 3").scalars().all() == [
+            "custom_legacy", "expired", "rejected"
+        ]
+        for i, state in enumerate(MemberStatus):
+            db.add(Member(org_id=org_id, email=f"state-{i}@example.test", status=state,
+                          card_no=990001 + i, card_year=YEAR, membership_type="annual"))
+        db.flush()
+        db.expire_all()
+        assert len(MemberStatus) == 6
+        for state in MemberStatus:
+            row = db.query(Member).filter_by(org_id=org_id, status=state).one()
+            assert row.status is state
+            found = find_annual_cardholder(db, org_id=org_id, email=row.email)
+            assert (found is row) == (state in (MemberStatus.ACTIVE, MemberStatus.EXPIRED))
+        assert build_org_member_query(db, org_id=org_id, status="pending").count() == 3
+        assert build_org_member_query(db, org_id=org_id, status="rejected").count() == 1
+        # A previously deployed app reads the same strings. Downgrade must not
+        # shrink the domain, modify unrelated fields, or rewrite canonical rows.
+        snapshot = "SELECT ctid, to_jsonb(m) FROM members m ORDER BY id"
+        original = sql(snapshot).all()
+        revision.downgrade()
+        revision.upgrade()
+        assert sql(snapshot).all() == original
+
+
 def test_manual_boolean_revision_keeps_implicit_members_non_manual(stock_db, monkeypatch):
     from alembic.config import Config
     from alembic.migration import MigrationContext

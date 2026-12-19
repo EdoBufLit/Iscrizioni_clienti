@@ -1,0 +1,13 @@
+Host storagebox
+    HostName REPLACE_WITH_STORAGEBOX_HOST
+    User REPLACE_WITH_STORAGEBOX_SUBACCOUNT
+    Port 23
+    IdentityFile /etc/assonam-backup/identity
+    IdentitiesOnly yes
+    BatchMode yes
+    StrictHostKeyChecking yes
+    UserKnownHostsFile /etc/assonam-backup/known_hosts
+    GlobalKnownHostsFile /dev/null
+    ConnectTimeout 20
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

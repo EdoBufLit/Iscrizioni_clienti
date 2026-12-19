@@ -1,0 +1,18 @@
+[Unit]
+Description=ASSO.N.A.M. infrastructure %i
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/assonam/infra_monitor.py %i
+StateDirectory=assonam-monitor
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=read-only
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=50
+SyslogLevelPrefix=yes
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=10
