@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def smoke():
+    release = "--release4" in sys.argv
     import uvicorn
     from sqlalchemy import create_engine, text
     from starlette.requests import Request
@@ -89,6 +90,27 @@ def smoke():
                             joined_at=utcnow_naive(),
                         )
                     )
+                if release:
+                    from datetime import timedelta
+                    from app.models import AccountingAllocation, AccountingReceipt, Booking
+                    from app.security import get_password_hash
+
+                    db.flush()
+                    member = db.query(Member).filter_by(email="socio0@example.org").one()
+                    member.password_hash = get_password_hash("TestPass123!")
+                    member.card_year = utcnow_naive().year
+                    db.add(Booking(association_id=org.id, member_id=member.id, customer_name="Giulia",
+                                   booking_date=utcnow_naive().date()+timedelta(days=2),
+                                   booking_time="20:00", party_size=3, status="confirmed"))
+                    receipt = AccountingReceipt(org_id=org.id, amount_cents=5000, method="cash",
+                                                paid_on=utcnow_naive().date(), source="manual",
+                                                reference="INC-33", description="Acconto quota")
+                    db.add(receipt)
+                    db.flush()
+                    db.add(AccountingAllocation(org_id=org.id, receipt_id=receipt.id, member_id=member.id,
+                                                member_name="Giulia Esempio 1", kind="initial",
+                                                target_key="initial:1", membership_year=member.card_year,
+                                                amount_cents=2500, expected_cents=5000))
                 db.commit()
             server = uvicorn.Server(
                 uvicorn.Config(
@@ -119,7 +141,7 @@ def smoke():
                     ],
                 }
                 subprocess.run(
-                    ["node", "scripts/modulistica_smoke.cjs"],
+                    ["node", "scripts/release4_smoke.cjs" if release else "scripts/modulistica_smoke.cjs"],
                     cwd=ROOT,
                     input=json.dumps(credentials),
                     text=True,
@@ -128,7 +150,7 @@ def smoke():
                 )
                 pdfs = list(Path(uploads, "modulistica").rglob("*.pdf"))
                 sizes = [p.stat().st_size for p in pdfs]
-                assert len(sizes) == 38 and min(sizes) > 0
+                assert len(sizes) == (1 if release else 38) and min(sizes) > 0
                 print(
                     f"Archive: {len(sizes)} PDFs, {sum(sizes)} bytes, "
                     f"min={min(sizes)}, max={max(sizes)}"

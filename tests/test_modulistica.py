@@ -174,6 +174,19 @@ def test_catalog_authorization_and_validation(client, setup):
     )
     assert client.get(SUPER + "/templates").status_code == 401
     client.cookies.set(SUPER_ADMIN_SESSION_COOKIE, token)
+    from app.models_modulistica import Template, Version
+    from app.services.modulistica.templates import catalog
+    receipt = model(client, "Ricevuta di pagamento")
+    assert receipt["payment_receipt"]
+    # The catalogue is shared by all test tenants. Roll back the temporary revision.
+    with SessionLocal() as db:
+        template = db.get(Template, receipt["id"])
+        template.revision += 1
+        db.add(Version(template_id=template.id, revision=template.revision,
+                       spec=receipt["spec"] | {"name": "Ricevuta associativa"}))
+        db.flush()
+        current = next(t for t in catalog(db, None) if t["payment_receipt"])
+        assert current["spec"].name == "Ricevuta associativa"
     spec = t["spec"] | {"name": "Modello globale di prova"}
     key = client.post(SUPER + "/templates", json=spec).json()["id"]
     link = f"/templates/{key}"
@@ -267,7 +280,7 @@ def test_accounting(client, setup):
             kind="annual",
             member_id=ids[0],
             amount_cents=2550,
-            expected_cents=2550,
+            expected_cents=4000,
             target_key="annual:1",
             membership_year=2026,
             member_name="Giulia Esempio",
@@ -281,6 +294,31 @@ def test_accounting(client, setup):
     data = client.post(API + "/preview", json=body)
     text = PdfReader(BytesIO(data.content)).pages[0].extract_text()
     assert "25,50 €" in text and "INC-33" in text
+    assert client.post(API + "/preview", json=body | {"receipt_version": 2}).status_code == 404
+    generated = generate(client, body | {"receipt_version": 1})
+    assert client.get(API + f"/documents?allocation_id={key}").json()["items"][0]["id"] == generated["documents"][0]
+    with SessionLocal() as db:
+        from app.services.member_accounting import detail
+        link = db.get(AccountingAllocation, key)
+        assert detail(db, receipt=link.receipt)["allocations"][0]["documents"] == 1
+        assert db.query(AccountingReceipt).filter_by(org_id=org).count() == 1
+        # A second recipient shares this receipt. A later receipt settles the first member.
+        later = AccountingReceipt(org_id=org, amount_cents=1450, method="cash",
+                                  paid_on=date(2026, 2, 1), reference="SALDO", source="manual")
+        db.add(later)
+        db.flush()
+        db.add_all([
+            AccountingAllocation(org_id=org, receipt_id=receipt_id, kind="annual",
+                                 member_id=ids[index], amount_cents=amount, expected_cents=4000,
+                                 target_key=f"annual:{index+1}", membership_year=2026, member_name="Esempio")
+            for receipt_id, index, amount in [(link.receipt_id, 1, 2450), (later.id, 0, 1450)]
+        ])
+        db.commit()
+    options = client.get(API + f"/members/{ids[0]}/payments?allocation_id={key}").json()
+    assert len(options) == 1 and options[0]["amount"] == 2550
+    original = client.post(API + "/preview", json=body)
+    original_text = PdfReader(BytesIO(original.content)).pages[0].extract_text()
+    assert "25,50 €" in original_text and "INC-33" in original_text and "SALDO" not in original_text
     assert (
         client.post(API + "/preview", json=body | {"member_ids": [ids[1]]}).status_code
         == 404
@@ -301,6 +339,7 @@ def test_accounting(client, setup):
         link = db.get(AccountingAllocation, key)
         link.payment_id = payment.id
         link.reversed_at = utcnow_naive()
+        db.query(AccountingReceipt).filter_by(org_id=org, reference="SALDO").update({"voided": True})
         db.commit()
     assert client.post(API + "/preview", json=body).status_code == 404
     del body["allocation_id"]

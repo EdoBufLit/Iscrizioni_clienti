@@ -30,12 +30,13 @@ cleanup_deploy_stage() {
 }
 trap cleanup_deploy_stage EXIT HUP INT TERM
 
-exec 9>"$DEPLOY_ROOT/deploy.lock"
+exec 9<>"$DEPLOY_ROOT/deploy.lock"
 if ! flock -w 1200 9; then
   echo "::error::Timed out waiting for the production deployment lock"
   exit 1
 fi
 chmod 600 "$DEPLOY_ROOT/deploy.lock"
+touch "$DEPLOY_ROOT/deploy.lock"
 
 chmod 700 "$DEPLOY_STAGE"
 for required_file in app.env control.env ghcr.token deploy_remote.sh infrastructure_guard.py rollback_guard.py; do
@@ -93,12 +94,26 @@ fi
 
 cd "$APP_PATH"
 # Use the guard shipped with this release, before touching the checkout or services.
-python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" deploy
+IMAGE_LAYERS="$(control_value IMAGE_LAYERS)"
+targets=()
+extra=()
+if [ "$APP_RUNTIME_CHANGED" = "true" ]; then targets+=(APP); fi
+if [ "$VIDEO_WORKER_CHANGED" = "true" ] && [ "$(dotenv_value AFFILIATION_VIDEO_WORKER_ENABLED)" = "true" ]; then targets+=(VIDEO); fi
+if [ "$EVOLUTION_CHANGED" = "true" ] && [ "$(dotenv_value ENABLE_WHATSAPP_EVOLUTION)" = "true" ]; then targets+=(EVOLUTION); fi
+if [ "$MIGRATE" = "true" ]; then extra+=(--importing); targets=(IMPORT "${targets[@]}"); fi
+cached='{}'
+check_deploy_space() {
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" deploy --cached "$cached" --layers "$IMAGE_LAYERS" "${extra[@]}" --targets "${targets[@]}"
+}
 if [ "$APP_RUNTIME_CHANGED" = "true" ] || [ "$RUNTIME_CONFIG_CHANGED" = "true" ] \
   || [ "$VIDEO_WORKER_CHANGED" = "true" ] || [ "$EVOLUTION_CHANGED" = "true" ] \
   || [ "$MIGRATE" = "true" ] || [ "$WORKFLOW_EVENT" = "workflow_dispatch" ]; then
+  cached="$(sudo -n /usr/bin/python3 -I -B /usr/local/lib/assonam/release_guard.py --estimate <&9)"
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" pre-release --cached "$cached" --layers "$IMAGE_LAYERS" "${extra[@]}" --targets "${targets[@]}"
+  sudo -n /usr/bin/python3 -I -B /usr/local/lib/assonam/release_guard.py <&9
   python3 -I -B "$DEPLOY_STAGE/rollback_guard.py"
 fi
+check_deploy_space
 if [ ! -f docker-compose.yml ]; then
   echo "::error::docker-compose.yml not found in configured APP_PATH"
   exit 1
@@ -273,7 +288,7 @@ if [ -f "$DEPLOY_ROOT/logging.enabled" ] && [ ! -L "$DEPLOY_ROOT/logging.enabled
   fi
 fi
 
-python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" deploy
+check_deploy_space
 # Only replace active configuration after all validation and derived-file
 # rendering has succeeded. Both temporary files live beside their targets.
 mv -f "$ENV_TMP" .env
@@ -366,6 +381,7 @@ docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin < "$GHCR_TOKEN_SOURCE"
 log_memory_snapshot "after_db"
 
 if [ "$MIGRATE" = "true" ]; then
+  check_deploy_space
   echo "[migrate] MIGRATE=true: starting Postgres service only"
   SQLITE_SOURCE="$(pwd)/data/app.db"
   if [ ! -f "$SQLITE_SOURCE" ]; then
@@ -392,16 +408,20 @@ if [ "$MIGRATE" = "true" ]; then
     dimitri/pgloader:latest \
     pgloader /run/secrets/migration.load
   rm -f "$PGLOADER_FILE"
+  extra=()
+  targets=("${targets[@]:1}")
 fi
 
 if [ "$APP_RUNTIME_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed app-runtime image"
+  check_deploy_space
   docker compose $COMPOSE_FILES --profile ops pull web email-worker low-cards-worker file-deletion-worker whatsapp-webhook-worker membership-payments-worker google-wallet-sync-worker migrate
   log_memory_snapshot "after_app_pull"
-  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
+  python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout --migration
   echo "[deploy] Running Alembic migrations from pulled runtime image"
   docker compose $COMPOSE_FILES --profile ops run -T --rm --no-deps migrate </dev/null
   log_memory_snapshot "after_migrate"
+  targets=("${targets[@]:1}")
 fi
 
 if [ "$APP_RUNTIME_ROLLOUT_NEEDED" = "true" ]; then
@@ -427,7 +447,9 @@ fi
 
 if [ "$AFFILIATION_VIDEO_WORKER_ENABLED" = "true" ] && [ "$VIDEO_WORKER_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed affiliation-video-worker image"
+  check_deploy_space
   docker compose $COMPOSE_FILES --profile video-worker pull affiliation-video-worker
+  targets=("${targets[@]:1}")
   python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   docker compose $COMPOSE_FILES --profile video-worker up -d --no-deps affiliation-video-worker
   log_memory_snapshot "after_video_rollout"
@@ -438,6 +460,7 @@ fi
 
 if [ "$ENABLE_WHATSAPP_EVOLUTION" = "true" ] && [ "$EVOLUTION_CHANGED" = "true" ]; then
   echo "[deploy] Pulling refreshed evolution-api image"
+  check_deploy_space
   docker compose $COMPOSE_FILES pull evolution-api
   python3 -I -B "$DEPLOY_STAGE/infrastructure_guard.py" rollout
   docker compose $COMPOSE_FILES up -d --no-deps evolution-api

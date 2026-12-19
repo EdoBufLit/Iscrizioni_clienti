@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import {
   AuthError,
   fetchMemberBookings,
+  cancelMemberBooking,
   submitMemberBookingNote,
   type MemberAvailableBookingForm,
   type MemberBookingItem,
@@ -46,6 +47,7 @@ const DashboardBookings = () => {
   const [loading, setLoading] = useState(() => !readCachedApi("member:bookings"));
   const [error, setError] = useState<string | null>(null);
   const [activeBookingId, setActiveBookingId] = useState<number | null>(null);
+  const [cancel, setCancel] = useState<MemberBookingItem | null>(null);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -223,6 +225,7 @@ const DashboardBookings = () => {
                       </p>
                     )}
                   </div>
+                  <div className="flex flex-col gap-2 sm:max-w-56">
                   <button
                     type="button"
                     className="btn-ghost w-full shrink-0 justify-center sm:w-auto"
@@ -230,6 +233,9 @@ const DashboardBookings = () => {
                   >
                     Modifica / note
                   </button>
+                  {booking.cancel_reason ? <small>{booking.cancel_reason}</small> : booking.revision &&
+                    <button type="button" className="btn-secondary" onClick={() => { setError(null); setCancel(booking); }}>Annulla prenotazione</button>}
+                  </div>
                 </div>
               </article>
             );
@@ -237,6 +243,27 @@ const DashboardBookings = () => {
         </div>
       )}
 
+      {cancel && <ModalShell open onClose={() => !submitting && setCancel(null)} closeDisabled={submitting}
+        title="Annullare la prenotazione?" sizeClassName="max-w-md">
+        <strong>{cancel.source_form?.title || "Prenotazione"}</strong>
+        <p>{cancel.event_summary}</p>
+        <p className="my-3">{formatDate(cancel.booking_date)} · {cancel.booking_time || "Orario da definire"} · {cancel.party_size ?? "—"} persone</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-secondary" disabled={submitting} onClick={() => setCancel(null)}>Mantieni prenotazione</button>
+          <button className="btn-primary" disabled={submitting} onClick={async () => {
+            setSubmitting(true);
+            setError(null);
+            try {
+              const { booking } = await cancelMemberBooking(cancel);
+              setItems(current => current.map(item => item.id === booking.id ? booking : item));
+              setCancel(null);
+            } catch (err) {
+              setError((err as Error).message);
+            } finally { setSubmitting(false); }
+          }}>{submitting ? "Annullamento…" : "Conferma disdetta"}</button>
+        </div>
+      </ModalShell>}
       <ModalShell
         open={Boolean(activeBooking)}
         onClose={() => {

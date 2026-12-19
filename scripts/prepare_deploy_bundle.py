@@ -82,6 +82,7 @@ APP_ENV_KEYS = (
 )
 
 CONTROL_KEYS = (
+    "IMAGE_LAYERS",
     "APP_PATH",
     "BRANCH",
     "APP_RUNTIME_CHANGED",

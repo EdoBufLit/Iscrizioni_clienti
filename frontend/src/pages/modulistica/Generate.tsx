@@ -17,15 +17,25 @@ export default function Generate({ params }: { params: URLSearchParams }) {
   const draft = Number(params.get("draft")) || undefined;
   const member = Number(params.get("member_id")) || undefined;
   const loaded = useRead((s) => api.draft(draft!, s), String(draft), !!draft);
+  const origin = Number(params.get("allocation_id")) || undefined;
+  const receipt =
+    origin === undefined ? undefined : models.find(
+      (m) =>
+        m.global_model && m.available &&
+        m.spec.subject === "member" &&
+        m.payment_receipt,
+    );
   const [choice, setChoice] = useState(Number(params.get("model")));
   if (draft && !loaded.value) return <Loading error={loaded.error} />;
-  const key = choice || loaded.value?.template_id;
+  if (origin && (!receipt || !member)) return <p role="alert">Ricevuta non disponibile. Controlla il modello e l’abbinamento.</p>;
+  const key = receipt?.id || choice || loaded.value?.template_id;
   const model = models.find((m) => m.id === key && m.available);
   return (
     <>
       <div className="md-tools">
         <select
           className="md-search"
+          disabled={!!receipt}
           aria-label="Modello"
           value={key || ""}
           onChange={(e) => setChoice(Number(e.target.value))}
@@ -57,6 +67,8 @@ export default function Generate({ params }: { params: URLSearchParams }) {
       ) : (
         <Prepare
           key={model.id}
+          origin={origin}
+          version={Number(params.get("version")) || undefined}
           model={model}
           member={member}
           draft={draft}
@@ -68,11 +80,15 @@ export default function Generate({ params }: { params: URLSearchParams }) {
 }
 
 function Prepare({
+  origin,
+  version,
   model,
   member,
   draft,
   loaded,
 }: {
+  origin?: number;
+  version?: number;
   model: DocModel;
   member?: number;
   draft?: number;
@@ -94,7 +110,9 @@ function Prepare({
       ),
     ),
   );
-  const [allocation, setAllocation] = useState(matching?.allocation_id);
+  const [allocation, setAllocation] = useState(
+    origin || matching?.allocation_id,
+  );
   const [title, setTitle] = useState(loaded?.title || spec.name);
   const [picker, open] = useState(false);
   const [sample, setSample] = useState<{ file: Blob; revision: number }>();
@@ -118,10 +136,15 @@ function Prepare({
     !!first,
   );
   const receipts = useRead(
-    (s) => api.payments(first, s),
+    (s) =>
+      api.payments(first, s, origin || matching?.allocation_id || undefined),
     String(first),
     pay && ids.length === 1,
   );
+  const selected = receipts.value?.find((r) => r.id === allocation);
+  const changed =
+    !!allocation && (!selected || (version && selected.version !== version) ||
+      (matching?.receipt_version && selected.version !== matching.receipt_version));
   const many = spec.subject === "member" && ids.length > 1;
   const body: DocSelection = {
     template_id: model.id,
@@ -130,6 +153,7 @@ function Prepare({
     values,
     title: title || spec.name,
     allocation_id: allocation,
+    receipt_version: selected?.version,
   };
   const stale =
     !updated && !!loaded && (!matching || matching.revision !== model.revision);
@@ -219,7 +243,14 @@ function Prepare({
   return (
     <div className={"md-generate" + (view && preview ? " show-preview" : "")}>
       <section className="md-form">
-        <fieldset disabled={busy} className="md-stack">
+        {changed && (
+          <p role="status">
+            {!receipts.value && !receipts.error
+              ? "Verifica incasso…"
+              : "Incasso modificato o non disponibile. Riapri Incassi."}
+          </p>
+        )}
+        <fieldset disabled={busy || !!changed} className="md-stack">
           <small>
             {subjects[spec.subject]} · v{model.revision}
           </small>
@@ -242,7 +273,7 @@ function Prepare({
           </label>
           {needsPeople && (
             <div className="md-tools">
-              <button onClick={() => open(true)}>
+              <button disabled={!!origin} onClick={() => open(true)}>
                 {ids.length ? "Cambia selezione" : "Seleziona soci"}
               </button>
               {ids.length > 0 && (
@@ -257,14 +288,22 @@ function Prepare({
           {pay && (
             <>
               <p className="md-note">
-                Per ogni socio viene usato l’ultimo incasso attribuito o, in sua
-                assenza, l’ultimo pagamento completato.
+                {allocation && !selected ? "Verifica dell’abbinamento selezionato" : selected ? (
+                  <>
+                    Incasso #{selected.receipt_id} ·{" "}
+                    {selected.year || "Anno non indicato"} · {selected.method} ·{" "}
+                    {selected.description || "Causale non indicata"}
+                  </>
+                ) : (
+                  "Per ogni socio viene usato l’ultimo incasso attribuito o, in sua assenza, l’ultimo pagamento completato."
+                )}
               </p>
               {receipts.error && <p role="alert">{receipts.error}</p>}
               {!!receipts.value?.length && ids.length === 1 && (
                 <label>
                   Incasso
                   <select
+                    disabled={!!origin}
                     value={allocation || ""}
                     onChange={(e) => {
                       reset();
@@ -334,7 +373,7 @@ function Prepare({
         )}
         <div className="md-tools md-actions">
           <button
-            disabled={busy}
+            disabled={busy || !!changed}
             onClick={() =>
               run(async () => {
                 const d = await api.saveDraft(body, draftId);
@@ -346,7 +385,7 @@ function Prepare({
           >
             Salva bozza
           </button>
-          <button className="md-primary" disabled={busy} onClick={prepare}>
+          <button className="md-primary" disabled={busy || !!changed} onClick={prepare}>
             Anteprima{many ? " campione" : ""}
           </button>
         </div>
@@ -360,7 +399,7 @@ function Prepare({
               </button>
               <button
                 className="md-primary"
-                disabled={busy || stale}
+                disabled={busy || stale || !!changed}
                 onClick={submit}
               >
                 Conferma e genera{many ? " " + ids.length + " PDF" : ""}

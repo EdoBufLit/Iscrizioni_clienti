@@ -6,6 +6,7 @@ import { useToast } from "../../components/ui/ToastProvider";
 import { formatMemberDate } from "../../lib/memberDates";
 import { publicUploadHint, validatePublicDocumentUpload } from "../../lib/uploadValidation";
 import "./MemberDashboard.css";
+import MyDocuments from "./MyDocuments";
 
 const DOC_LABELS: Record<string, string> = { identity: "Documento di identità", fiscal_code: "Codice fiscale" };
 const STATUS_LABELS: Record<string, string> = { approved: "Approvato", pending: "In verifica", uploaded: "In verifica", rejected: "Da sostituire", missing: "Da caricare" };
@@ -138,7 +139,8 @@ export default function DashboardDocuments() {
   }
 
   return <div className="member-documents" data-tour="member-documents">
-    <header><h1>Documentazione</h1><p>Carica i documenti e inviali alla tua associazione per la verifica.</p></header>
+    <header><h1>Documentazione</h1><p>Consulta i PDF condivisi e gestisci i documenti richiesti dalla tua associazione.</p></header>
+    <MyDocuments />
     <section className="surface member-documents__statute" aria-labelledby="member-statute-title">
       <div><h2 id="member-statute-title">Statuto associativo</h2><p>{statuteLoading ? "Caricamento…" : statute?.available ? [statute.filename || "Statuto.pdf", formatBytes(statute.size_bytes)].filter(Boolean).join(" · ") : "Non ancora disponibile"}</p></div>
       {statute?.available ? <button type="button" className="member-documents__download" onClick={() => void downloadStatute()} disabled={statuteDownloading} aria-label="Scarica statuto associativo">

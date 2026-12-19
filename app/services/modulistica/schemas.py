@@ -149,6 +149,7 @@ class Inputs(Strict):
         default_factory=dict, max_length=28
     )
     allocation_id: Id | None = None
+    receipt_version: Id | None = None
     title: Label | None = None
 
     @model_validator(mode="after")
@@ -183,6 +184,7 @@ class TemplateData(Strict):
     revision: int
     spec: Spec
     global_model: bool
+    payment_receipt: bool
     available: bool
     favorite: bool
     uses: int
@@ -218,6 +220,10 @@ class Choices(Strict):
 
 
 class ReceiptData(KeyData):
+    receipt_id: int
+    version: int
+    method: str
+    description: str | None
     reference: str | None
     date: date
     year: int | None
@@ -242,6 +248,8 @@ class JobData(Strict):
 
 
 class ArchiveItem(Strict):
+    job_id: int | None
+    individual: bool
     id: int
     template_id: int
     revision: int

@@ -25,6 +25,7 @@ export type AccountingReceipt = {
   };
 };
 export type AccountingAllocation = {
+  documents?: number;
   id: number;
   receipt_id: number;
   target_key: string;

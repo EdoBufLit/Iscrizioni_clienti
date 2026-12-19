@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import DashboardDocuments from "./DashboardDocuments";
 
-vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), fetchMemberDocuments: vi.fn(), fetchMemberOrganizationStatute: vi.fn(), uploadMemberDocument: vi.fn(), downloadMemberOrganizationStatute: vi.fn(), downloadMemberDocument: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), fetchMemberDocuments: vi.fn(), memberPublications: vi.fn(), consultDocument: vi.fn(), fetchMemberOrganizationStatute: vi.fn(), uploadMemberDocument: vi.fn(), downloadMemberOrganizationStatute: vi.fn(), downloadMemberDocument: vi.fn() }));
 vi.mock("../../components/ui/ToastProvider", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 const item: api.MemberDocumentItem = { id: 4, type: "identity", filename: "identita.pdf", status: "rejected", rejection_note: "Il retro non è leggibile.", uploaded_at: "2026-10-29T10:00:00Z", mime_type: "application/pdf", size_bytes: 1024, download_url: "/documenti/4" };
 const missing: api.MemberDocumentsResponse = { required_types: ["identity"], allowed_types: ["identity", "fiscal_code"], uploadable_types: ["identity", "fiscal_code"], items: [] };
@@ -17,12 +17,36 @@ function choose(file = new File(["%PDF-1.4\nfixture"], "identita.pdf", { type: "
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.memberPublications).mockResolvedValue({ items: [], categories: [], total: 0, organization: "Circolo" });
   vi.mocked(api.fetchMemberDocuments).mockResolvedValue(missing);
   vi.mocked(api.fetchMemberOrganizationStatute).mockResolvedValue({ available: true, filename: "statuto_club.pdf", size_bytes: 1258291, download_url: "/statuto.pdf" });
   vi.mocked(api.uploadMemberDocument).mockResolvedValue({ ok: true, id: 8, status: "pending", type: "identity" });
 });
 
 describe("Documentazione socio", () => {
+  it("richiede una conferma distinta dal download del PDF pubblicato", async () => {
+    const doc:api.DeliveredDocument = {
+      id:8, title:"Acconto", year:2026, category:"Ricevute", required:true,
+      published_at:"2026-12-01T10:00:00Z", viewed_at:null, downloaded_at:null,
+      revoked_at:null, confirmed_at:null, notified_at:null, emailed_at:null,
+    };
+    vi.mocked(api.memberPublications).mockImplementation(async () => ({
+      items:[{...doc}], total:1, categories:["Ricevute"], organization:"Circolo"
+    }));
+    vi.mocked(api.consultDocument).mockImplementation(async (_,action) => {
+      if(action==="download")doc.downloaded_at=doc.published_at;
+      if(action==="confirm")doc.confirmed_at=doc.published_at;
+      return undefined;
+    });
+    mount("/dashboard/documenti?publication=8");
+    const area = within(await screen.findByRole("region",{name:"I miei documenti"}));
+    expect(await area.findByRole("button",{name:"Conferma presa visione"})).toBeDisabled();
+    fireEvent.click(area.getByRole("button",{name:"Scarica PDF"}));
+    await area.findByText(/Scaricato/);
+    expect(api.consultDocument).toHaveBeenCalledTimes(1);
+    fireEvent.click(area.getByRole("button",{name:"Conferma presa visione"}));
+    expect(await area.findByText(/Presa visione confermata/)).toBeVisible();
+  });
   it("riapre il documento aggiornato da notifica anche se la pagina era già aperta", async () => {
     vi.mocked(api.fetchMemberDocuments).mockResolvedValueOnce({ ...missing, uploadable_types: ["fiscal_code"], items: [{ ...item, status: "pending" }] }).mockResolvedValue({ ...missing, items: [item] });
     render(<MemoryRouter initialEntries={["/dashboard/documenti"]}><Routes><Route path="/dashboard/documenti" element={<><Link to="/dashboard/documenti?document_id=4">Apri notifica rigetto</Link><DashboardDocuments /></>} /></Routes></MemoryRouter>);

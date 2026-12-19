@@ -4,7 +4,7 @@ from sqlalchemy.orm import defer
 
 from app.config import settings
 from app.models import AdminUser, Member
-from app.models_modulistica import Document, Subject, Version
+from app.models_modulistica import Document, Job, Subject, Version
 from app.services.file_deletion import enqueue_file_deletion
 
 from .schemas import Inputs, Spec
@@ -19,9 +19,11 @@ def get(db, org_id, key, lock=False):
     return require((query.with_for_update() if lock else query).first())
 
 
-def listing(db, org_id, *, search, category, status, member_id, order, offset, limit):
+def listing(db, org_id, *, search, category, status, member_id, order, offset, limit, allocation_id=None):
     all_docs = db.query(Document).filter_by(org_id=org_id)
     q = all_docs.filter(Document.archived == (status == "archived"))
+    if allocation_id:
+        q = all_docs.filter(Document.allocation_id == allocation_id, Document.storage_key.isnot(None))
     if status in ("draft", "final"):
         q = q.filter(
             Document.storage_key.is_(None)
@@ -64,9 +66,10 @@ def listing(db, org_id, *, search, category, status, member_id, order, offset, l
     }
     total = q.count()
     rows = (
-        q.with_entities(Document, Version, AdminUser.email)
+        q.with_entities(Document, Version, AdminUser.email, Job.total)
         .options(defer(Document.snapshot))
         .join(Version, Document.version_id == Version.id)
+        .outerjoin(Job, (Job.id == Document.job_id) & (Job.org_id == org_id))
         .outerjoin(
             AdminUser,
             (AdminUser.id == Document.author_id) & (AdminUser.org_id == org_id),
@@ -76,7 +79,7 @@ def listing(db, org_id, *, search, category, status, member_id, order, offset, l
         .limit(limit)
         .all()
     )
-    subjects = {d.id: [] for d, _, _ in rows}
+    subjects = {d.id: [] for d, _, _, _ in rows}
     if rows:
         for doc, key, first, last in (
             db.query(
@@ -105,6 +108,8 @@ def listing(db, org_id, *, search, category, status, member_id, order, offset, l
                 "number": d.number,
                 "category": d.category,
                 "author": author,
+                "job_id": d.job_id if job_total and job_total > 1 else None,
+                "individual": v.spec["subject"] == "member",
                 "template_id": v.template_id,
                 "revision": v.revision,
                 "name": v.spec["name"],
@@ -114,7 +119,7 @@ def listing(db, org_id, *, search, category, status, member_id, order, offset, l
                 "subjects": subjects[d.id],
                 "created_at": d.created_at.isoformat() + "Z",
             }
-            for d, v, author in rows
+            for d, v, author, job_total in rows
         ],
     }
 
@@ -194,12 +199,16 @@ def duplicate(db, admin, doc):
         if key
     ]
     return draft(
-        db, admin, latest, Inputs(title=doc.title, values=values, member_ids=ids)
+        db, admin, latest, Inputs(title=doc.title, values=values, member_ids=ids,
+                                 allocation_id=doc.allocation_id or doc.snapshot.get("allocation_id"))
     )
 
 
 def remove(db, admin, doc):
     if doc.storage_key:
+        from app.models_modulistica import Publication
+        if db.query(Publication.id).filter_by(document_id=doc.id).first():
+            raise HTTPException(409, "Conserva il documento con lo storico di pubblicazione in archivio")
         if not doc.archived:
             raise HTTPException(409, "Archivia il documento prima di eliminarlo")
         enqueue_file_deletion(db, relative(doc.org_id, doc.storage_key))

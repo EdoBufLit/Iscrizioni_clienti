@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Delivery, Batch } from "./Delivery";
 import type { ArchiveDoc, DocJob } from "../../lib/api";
 import {
   dateLabel,
@@ -155,6 +156,7 @@ export function JobResult({ initial }: { initial: DocJob }) {
         ) : (
           <Downloads ids={job.documents} />
         )}
+        {!active && job.documents.length > 1 && <Batch id={job.id} />}
         {!active && !!job.errors.length && job.attempts < 3 && (
           <button
             onClick={() => run(async () => setJob(await api.retry(job.id)))}
@@ -191,9 +193,11 @@ export function JobHistory() {
 }
 
 export default function Archive({
+  allocation,
   member,
   revision,
 }: {
+  allocation?: number;
   member?: number;
   revision: number;
 }) {
@@ -214,6 +218,7 @@ export default function Archive({
     limit: "12",
     offset: String(page * 12),
   });
+  if (allocation) query.set("allocation_id", String(allocation));
   if (member) query.set("member_id", String(member));
   const response = useRead(
     (s) => api.archive(query.toString(), s),
@@ -253,16 +258,22 @@ export default function Archive({
           value={q}
           onChange={(e) => search(e.target.value)}
         />
-        <select
-          aria-label="Stato"
-          value={status}
-          onChange={(e) => show(e.target.value)}
-        >
-          <option value="active">In uso</option>
-          <option value="draft">Bozze</option>
-          <option value="final">Definitivi</option>
-          <option value="archived">Archiviati</option>
-        </select>
+        {allocation ? (
+          <button onClick={() => go("archivio")}>
+            Abbinamento #{allocation} · Mostra tutti
+          </button>
+        ) : (
+          <select
+            aria-label="Stato"
+            value={status}
+            onChange={(e) => show(e.target.value)}
+          >
+            <option value="active">In uso</option>
+            <option value="draft">Bozze</option>
+            <option value="final">Definitivi</option>
+            <option value="archived">Archiviati</option>
+          </select>
+        )}
         <select
           aria-label="Categoria"
           value={category}
@@ -366,6 +377,7 @@ export default function Archive({
               ))}
             </details>
           )}
+          {doc.size && doc.individual && <Delivery doc={doc} />}
           {confirm ? (
             <>
               <p>Eliminare definitivamente questo documento dall’archivio?</p>

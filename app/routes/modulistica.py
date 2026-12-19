@@ -67,18 +67,25 @@ def members(
 
 
 @router.get("/members/{key}/payments", response_model=list[ReceiptData])
-def payments(key: int, admin=actor, db=session):
+def payments(key: int, allocation_id: int | None = None, admin=actor, db=session):
+    query = variables.allocations(db, admin.org_id, [key])
+    if allocation_id:
+        query = query.filter(variables.Allocation.id == allocation_id)
     selection.by_ids(db, admin.org_id, [key])
     return [
         {
             "id": a.id,
             "reference": r.reference,
+            "receipt_id": r.id,
+            "version": r.version,
+            "method": variables.METHODS.get(r.method, r.method),
+            "description": variables.allocation_reason(a, r),
             "date": r.paid_on,
             "year": a.membership_year,
             "amount": a.amount_cents,
             "currency": r.currency,
         }
-        for a, r in variables.allocations(db, admin.org_id, [key]).limit(100)
+        for a, r in query.limit(100)
     ]
 
 
@@ -89,7 +96,7 @@ def preview(body: Selection, admin=actor, db=session):
     org = organization(db, admin.org_id)
     ids = body.member_ids[:1] if spec.subject == "member" else body.member_ids
     people = selection.by_ids(db, org.id, body.member_ids)
-    info = variables.prepare(db, org, spec, ids, body.allocation_id)
+    info = variables.prepare(db, org, spec, ids, body.allocation_id, body.receipt_version)
     data = variables.resolve(org, spec, body, [people[i] for i in ids], info)
     if data["missing"]:
         raise HTTPException(
@@ -141,6 +148,7 @@ def documents(
     category: str = Query("", max_length=80),
     status: Literal["active", "archived", "draft", "final"] = "active",
     member_id: int | None = None,
+    allocation_id: int | None = Query(None, ge=1),
     order: Literal["recent", "old", "size", "title"] = "recent",
     offset: int = Query(0, ge=0),
     limit: int = Query(15, ge=1, le=50),
@@ -154,6 +162,7 @@ def documents(
         category=category,
         status=status,
         member_id=member_id,
+        allocation_id=allocation_id,
         order=order,
         offset=offset,
         limit=limit,
@@ -180,6 +189,9 @@ def copy(key: int, admin=actor, db=session):
 @router.put("/documents/{key}/archive", response_model=KeyData)
 def change_state(key: int, body: Toggle, admin=actor, db=session):
     doc = archive.get(db, admin.org_id, key, True)
+    if body.enabled:
+        from app.services.modulistica.publications import revoke_active
+        revoke_active(db, admin, doc)
     doc.archived = body.enabled
     record(db, admin, "document.archive", key, enabled=body.enabled)
     db.commit()

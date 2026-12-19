@@ -96,10 +96,20 @@ def _allocation_payload(item):
                 reversed_at=_iso(item.reversed_at), payment_id=item.payment_id, created_at=_iso(item.created_at))
 
 
-def detail(db, *, receipt):
+def detail(db, *, receipt, include_documents=True):
     allocations = db.query(AccountingAllocation).filter(AccountingAllocation.receipt_id == receipt.id).order_by(AccountingAllocation.id).all()
     events = db.query(AccountingEvent).filter(AccountingEvent.receipt_id == receipt.id).order_by(AccountingEvent.id).all()
-    return dict(receipt=receipt_payload(receipt, allocations), allocations=[_allocation_payload(a) for a in allocations],
+    items = [_allocation_payload(a) for a in allocations]
+    if include_documents and items:
+        from app.models_modulistica import Document
+        from sqlalchemy import func
+        counts = dict(db.query(Document.allocation_id, func.count(Document.id))
+                      .filter(Document.org_id == receipt.org_id, Document.storage_key.isnot(None),
+                              Document.allocation_id.in_([a.id for a in allocations]))
+                      .group_by(Document.allocation_id).all())
+        for item in items:
+            item["documents"] = counts.get(item["id"], 0)
+    return dict(receipt=receipt_payload(receipt, allocations), allocations=items,
                 events=[dict(id=e.id, action=e.action, reason=e.reason, actor_admin_id=e.actor_admin_id,
                              created_at=_iso(e.created_at), before=e.before_json, after=e.after_json) for e in events])
 
@@ -115,7 +125,7 @@ def get_receipt(db, *, org_id, receipt_id, lock=False):
 
 
 def _snapshot(db, receipt):
-    data = detail(db, receipt=receipt)
+    data = detail(db, receipt=receipt, include_documents=False)
     data.pop("events")
     payment_ids = {a["payment_id"] for a in data["allocations"] if a["payment_id"] is not None}
     data["payments"] = [dict(id=p.id, amount_cents=_amount(p.amount), status=p.status, source=p.source,

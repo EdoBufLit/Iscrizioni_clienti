@@ -422,6 +422,21 @@ describe("Incassi e riconciliazione", () => {
     expect(onReload).not.toHaveBeenCalled();
   });
 
+  it("collega i PDF all’abbinamento esatto e blocca gli storni", () => {
+    const row = {
+      id: 11, receipt_id: receipt.id, kind: "initial" as const, target_id: 1,
+      target_key: "initial:1", member_id: 9, member_name: "Giulia",
+      membership_year: 2026, amount_cents: 1500, net_cents: 1500,
+      reversed_at: null, payment_id: null, created_at: receipt.created_at, documents: 1,
+    };
+    render(<MemoryRouter><ReceiptDetailPanel
+      detail={{ ...detail, allocations: [row, {...row, id:12, reversed_at:receipt.created_at, net_cents:0, documents:0}] }}
+      onClose={vi.fn()} onChanged={vi.fn()} onReload={vi.fn()} onAuthError={vi.fn()}
+    /></MemoryRouter>);
+    expect(screen.getByRole("link", {name:"Genera ricevuta"})).toHaveAttribute("href", "/org-admin/modulistica?tab=genera&member_id=9&allocation_id=11&version=3");
+    expect(screen.getByRole("link", {name:"PDF già generati (1)"})).toHaveAttribute("href", "/org-admin/modulistica?tab=archivio&allocation_id=11");
+  });
+
   it("mostra provider immutabile e non propone rettifiche o nuovi abbinamenti", () => {
     render(
       <MemoryRouter>

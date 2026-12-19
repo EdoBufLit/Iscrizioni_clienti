@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { modulistica, type DocModel } from "../../lib/api";
 import { PageHeader } from "../org-admin/components/OrgAdminPrimitives";
 import {
@@ -108,6 +109,12 @@ export default function Modulistica({
                   )}
                 </button>
               ))}
+              <Link
+                className="md-link my-auto whitespace-nowrap"
+                to="/org-admin/assistenza?article=generare"
+              >
+                Come funziona?
+              </Link>
             </nav>
           )}
         </>
@@ -141,6 +148,7 @@ export default function Modulistica({
             <Generate key={params.toString()} params={params} />
           ) : tab === "archivio" ? (
             <Archive
+              allocation={Number(params.get("allocation_id")) || undefined}
               member={Number(params.get("member_id")) || undefined}
               revision={revision}
             />

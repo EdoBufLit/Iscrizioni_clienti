@@ -52,7 +52,7 @@ from app.services.member_membership import (
 from app.services.org_branding import resolve_card_logo_url, resolve_club_display_name
 from app.services.org_admin_sessions import get_current_org_admin_from_request
 from app.services.super_admin_auth import resolve_super_admin_session
-from app.services.booking_customer_actions import submit_booking_customer_note
+from app.services.booking_customer_actions import cancel_member_booking, submit_booking_customer_note
 from app.services.bookings import serialize_member_booking
 from app.services.member_document_correction import (
     clear_document_correction_session,
@@ -1047,6 +1047,24 @@ def list_member_bookings(
             for form_item in available_forms
         ],
     }
+
+
+class Cancellation(BaseModel):
+    confirm: Literal[True]
+    revision: str = Field(max_length=40)
+
+
+@router.post("/api/member/bookings/{booking_id}/cancel")
+def cancel_booking(booking_id: int, body: Cancellation, request: Request, db: Session = Depends(get_db)):
+    member = get_current_member(request, db)
+    if not member:
+        raise HTTPException(401, "Accedi all’area socio")
+    if not member.organization or not member.organization.is_active or member.organization.deleted_at:
+        raise HTTPException(403, "Associazione non attiva.")
+    booking = cancel_member_booking(db, booking_id, member.id, member.org_id, body.revision)
+    result = serialize_member_booking(booking)
+    db.commit()
+    return {"booking": result}
 
 
 @router.post("/api/member/bookings/{booking_id}/note")

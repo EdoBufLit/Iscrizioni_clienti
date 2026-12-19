@@ -5,6 +5,9 @@ import { clearMemberSnapshot } from "../memberSnapshot";
 import { invalidateSwrCache } from "../swrCache";
 
 function mutationInvalidationPrefixes(url: string): string[] | null {
+  if (url.includes("/super-admin/help/")) return ["help:"];
+  if (/\/member\/publications\//.test(url)) return ["member:publications"];
+  if (/\/member\/bookings\//.test(url)) return ["member:bookings"];
   if (/\/(org-admin|super-admin)\/modulistica\//.test(url)) return ["modulistica:"];
   if (/\/org-admin\/notifications(?:\/|$)/.test(url)) {
     return ["org-admin:notifications:", "org-admin:unread-count"];

@@ -12,7 +12,9 @@ import subprocess
 import time
 
 
-MIN_FREE = {"pre-release": 14_700_000_000, "deploy": 9_500_000_000, "rollout": 3_000_000_000}
+# Keep the existing operating reserve (logs, concurrent writes, unexpected growth).
+RESERVE = 3_000_000_000
+SCRATCH = 128 * 1024**2  # checkout, packed Git objects, Docker metadata and Restic index
 STAGE_FILES = frozenset({
     "app.env", "control.env", "ghcr.token", "deploy_remote.sh", "infrastructure_guard.py",
     "rollback_guard.py",
@@ -134,9 +136,97 @@ def expire_stages(root: Path, active: Path | None = None) -> int:
     return len(stages)
 
 
+def pull_bytes(plan, local_layers, blobs=None):
+    """Containerd keeps compressed content and extracted chain snapshots separately."""
+    known = set()
+    for layers in local_layers:
+        known.update(tuple(layers[:i]) for i in range(1, len(layers) + 1))
+    packed = {}
+    expanded = {}
+    for layers in plan.values():
+        if not layers:
+            raise ValueError("Empty image plan")
+        chain = ()
+        for digest, size, diff, disk in layers:
+            if (not all(re.fullmatch(r"sha256:[0-9a-f]{64}", s) for s in (digest, diff))
+                    or type(size) is not int or size <= 0 or type(disk) is not int or disk < 0):
+                raise ValueError("Invalid image layer")
+            chain += (diff,)
+            # A recompressed layer can have the same diff ID but a different blob.
+            if (blobs or {}).get(digest) != size:
+                packed[digest] = max(packed.get(digest, 0), size)
+            if chain not in known:
+                expanded[chain] = max(expanded.get(chain, 0), disk)
+    return sum(packed.values()), sum(expanded.values())
+
+
+def docker(*args):
+    return subprocess.check_output(["docker", *args], text=True, timeout=30).splitlines()
+
+
+def inventory():
+    containers = docker("ps", "-aq", "--filter", "label=com.docker.compose.project=app")
+    rows = docker("inspect", "-f", '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}',
+                  *containers)
+    images = {image for service, image in map(str.split, rows) if service != "db"}
+    if not images:
+        raise ValueError("No current application images")
+    return images
+
+
+def current_sizes(images):
+    # On this containerd host inspect.Size is compressed. The CLI shows total disk use.
+    archive = sum(int(n) for n in docker("image", "inspect", "-f", "{{.Size}}", *images))
+    sizes = {}
+    for line in docker("image", "ls", "--no-trunc", "--format", "{{.ID}} {{.Size}}"):
+        key, value = line.split()
+        if key in images:
+            match = re.fullmatch(r"([0-9.]+)([kMGT]?)B", value)
+            sizes[key] = int(float(match[1]) * 1000 ** " kMGT".index(match[2] or " "))
+    if set(sizes) != images or archive <= 0:
+        raise ValueError("Incomplete Docker size inventory")
+    return archive, sum(sizes.values())
+
+
+def archive_bytes(size):
+    return (size * 105 + 99) // 100
+
+
+def budget(mode, plan=None, *, importing=False, cached=None):
+    cached = cached or {}
+    result = {"reserve": RESERVE}
+    if mode == "rollout":
+        return result
+    sizes = database_sizes()
+    result["temporary"] = SCRATCH
+    if (mode == "pre-release" and not cached.get("reuse")) or plan is None:
+        archive, replacement = current_sizes(inventory())
+    if mode == "pre-release":
+        # A single streamed gzip archive and custom dumps. Restic reads uploads in place.
+        result["archive"] = 0 if cached.get("reuse") else archive_bytes(archive)
+        result["dumps"] = sizes["assonam"] + sizes["evolution"]
+    if plan is None:
+        # Interactive estimate before CI has built the candidate: replace the current fleet once.
+        result["images"] = (replacement * 105 + 99) // 100
+    elif plan:
+        local = docker("image", "inspect", "-f", "{{json .RootFS.Layers}}", *inventory())
+        result["compressed"], result["extracted"] = pull_bytes(plan, map(json.loads, local), cached.get("blobs"))
+    if plan is None or "APP" in plan:
+        # Allow one full application database rewrite plus its WAL. No PGDATA clone.
+        result["migration"] = 2 * sizes["assonam"]
+    if importing:
+        result["sqlite_import"] = 3 * Path("data/app.db").stat().st_size
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=[*MIN_FREE, "sample", "expire-stages"])
+    parser.add_argument("mode", choices=["pre-release", "deploy", "rollout", "sample", "expire-stages"])
+    parser.add_argument("--layers", type=json.loads)
+    parser.add_argument("--cached", type=json.loads)
+    parser.add_argument("--targets", nargs="*", choices=["APP", "VIDEO", "EVOLUTION", "IMPORT"])
+    parser.add_argument("--importing", action="store_true")
+    parser.add_argument("--migration", action="store_true")
     parser.add_argument("--deploy-stage", type=Path)
     parser.add_argument("--previous", type=Path, help="Previous sample JSON from this host")
     args = parser.parse_args()
@@ -154,12 +244,21 @@ def main() -> int:
         if args.previous is not None:
             sample["growth"] = growth(json.loads(args.previous.read_text(encoding="utf-8")), sample)
     else:
-        sample["minimum_bytes"] = MIN_FREE[args.mode]
+        plan = args.layers
+        if args.targets is not None:
+            if not isinstance(plan, dict) or set(args.targets) - plan.keys():
+                parser.error("Missing image measurements for requested pull")
+            plan = {key: plan[key] for key in args.targets}
+        sample["budget"] = budget(args.mode, plan, importing=args.importing, cached=args.cached)
+        if args.migration:
+            sample["budget"]["temporary"] = SCRATCH
+            sample["budget"]["migration"] = 2 * database_sizes()["assonam"]
+        sample["minimum_bytes"] = sum(sample["budget"].values())
     print(json.dumps(sample, sort_keys=True))
     if args.mode == "sample":
         high = max(disk["used_percent"], disk["inode_percent"] or 0)
         return 2 if high >= 80 else 1 if high >= 70 else 0
-    if disk["available"] < MIN_FREE[args.mode]:
+    if disk["available"] < sample["minimum_bytes"]:
         print("::error::Insufficient root filesystem headroom. Review the release budget.")
         return 2
     return 0

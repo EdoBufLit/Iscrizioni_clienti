@@ -44,6 +44,8 @@ from app.routes import (
     org_admin_member_bulk,
     modulistica,
     modulistica_catalog,
+    document_publications,
+    help_center,
     org_admin_attendance,
     public,
     renewals,
@@ -331,6 +333,8 @@ app.include_router(org_admin_member_bulk.router)
 app.include_router(modulistica_catalog.router)
 app.include_router(modulistica_catalog.super_router)
 app.include_router(modulistica.router)
+app.include_router(document_publications.router)
+app.include_router(help_center.router)
 app.include_router(affiliate_communications.org_admin_router)
 app.include_router(affiliate_communications.super_admin_router)
 app.include_router(org_admin_attendance.router)

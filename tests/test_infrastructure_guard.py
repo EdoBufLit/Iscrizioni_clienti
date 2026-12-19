@@ -11,13 +11,40 @@ from scripts import infrastructure_guard as guard
 
 
 @pytest.mark.parametrize("mode,threshold", [
-    ("pre-release", 14_700_000_000), ("deploy", 9_500_000_000), ("rollout", 3_000_000_000),
+    ("pre-release", 8_941_217_728), ("deploy", 7_466_717_728), ("rollout", 3_000_000_000),
 ])
 def test_disk_gate_boundary(monkeypatch, mode, threshold):
     monkeypatch.setattr(sys, "argv", ["guard", mode])
+    monkeypatch.setattr(guard, "inventory", lambda: {"app"})
+    monkeypatch.setattr(guard, "current_sizes", lambda ids: (900_000_000, 3_210_000_000))
+    monkeypatch.setattr(guard, "database_sizes", lambda: {"assonam": 481_000_000, "evolution": 48_500_000})
     for available, result in [(threshold - 1, 2), (threshold, 0)]:
         monkeypatch.setattr(guard, "filesystem", lambda _: {"available": available})
         assert guard.main() == result
+
+
+def test_peak_counts_new_chains_once_and_drops_completed_stages(monkeypatch):
+    a, b, c = ["sha256:" + digit * 64 for digit in "abc"]
+    first, second = [a, 11, a, 55], [b, 22, b, 75]
+    plan = {"APP": [first, second], "VIDEO": [first, second, [c, 30, c, 90]]}
+    assert guard.pull_bytes(plan, [[a]]) == (63, 165)
+    assert guard.pull_bytes(plan, [[a]], {a: 11, b: 20}) == (52, 165)
+    assert guard.pull_bytes(plan, [[a, b, c]]) == (63, 0)
+    assert guard.pull_bytes({"APP": [second, first]}, [[a, b]]) == (33, 130)
+    with pytest.raises(ValueError):
+        guard.pull_bytes({"APP": [[a, -1, a, 5]]}, [])
+    monkeypatch.setattr(sys, "argv", ["guard", "pre-release", "--layers", "{}", "--targets", "VIDEO"])
+    monkeypatch.setattr(guard, "filesystem", lambda _: {"available": 20_000_000_000})
+    with pytest.raises(SystemExit):
+        guard.main()
+
+
+def test_reused_archive_is_not_charged_again(monkeypatch):
+    monkeypatch.setattr(guard, "database_sizes", lambda: {"assonam": 500, "evolution": 50})
+    assert guard.budget("pre-release", {}, cached={"reuse": True}) == {
+        "reserve": guard.RESERVE, "temporary": guard.SCRATCH, "dumps": 550, "archive": 0,
+    }
+    assert guard.budget("deploy", {}) == {"reserve": guard.RESERVE, "temporary": guard.SCRATCH}
 
 
 def test_monitor_reports_only_aggregates(monkeypatch, capsys, tmp_path):
@@ -112,12 +139,18 @@ def test_pgdata_is_always_explicit_and_deploy_checks_before_checkout():
     ).read_text()
     assert deploy.index('infrastructure_guard.py" deploy') < deploy.index("git fetch")
     assert deploy.rindex('infrastructure_guard.py" deploy') < deploy.index('mv -f "$ENV_TMP" .env')
+    assert deploy.index("git fetch") < deploy.index("check_deploy_space\n# Only replace") < deploy.index('mv -f "$ENV_TMP" .env')
+    assert deploy.index('rollout --migration') < deploy.index("run -T --rm --no-deps migrate")
     assert "-mmin +60" not in deploy
     assert deploy.index('infrastructure_guard.py" rollout') < deploy.index("run -T --rm --no-deps migrate")
     assert "scripts/infrastructure_guard.py" in workflow.split("scp -p")[-1]
     assert "scripts/rollback_guard.py" in workflow.split("scp -p")[-1]
     assert "rollback_guard.py" in guard.STAGE_FILES
     assert deploy.index('rollback_guard.py"') < deploy.index("git fetch")
+    assert deploy.index('infrastructure_guard.py" pre-release') < deploy.index("release_guard.py <&9") < deploy.index('rollback_guard.py"')
+    assert deploy.index("fi\ncheck_deploy_space") < deploy.index("git fetch")
+    assert 'check_deploy_space\n  docker compose' in deploy
+    assert 'scripts/image_budget.py' in workflow
     assert 'infrastructure_guard.py" rollout' in deploy.split(
         'if [ "$APP_RUNTIME_ROLLOUT_NEEDED" = "true" ]; then', 1
     )[1].split('up -d --no-deps ${APP_RUNTIME_UP_FLAGS} web', 1)[0]

@@ -82,6 +82,11 @@ def _lock_and_reload_booking_transition(
 ) -> BookingActionToken:
     """Serialize confirm/cancel for one booking until the caller commits."""
 
+    _lock_transition(db, booking_id)
+    return get_booking_action_token(db, raw_token=raw_token)
+
+
+def _lock_transition(db: Session, booking_id: int):
     bind = db.get_bind()
     dialect_name = str(
         getattr(getattr(bind, "dialect", None), "name", "") or ""
@@ -109,7 +114,6 @@ def _lock_and_reload_booking_transition(
         )
 
     db.expire_all()
-    return get_booking_action_token(db, raw_token=raw_token)
 
 
 def consume_booking_action_token(
@@ -161,6 +165,7 @@ def consume_booking_action_token(
                 BookingActionToken.used_at.isnot(None),
             )
             .order_by(BookingActionToken.used_at.desc())
+            .limit(1)
             .scalar()
         )
         transition_claimed = not (
@@ -249,25 +254,7 @@ def consume_booking_action_token(
             email_subject=f"Prenotazione confermata da {booking.customer_name}",
         )
     elif action == BOOKING_ACTION_CANCEL:
-        update_booking_status(
-            db,
-            booking=booking,
-            next_status=BookingStatus.CANCELLED.value,
-            room_id=booking.room_id,
-            table_id=booking.table_id,
-            notes=booking.notes,
-            notify_customer=False,
-        )
-        event_type = "customer_cancelled_from_reminder"
-        _record_booking_event(db, booking=booking, event_type=event_type, payload={"source": "secure_link"})
-        _notify_admins(
-            db,
-            booking=booking,
-            notification_type="booking_customer_cancelled",
-            title=f"Prenotazione annullata da {booking.customer_name}",
-            body=_booking_admin_body(booking, prefix="Il cliente ha annullato la prenotazione."),
-            email_subject=f"Prenotazione annullata da {booking.customer_name}",
-        )
+        _cancel(db, booking, "reminder")
     else:
         submit_booking_customer_note(
             db,
@@ -320,6 +307,13 @@ def apply_booking_text_reply(
 ) -> dict[str, Any]:
     normalized = _normalize_reply(message_text)
     if normalized not in {"confirm", "cancel"}:
+        return {"matched": False}
+    # A reply may have been queued while the member cancelled in the portal.
+    booking = (
+        db.query(Booking).filter_by(id=booking.id, association_id=booking.association_id)
+        .with_for_update().populate_existing().one()
+    )
+    if booking.status == BookingStatus.CANCELLED.value:
         return {"matched": False}
     if normalized == "confirm":
         update_booking_status(
@@ -630,3 +624,53 @@ def _page_shell(*, title: str, body: str) -> str:
         f"{body}"
         "</main></body></html>"
     )
+
+
+def _cancel(db, booking, source):
+    update_booking_status(
+        db,
+        booking=booking,
+        next_status=BookingStatus.CANCELLED.value,
+        room_id=booking.room_id,
+        table_id=booking.table_id,
+        notes=booking.notes,
+        notify_customer=False,
+    )
+    event_type = "customer_cancelled_from_" + source
+    _record_booking_event(db, booking=booking, event_type=event_type, payload={"source": "secure_link" if source == "reminder" else source})
+    _notify_admins(
+        db,
+        booking=booking,
+        notification_type="booking_customer_cancelled",
+        title=f"Prenotazione annullata da {booking.customer_name}",
+        body=_booking_admin_body(booking, prefix="Il cliente ha annullato la prenotazione."),
+        email_subject=f"Prenotazione annullata da {booking.customer_name}",
+    )
+
+
+def cancel_member_booking(db, booking_id, member_id, org_id, revision):
+    from app.services.bookings import cancellation_reason
+
+    query = db.query(Booking).filter_by(id=booking_id, member_id=member_id, association_id=org_id)
+    if not query.with_entities(Booking.id).first():
+        raise HTTPException(404, "Prenotazione non trovata.")
+    _lock_transition(db, booking_id)
+    booking = query.with_for_update().first()
+    if not booking:
+        raise HTTPException(404, "Prenotazione non trovata.")
+    if booking.status == BookingStatus.CANCELLED.value:
+        return booking
+    reason = cancellation_reason(booking)
+    if reason:
+        raise HTTPException(409, reason)
+    if booking.updated_at.isoformat() != revision:
+        raise HTTPException(409, "Prenotazione modificata. Aggiorna la pagina e verifica i dettagli.")
+    _cancel(db, booking, "member_area")
+    # Don't let a previous reminder reopen the cancelled reservation.
+    db.query(BookingActionToken).filter(
+        BookingActionToken.booking_id == booking.id,
+        BookingActionToken.used_at.is_(None),
+        BookingActionToken.action.in_((BOOKING_ACTION_CONFIRM, BOOKING_ACTION_CANCEL)),
+    ).update({BookingActionToken.used_at: utcnow_naive()}, synchronize_session=False)
+    db.flush()
+    return booking

@@ -107,6 +107,8 @@ export type MemberDocumentCorrectionResponse = {
 };
 
 export type MemberBookingItem = {
+  revision?: string;
+  cancel_reason?: string | null;
   id: number;
   status: string;
   customer_name: string;
@@ -417,6 +419,15 @@ export async function fetchMemberBookings(): Promise<MemberBookingsResponse> {
     if (!res.ok) throw new Error("Failed to fetch bookings");
     return res.json();
   });
+}
+
+export async function cancelMemberBooking(booking: MemberBookingItem): Promise<{ booking: MemberBookingItem }> {
+  const res = await fetch("/api/member/bookings/" + booking.id + "/cancel", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirm: true, revision: booking.revision }),
+  });
+  if (!res.ok) throw new Error(await parseApiErrorDetail(res, "Impossibile annullare la prenotazione."));
+  return res.json();
 }
 
 export async function submitMemberBookingNote(

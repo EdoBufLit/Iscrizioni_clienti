@@ -75,7 +75,10 @@ def capacity(db, org_id):
 
 def submit(db, admin, body):
     org = organization(db, admin.org_id, lock=True)
-    digest = sha256(json.dumps(body.model_dump(), sort_keys=True).encode()).hexdigest()
+    payload = body.model_dump()
+    if not body.receipt_version:
+        payload.pop("receipt_version")  # Preserve pre-release idempotency keys.
+    digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     prior = db.query(Job).filter_by(org_id=org.id, request_key=body.request_key).first()
     if prior:
         if prior.digest != digest or prior.author_id != admin.id:
@@ -174,7 +177,7 @@ def process(db, job, created, strict=False):
     ids = [key for _, keys in batch for key in keys]
     people = by_ids(db, org.id, ids, strict=False)
     inputs = Inputs(**job.inputs)
-    payments = variables.prepare(db, org, spec, ids, inputs.allocation_id)
+    payments = variables.prepare(db, org, spec, ids, inputs.allocation_id, inputs.receipt_version)
     logo = (
         logo_bytes(org.logo_path)
         if spec.logo or any(b.kind == "logo" for b in spec.blocks)
@@ -215,7 +218,10 @@ def process(db, job, created, strict=False):
         # Preserve the original date/money inputs instead of storing a second copy of the text.
         data["values"] = {k: t for k, t in data["values"].items() if k not in raw}
         data["inputs"] = {"values": raw}
+        source = payments.get(keys[0], {}) if spec.subject == "member" else {}
         doc = Document(
+            allocation_id=source.get("allocation_id"),
+            membership_year=source.get("anno"),
             org_id=org.id,
             author_id=admin.id,
             version_id=v.id,
@@ -263,7 +269,8 @@ def run_batch(sessions=SessionLocal):
             .first()
         )
         if not job:
-            return False
+            from .publications import process_batch
+            return process_batch(db)
         key = job.id
         try:
             with commit_files(db) as created:

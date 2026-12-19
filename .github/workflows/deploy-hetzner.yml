@@ -156,6 +156,7 @@ jobs:
       contents: read
       packages: write
     outputs:
+      image_layers: ${{ steps.budget.outputs.layers }}
       app_runtime_changed: ${{ steps.changes.outputs.app_runtime }}
       runtime_config_changed: ${{ steps.changes.outputs.runtime_config }}
       video_worker_changed: ${{ steps.changes.outputs.video_worker }}
@@ -358,6 +359,19 @@ jobs:
           free -m
           docker stats --no-stream || true
 
+      - name: Measure changed compressed and extracted image layers
+        id: budget
+        env:
+          APP_CHANGED: ${{ steps.changes.outputs.app_runtime }}
+          VIDEO_CHANGED: ${{ steps.changes.outputs.video_worker }}
+          EVOLUTION_CHANGED: ${{ steps.changes.outputs.evolution }}
+          IMPORT_CHANGED: ${{ github.event.inputs.MIGRATE || 'false' }}
+          IMPORT_REF: dimitri/pgloader:latest
+          APP_REF: ${{ steps.image_vars.outputs.app_runtime_image_sha }}
+          VIDEO_REF: ${{ steps.image_vars.outputs.video_worker_image_sha }}
+          EVOLUTION_REF: ${{ steps.image_vars.outputs.evolution_image_sha }}
+        run: python3 scripts/image_budget.py
+
   deploy:
     needs: build-images
     runs-on: ubuntu-latest
@@ -512,6 +526,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           GIT_SHA: ${{ github.sha }}
           APP_RUNTIME_CHANGED: ${{ needs.build-images.outputs.app_runtime_changed }}
+          IMAGE_LAYERS: ${{ needs.build-images.outputs.image_layers }}
           RUNTIME_CONFIG_CHANGED: ${{ needs.build-images.outputs.runtime_config_changed }}
           VIDEO_WORKER_CHANGED: ${{ needs.build-images.outputs.video_worker_changed }}
           EVOLUTION_CHANGED: ${{ needs.build-images.outputs.evolution_changed }}

@@ -36,6 +36,8 @@ def test_daily_backup_requires_both_dumps_and_complete_snapshot(tmp_path, monkey
 
     def run(args, output=None, source=None):
         commands.append(args)
+        if "psql" in args and "pg_database_size" in args[-1]:
+            return b"530000000"
         if "pg_dump" in args or "pg_dumpall" in args:
             output.write(b"synthetic")
         elif "pg_restore" in args:

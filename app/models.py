@@ -2256,4 +2256,5 @@ class VideoJob(Base):
 from app.models_wallet import GoogleWalletPass, GoogleWalletSyncJob  # noqa: E402,F401
 from app.models_accounting import AccountingAllocation, AccountingEvent, AccountingMutation, AccountingReceipt  # noqa: E402,F401
 from app.models_member_bulk import MemberBulkItem, MemberBulkRequest, MemberBulkRun  # noqa: E402,F401
+from app import models_help as models_help  # noqa: E402,F401
 from app import models_modulistica as models_modulistica  # noqa: E402,F401

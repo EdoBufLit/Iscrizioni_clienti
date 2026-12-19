@@ -431,6 +431,7 @@ const OrgAdminLayout = () => {
       {
         label: "Impostazioni",
         items: [
+          { to: "/org-admin/assistenza", label: "Centro assistenza", match: ["/org-admin/assistenza"], icon: "support" },
           { to: "/org-admin/associazione", label: "Associazione", match: ["/org-admin/associazione"], icon: "settings" },
           { to: "/org-admin/sicurezza", label: "Sicurezza", match: ["/org-admin/sicurezza"], icon: "settings" },
           { to: "/org-admin/registro-attivita", label: "Registro attività", match: ["/org-admin/registro-attivita"], icon: "audit" },
@@ -467,6 +468,7 @@ const OrgAdminLayout = () => {
       { key: "invites", label: "Inviti", to: "/org-admin/inviti", activeMatch: ["/org-admin/inviti"], icon: "book" as const },
       { key: "quote", label: "Quote e rinnovi", to: "/org-admin/quote", activeMatch: ["/org-admin/quote"], icon: "chart" as const },
       { key: "receipts", label: "Incassi e riconciliazione", to: "/org-admin/incassi", activeMatch: ["/org-admin/incassi"], icon: "chart" as const },
+      { key: "help", label: "Centro assistenza", to: "/org-admin/assistenza", icon: "book" as const },
       { key: "association", label: "Associazione", to: "/org-admin/associazione", activeMatch: ["/org-admin/associazione"], icon: "building" as const },
       { key: "security", label: "Sicurezza", to: "/org-admin/sicurezza", activeMatch: ["/org-admin/sicurezza"], icon: "building" as const },
       { key: "audit", label: "Registro attività", to: "/org-admin/registro-attivita", activeMatch: ["/org-admin/registro-attivita"], icon: "book" as const },

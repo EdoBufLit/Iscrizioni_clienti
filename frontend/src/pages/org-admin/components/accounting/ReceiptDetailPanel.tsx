@@ -455,7 +455,10 @@ export default function ReceiptDetailPanel({
         ) : null}
       </div>
       <section aria-label="Abbinamenti ricevuta" className="space-y-3">
-        <h3 className="text-lg font-semibold">Abbinamenti alle quote</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-lg font-semibold">Abbinamenti alle quote</h3>
+          <Link className="text-sm underline" to="/org-admin/assistenza?article=ricevuta">Come genero una ricevuta?</Link>
+        </div>
         {!allocations.length ? (
           <p className="text-sm text-[var(--theme-text-muted)]">
             Nessuna quota abbinata a questo incasso.
@@ -493,6 +496,18 @@ export default function ReceiptDetailPanel({
                       Apri socio
                     </Link>
                   ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  {!!allocation.documents && (
+                    <Link className="btn-secondary" to={`/org-admin/modulistica?tab=archivio&allocation_id=${allocation.id}`}>
+                      PDF già generati ({allocation.documents})
+                    </Link>
+                  )}
+                  {allocation.member_id && allocation.net_cents > 0 && !allocation.reversed_at && receipt.status !== "voided" && (
+                    <Link className="btn-primary" to={`/org-admin/modulistica?tab=genera&member_id=${allocation.member_id}&allocation_id=${allocation.id}&version=${receipt.version}`}>
+                      Genera ricevuta
+                    </Link>
+                  )}
                 </div>
                 {allocation.net_cents > 0 &&
                 !allocation.reversed_at &&

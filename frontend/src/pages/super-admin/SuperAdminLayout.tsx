@@ -94,6 +94,7 @@ const SuperAdminLayout = () => {
     { label: "Associazioni", path: "/super-admin/associazioni", icon: "users" },
     { label: "Affiliazioni", path: "/super-admin/affiliazioni", icon: "user" },
     { label: "Documenti", path: "/super-admin/documenti", icon: "documents" },
+    { label: "Centro assistenza", path: "/super-admin/assistenza", icon: "documents" },
     { label: "Modulistica", path: "/super-admin/modulistica", icon: "documents" },
     { label: "Comunicazioni", path: "/super-admin/comunicazioni", icon: "mail" },
     { label: "Amministratori", path: "/super-admin/org-admins", icon: "shield" },
@@ -118,6 +119,7 @@ const SuperAdminLayout = () => {
 
   const mobileMoreNav = useMemo(
     (): MobileDashboardNavItem[] => [
+      { key: "help", label: "Centro assistenza", to: "/super-admin/assistenza", icon: "book" as const },
       { key: "communications", label: "Comunicazioni", to: "/super-admin/comunicazioni", activeMatch: ["/super-admin/comunicazioni"], icon: "book" as const },
       { key: "admins", label: "Amministratori", to: "/super-admin/org-admins", activeMatch: ["/super-admin/org-admins"], icon: "shield" as const },
       { key: "card-credits", label: "Crediti tessere", to: "/super-admin/crediti-tessere", activeMatch: ["/super-admin/crediti-tessere"], icon: "cards" as const },

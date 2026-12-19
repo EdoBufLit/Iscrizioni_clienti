@@ -67,11 +67,19 @@ def allocations(db, org_id, ids):
     )
 
 
-def payment_data(db, org_id, ids, allocation_id):
+def allocation_reason(a, r):
+    reason = {"initial": "Quota di iscrizione", "renewal": "Quota di rinnovo",
+              "temporary": "Tessera temporanea"}.get(a.kind, "Quota associativa")
+    return r.description or (f"{reason} {a.membership_year}" if a.membership_year else reason)
+
+
+def payment_data(db, org_id, ids, allocation_id, version=None):
     result = {}
     query = allocations(db, org_id, ids)
     if allocation_id:
-        query = query.filter(Allocation.id == allocation_id)
+        query = query.filter(Allocation.id == allocation_id).with_for_update()
+        if version:
+            query = query.filter(Receipt.version == version)
     for a, r in query.yield_per(100):
         result.setdefault(
             a.member_id,
@@ -79,14 +87,14 @@ def payment_data(db, org_id, ids, allocation_id):
                 "importo": euro(Decimal(a.amount_cents) / 100, r.currency),
                 "data": day(r.paid_on),
                 "metodo": METHODS.get(r.method, r.method),
-                "causale": r.description,
+                "causale": allocation_reason(a, r),
                 "numero_ricevuta": r.reference,
                 "anno": a.membership_year,
                 "allocation_id": a.id,
             },
         )
     if allocation_id and not result:
-        raise HTTPException(404, "Incasso non disponibile")
+        raise HTTPException(404, "Incasso non disponibile o modificato. Riapri Incassi.")
     remaining = set(ids) - result.keys()
     if remaining:
         payments = (
@@ -153,10 +161,10 @@ def tokens(spec):
     } | {b.condition for b in spec.blocks if b.condition}
 
 
-def prepare(db, org, spec, ids, allocation_id):
+def prepare(db, org, spec, ids, allocation_id, version=None):
     used = tokens(spec)
     if any(k.startswith("pagamento.") for k in used):
-        return payment_data(db, org.id, ids, allocation_id)
+        return payment_data(db, org.id, ids, allocation_id, version)
     if allocation_id:
         raise HTTPException(422, "Incasso non richiesto")
     if "quota.anno" in used:

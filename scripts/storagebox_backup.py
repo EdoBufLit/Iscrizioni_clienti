@@ -101,7 +101,11 @@ def check_repository():
 
 def backup(kind):
     check_repository()
-    if shutil.disk_usage(STATE).free < 10_500_000_000:
+    # The release archive already exists. Only the two database dumps need local space.
+    staging = 0 if kind == "history" else int(run([
+        *DB, "psql", "-XAt", "-U", "assonam", "-d", "assonam", "-v", "ON_ERROR_STOP=1",
+        "-c", "SELECT pg_database_size('assonam') + pg_database_size('evolution')"]))
+    if shutil.disk_usage(STATE).free < 3_000_000_000 + 128 * 1024**2 + staging:
         raise ValueError("Insufficient staging space")
     start = time.time()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

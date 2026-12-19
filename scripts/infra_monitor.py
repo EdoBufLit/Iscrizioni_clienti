@@ -26,7 +26,7 @@ def alerts(samples, now, last_backup=None):
     high = max(root["used_percent"], root["inode_percent"] or 0)
     if high >= 70:
         result.append("capacity-critical" if high >= 80 else "capacity-warning")
-    if root["available"] < guard.MIN_FREE["pre-release"]:
+    if root["available"] < latest.get("release_bytes", guard.RESERVE):
         result.append("release-headroom")
     if latest["stale_stages"]:
         result.append("stale-staging")
@@ -47,7 +47,7 @@ def alerts(samples, now, last_backup=None):
     seconds = sum(d["seconds"] for d in deltas)
     if seconds >= DAY:
         change = sum(d["delta_bytes"]["root_used"] for d in deltas)
-        if root["available"] - change * 30 * DAY / seconds < guard.MIN_FREE["deploy"]:
+        if root["available"] - change * 30 * DAY / seconds < latest.get("deploy_bytes", guard.RESERVE):
             result.append("capacity-30d")
     return result
 
@@ -61,6 +61,9 @@ def sample(now):
     row = {"utc": utc.isoformat(), "mode": "sample", "root": guard.filesystem("/"),
            "postgres_bytes": guard.database_sizes(), "deploy_lock": lock_time,
            "stale_stages": len(guard.stale_stages(DEPLOY, now))}
+    estimate = guard.budget("pre-release")
+    row["release_bytes"] = sum(estimate.values())
+    row["deploy_bytes"] = row["release_bytes"] - estimate["dumps"] - estimate["archive"]
     if previous and previous.get("deploy_lock") == lock_time:
         row["growth"] = guard.growth(previous, row)
     history = []

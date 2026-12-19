@@ -45,6 +45,7 @@ export interface DocModel {
   id: number;
   revision: number;
   global_model: boolean;
+  payment_receipt?: boolean;
   available: boolean;
   favorite: boolean;
   uses: number;
@@ -71,6 +72,7 @@ export interface DocSelection {
   title?: string | null;
   member_ids: number[];
   values: DocValues;
+  receipt_version?: number;
   allocation_id?: number | null;
 }
 export type DocPerson = { id: number; name: string; card?: number | null };
@@ -83,7 +85,33 @@ export interface DocJob {
   errors: { index: number; ids: number[]; message: string }[];
   documents: number[];
 }
+export interface Publication {
+  id: number;
+  required: boolean;
+  published_at: string;
+  viewed_at: string | null;
+  downloaded_at: string | null;
+  confirmed_at: string | null;
+  revoked_at: string | null;
+  notified_at: string | null;
+  emailed_at: string | null;
+}
+type Recipients = Page<{
+  name: string;
+  member_id: number;
+  document_id: number;
+  publication: Publication | null;
+}> & {
+  token: string;
+  eligible: number;
+  published: number;
+  required: number;
+  confirmed: number;
+  batch: { done: boolean; succeeded: number; skipped: number } | null;
+};
 export interface ArchiveDoc {
+  job_id?: number;
+  individual?: boolean;
   id: number;
   template_id: number;
   revision: number;
@@ -101,6 +129,10 @@ export interface ArchiveDoc {
 type Key = { id: number };
 type Page<T> = { total: number; items: T[] };
 type Payment = {
+  receipt_id: number;
+  version: number;
+  method: string;
+  description?: string;
   id: number;
   date: string;
   reference: string | null;
@@ -142,6 +174,29 @@ export function modulistica(globalCatalog = false) {
     method = "POST",
   ): Promise<T> => send(path, method, body).then((r) => r.json());
   return {
+    publication: (id: number, signal: AbortSignal) =>
+      read<Publication | null>("/documents/" + id + "/publication", signal),
+    changePublication: (
+      id: number,
+      action: "publish" | "revoke" | "notify" | "email",
+      publication_id?: number,
+      required = false,
+    ) =>
+      mutate<Publication>("/documents/" + id + "/publication", {
+        action,
+        publication_id,
+        required,
+      }),
+    recipients: (id: number, page: number, signal: AbortSignal) =>
+      read<Recipients>(
+        "/jobs/" + id + "/recipients?offset=" + page * 12,
+        signal,
+      ),
+    publishBatch: (id: number, token: string, required: boolean) =>
+      mutate<{ queued: number }>("/jobs/" + id + "/publish", {
+        token,
+        required,
+      }),
     registry: (signal: AbortSignal) => read<DocRegistry>("/registry", signal),
     templates: (signal: AbortSignal) => read<DocModel[]>("/templates", signal),
     versions: (id: number) =>
@@ -173,8 +228,14 @@ export function modulistica(globalCatalog = false) {
       send("/sample", "POST", spec).then((r) => r.blob()),
     members: (query: string, signal?: AbortSignal) =>
       read<Page<DocPerson>>("/members?" + query, signal),
-    payments: (id: number, signal: AbortSignal) =>
-      read<Payment[]>("/members/" + id + "/payments", signal),
+    payments: (id: number, signal: AbortSignal, allocation?: number) =>
+      read<Payment[]>(
+        "/members/" +
+          id +
+          "/payments" +
+          (allocation ? "?allocation_id=" + allocation : ""),
+        signal,
+      ),
     preview: (body: DocSelection) =>
       send("/preview", "POST", body).then((r) => r.blob()),
     generate: (body: DocSelection, request_key: string, draft_id?: number) =>
@@ -201,4 +262,42 @@ export function modulistica(globalCatalog = false) {
     bundle: (ids: number[], format: "zip" | "pdf") =>
       send("/bundle", "POST", { ids, format }).then((r) => r.blob()),
   };
+}
+
+export type DeliveredDocument = Publication & {
+  title: string;
+  category: string;
+  year: number | null;
+};
+export async function memberPublications(
+  query: string,
+  signal: AbortSignal,
+): Promise<
+  Page<DeliveredDocument> & { organization: string; categories: string[] }
+> {
+  const res = await apiFetch("/api/member/publications?" + query, {
+    cache: "no-store",
+    signal,
+  });
+  if (!res.ok)
+    throw new Error(
+      await parseApiErrorDetail(res, "Impossibile caricare i documenti"),
+    );
+  return res.json();
+}
+export async function consultDocument(
+  id: number,
+  action: "preview" | "download" | "confirm",
+  signal: AbortSignal,
+) {
+  const res = await apiFetch("/api/member/publications/" + id + "/" + action, {
+    method: "POST",
+    cache: "no-store",
+    signal,
+  });
+  if (!res.ok)
+    throw new Error(
+      await parseApiErrorDetail(res, "Documento non disponibile"),
+    );
+  return action === "confirm" ? undefined : res.blob();
 }

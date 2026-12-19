@@ -119,6 +119,7 @@ def _booking_customer_reminder_response(booking: Booking) -> dict[str, Any] | No
         }
     tracked = {
         "customer_cancelled_from_reminder": ("cancelled", "Annullata dal cliente"),
+        "customer_cancelled_from_member_area": ("cancelled", "Annullata dal socio"),
         "customer_cancelled_from_reply": ("cancelled", "Annullata dal cliente"),
         "customer_reconfirmed_from_reminder": ("confirmed", "Confermata dal cliente"),
         "customer_reconfirmed_from_reply": ("confirmed", "Confermata dal cliente"),
@@ -218,10 +219,27 @@ def serialize_booking(booking: Booking, *, include_events: bool = False) -> dict
     }
 
 
+def cancellation_reason(booking):
+    from app.services.booking_whatsapp_reminders import _as_utc_datetime, _booking_datetime
+
+    if booking.status == BookingStatus.CANCELLED.value:
+        return "Prenotazione già annullata."
+    if booking.status not in (BookingStatus.NEW.value, BookingStatus.PENDING.value, BookingStatus.CONFIRMED.value):
+        return "Prenotazione chiusa o già in corso. Contatta l’associazione."
+    start = _booking_datetime(booking)
+    if not start:
+        return "Data da definire. Contatta l’associazione per la disdetta."
+    if start <= _as_utc_datetime(utcnow_naive()):
+        return "Termine di disdetta superato. Contatta l’associazione."
+    return None
+
+
 def serialize_member_booking(booking: Booking) -> dict[str, Any]:
     customer_name = _booking_display_customer_name(booking)
     return {
         "id": booking.id,
+        "cancel_reason": cancellation_reason(booking),
+        "revision": booking.updated_at.isoformat() if booking.updated_at else None,
         "status": booking.status,
         "customer_name": customer_name,
         "booking_date": booking.booking_date.isoformat() if booking.booking_date else None,
@@ -1054,12 +1072,15 @@ def update_booking_status(
         room_id=room_id,
         table_id=table_id,
     )
-    validate_booking_assignment(
-        db,
-        booking=booking,
-        room=resolved_room,
-        table=resolved_table,
-    )
+    # Releasing an existing assignment must work even when its table was disabled.
+    if (normalized_status != BookingStatus.CANCELLED.value or room_id != previous_room_id
+            or table_id != previous_table_id):
+        validate_booking_assignment(
+            db,
+            booking=booking,
+            room=resolved_room,
+            table=resolved_table,
+        )
     booking.status = normalized_status
     booking.room_id = resolved_room.id if resolved_room is not None else None
     booking.table_id = resolved_table.id if resolved_table is not None else None

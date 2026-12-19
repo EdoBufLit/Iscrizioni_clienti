@@ -111,9 +111,12 @@ class Document(Base):
     archived = Column(Boolean, default=False, nullable=False)
     storage_key = Column(String(32), unique=True)
     size = Column(Integer)
+    allocation_id = Column(Integer, ForeignKey("accounting_allocations.id", ondelete="RESTRICT"))
+    membership_year = Column(Integer)
     snapshot = Column(JSON, nullable=False)
     __table_args__ = (
         UniqueConstraint("job_id", "position", name="uq_document_job_position"),
+        Index("ix_doc_allocation", "org_id", "allocation_id"),
         Index("ix_doc_scope_time", "org_id", "archived", "created_at", "id"),
         Index("ix_doc_scope_category", "org_id", "category"),
         {"sqlite_autoincrement": True},
@@ -139,3 +142,40 @@ def seed_fresh_schema(table, connection, **kwargs):
     from app.services.modulistica.catalog_v1 import seed
 
     seed(connection, Template.__table__, table)
+
+
+class Publication(Base):
+    """One delivery of one immutable PDF. Revocation closes this delivery."""
+    __tablename__ = "document_publications"
+    id = Column(Integer, primary_key=True)
+    org_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    document_id = Column(Integer, ForeignKey("generated_documents.id", ondelete="RESTRICT"), nullable=False)
+    member_id = Column(Integer, ForeignKey("members.id", ondelete="SET NULL"))
+    version_id = Column(Integer, nullable=False)
+    digest = Column(String(64), nullable=False)
+    required = Column(Boolean, nullable=False)
+    published_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    viewed_at = Column(DateTime)
+    downloaded_at = Column(DateTime)
+    confirmed_at = Column(DateTime)
+    confirmed_by = Column(String(80))
+    revoked_at = Column(DateTime)
+    notified_at = Column(DateTime)
+    emailed_at = Column(DateTime)
+    __table_args__ = (
+        Index("ix_delivery_member", "org_id", "member_id", "revoked_at", "id"),
+        Index("ix_delivery_doc", "document_id", "id"),
+        Index("uq_live_delivery", "document_id", unique=True,
+              postgresql_where=revoked_at.is_(None), sqlite_where=revoked_at.is_(None)),
+    )
+
+
+class PublicationBatch(Base):
+    __tablename__ = "document_publication_batches"
+    job_id = Column(Integer, ForeignKey("document_generation_jobs.id", ondelete="CASCADE"), primary_key=True)
+    author_id = Column(Integer, ForeignKey("admin_users.id", ondelete="SET NULL"))
+    pending = Column(JSON, nullable=False)
+    required = Column(Boolean, nullable=False)
+    done = Column(Boolean, nullable=False, default=False, index=True)
+    succeeded = Column(Integer, nullable=False, default=0)
+    skipped = Column(Integer, nullable=False, default=0)
