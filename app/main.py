@@ -42,6 +42,8 @@ from app.routes import (
     org_admin_accounting,
     org_admin_analytics,
     org_admin_member_bulk,
+    modulistica,
+    modulistica_catalog,
     org_admin_attendance,
     public,
     renewals,
@@ -100,9 +102,12 @@ async def lifespan(app: FastAPI):
         watchdog = EventLoopWatchdog()
         watchdog.start()
         logger.info("web_event_loop_watchdog_started pid=%s timeout_seconds=45 poll_seconds=5", os.getpid())
+    stop_documents = modulistica.jobs.start_worker() if settings.APP_ENV != "test" else None
     try:
         yield
     finally:
+        if stop_documents:
+            stop_documents()
         if watchdog is not None:
             watchdog.stop()
         engine.dispose()
@@ -160,6 +165,11 @@ async def request_validation_error_handler(
     request: Request, exc: RequestValidationError
 ):
     errors = exc.errors()
+    if request.url.path.startswith(("/api/org-admin/modulistica/", "/api/super-admin/modulistica/")):
+        # Invalid template/input strings can contain private member information.
+        return JSONResponse(status_code=422, headers={"Cache-Control":"private, no-store"},
+                            content={"detail":_first_validation_message(errors),
+                                     "request_id":get_request_id(request)})
     payload = {
         "detail": errors,
         "message": _first_validation_message(errors),
@@ -318,6 +328,9 @@ app.include_router(org_admin.router)
 app.include_router(org_admin_accounting.router)
 app.include_router(org_admin_analytics.router)
 app.include_router(org_admin_member_bulk.router)
+app.include_router(modulistica_catalog.router)
+app.include_router(modulistica_catalog.super_router)
+app.include_router(modulistica.router)
 app.include_router(affiliate_communications.org_admin_router)
 app.include_router(affiliate_communications.super_admin_router)
 app.include_router(org_admin_attendance.router)

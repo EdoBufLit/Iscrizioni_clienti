@@ -193,6 +193,9 @@ describe("OrgAdminMemberDetail", () => {
     apiMocks.fetchMember.mockResolvedValue(makeMember({ documents: member.documents.map(doc => ({ ...doc, status, rejection_note: status === "rejected" ? "Il retro è illeggibile" : null })) }));
     renderDetail("/org-admin/soci/42?tab=documents");
     expect(await screen.findByRole("heading", { name: "Documenti caricati" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Genera documento" })).toHaveAttribute("href", "/org-admin/modulistica?tab=genera&member_id=42");
+    expect(screen.getByRole("link", { name: "Documenti generati" })).toHaveAttribute("href", "/org-admin/modulistica?tab=archivio&member_id=42");
+    expect(screen.getByRole("link", { name: "Ricevute e incassi" })).toHaveAttribute("href", "/org-admin/incassi?member_id=42");
     expect(screen.queryByRole("button", { name: "Approva" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Rigetta" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scarica documento.pdf" })).toBeEnabled();

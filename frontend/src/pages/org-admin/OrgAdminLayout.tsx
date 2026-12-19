@@ -412,6 +412,7 @@ const OrgAdminLayout = () => {
         label: "Soci e tessere",
         items: [
           { to: "/org-admin/soci", label: "Soci", match: ["/org-admin/soci"], icon: "users" },
+          { to: "/org-admin/modulistica", label: "Modulistica", match: ["/org-admin/modulistica"], icon: "template" },
           { to: "/org-admin/presenze", label: "Presenze", match: ["/org-admin/presenze"], icon: "scan" },
           { to: "/org-admin/tessere", label: "Tessere", match: ["/org-admin/tessere"], icon: "cards" },
           { to: "/org-admin/quote", label: "Quote e rinnovi", match: ["/org-admin/quote"], icon: "renew" },
@@ -462,6 +463,7 @@ const OrgAdminLayout = () => {
         onSelect: () => openModuleNotice("communications"),
       },
       { key: "documents", label: "Documenti", to: "/org-admin/documenti", activeMatch: ["/org-admin/documenti"], icon: "docs" as const },
+      { key: "modulistica", label: "Modulistica", to: "/org-admin/modulistica", icon: "docs" as const },
       { key: "invites", label: "Inviti", to: "/org-admin/inviti", activeMatch: ["/org-admin/inviti"], icon: "book" as const },
       { key: "quote", label: "Quote e rinnovi", to: "/org-admin/quote", activeMatch: ["/org-admin/quote"], icon: "chart" as const },
       { key: "receipts", label: "Incassi e riconciliazione", to: "/org-admin/incassi", activeMatch: ["/org-admin/incassi"], icon: "chart" as const },

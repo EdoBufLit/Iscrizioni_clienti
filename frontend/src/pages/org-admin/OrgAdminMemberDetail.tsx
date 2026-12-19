@@ -866,6 +866,11 @@ function MemberDetailContent() {
         <TemporaryPurchasesPanel memberId={member.id} onChanged={async () => { await fetchMember(true); setPaymentRevision(value => value + 1); }} />
       </div>}
       {activeTab === "documents" && <div className="member-detail-stack">
+      <nav className="flex flex-wrap items-center gap-3 text-sm" aria-label="Documenti e incassi del socio">
+        <Link className="btn-primary" to={`/org-admin/modulistica?tab=genera&member_id=${member.id}`}>Genera documento</Link>
+        <Link className="btn-ghost" to={`/org-admin/modulistica?tab=archivio&member_id=${member.id}`}>Documenti generati</Link>
+        <Link className="btn-ghost" to={`/org-admin/incassi?member_id=${member.id}`}>Ricevute e incassi</Link>
+      </nav>
       <div className="member-detail-panel !p-0 overflow-hidden" data-tour="admin-documents">
         <div className="px-6 py-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
             <div>

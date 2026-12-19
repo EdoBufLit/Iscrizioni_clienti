@@ -214,6 +214,7 @@ const EXPECTED_RUNTIME_EXPORTS = [
   "markMemberNotificationRead",
   "markOrgAdminBookingCustomerNoteRead",
   "markOrgAdminNotificationRead",
+  "modulistica",
   "openOrgAdminWhatsAppDraftChat",
   "orgAdminLogout",
   "patchAffiliationDraft",

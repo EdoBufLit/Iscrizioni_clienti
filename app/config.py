@@ -201,6 +201,10 @@ class Settings:
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     APP_DATA_DIR: str = os.getenv("APP_DATA_DIR", os.path.join(BASE_DIR, "data"))
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", os.path.join(APP_DATA_DIR, "uploads"))
+    DOCUMENT_MAX_MEMBERS: int = max(1, min(2000, int(os.getenv("DOCUMENT_MAX_MEMBERS", "500"))))
+    DOCUMENT_BATCH: int = max(1, min(20, int(os.getenv("DOCUMENT_BATCH", "5"))))
+    DOCUMENT_ACTIVE_JOBS: int = max(1, min(10, int(os.getenv("DOCUMENT_ACTIVE_JOBS", "2"))))
+    DOCUMENT_MERGE_MB: int = max(1, min(64, int(os.getenv("DOCUMENT_MERGE_MB", "16"))))
 
     # In production, this should be secret and loaded from env
     SECRET_KEY: str = os.getenv("SECRET_KEY", "supersecretkey")

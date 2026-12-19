@@ -46,6 +46,7 @@ export type { OrgAdminAccountingArchiveCategory, OrgAdminAccountingArchiveFolder
 export { downloadAuditEventsCsv, fetchAuditEvents } from "./api/audit";
 export type { AuditEvent, AuditEventFilters, AuditEventPage } from "./api/audit";
 export { fetchVersion } from "./api/system";
+export * from "./api/modulistica";
 export type { VersionInfo } from "./api/system";
 export { completeOnboardingTour, fetchOnboardingStatus, resetOnboardingTour, skipOnboardingTour, startOnboardingTour } from "./api/onboarding";
 export type { OnboardingTourStatus } from "./api/onboarding";

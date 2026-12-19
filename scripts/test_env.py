@@ -44,6 +44,7 @@ POSTGRES_TESTS = [
     "tests/test_member_accounts_postgres.py",
     "tests/test_member_auth_postgres.py",
     "tests/test_member_operations_postgres.py",
+    "tests/test_modulistica_postgres.py",
     "tests/test_temporary_memberships_postgres.py",
     "tests/test_db_timeouts.py",
 ]

@@ -86,6 +86,7 @@ const OrgAdminAttendance = lazy(() => import("./pages/org-admin/OrgAdminAttendan
 const OrgAdminCards = lazy(() => import("./pages/org-admin/OrgAdminCards"));
 const OrgAdminQuote = lazy(() => import("./pages/org-admin/OrgAdminQuote"));
 const OrgAdminIncassi = lazy(() => import("./pages/org-admin/OrgAdminIncassi"));
+const Modulistica = lazy(() => import("./pages/modulistica/Modulistica"));
 const OrgAdminCommunications = lazy(() => import("./pages/org-admin/OrgAdminCommunications"));
 const OrgAdminCentralCommunications = lazy(() => import("./pages/org-admin/OrgAdminCentralCommunications"));
 const OrgAdminBookings = lazy(() => import("./pages/org-admin/OrgAdminBookings"));
@@ -148,6 +149,7 @@ const App = () => {
                 <Route path="associazioni" element={<SuperAdminOrganizations />} />
                 <Route path="affiliazioni" element={<SuperAdminAffiliations />} />
                 <Route path="documenti" element={<SuperAdminDocuments />} />
+                <Route path="modulistica" element={<Modulistica globalCatalog />} />
                 <Route path="comunicazioni" element={<SuperAdminCommunications />} />
                 <Route path="org-admins" element={<SuperAdminOrgAdmins />} />
                 <Route path="registro-lotti" element={<SuperAdminCardLots />} />
@@ -170,6 +172,7 @@ const App = () => {
                 <Route path="incassi" element={<OrgAdminIncassi />} />
                 <Route path="prenotazioni" element={<OrgAdminBookings />} />
                 <Route path="documenti" element={<OrgAdminSharedDocuments />} />
+                <Route path="modulistica" element={<Modulistica />} />
                 <Route path="comunicazioni" element={<OrgAdminCommunications />} />
                 <Route path="comunicazioni-assonam" element={<OrgAdminCentralCommunications />} />
                 <Route path="billing" element={<OrgAdminStripeDemoBilling />} />

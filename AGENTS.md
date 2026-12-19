@@ -25,6 +25,8 @@
 - Historical docs (`TECHNICAL_AUDIT.md`, `OPTIMIZATION_PROGRESS.md`, `PHASE_*.md`, `PRE_RELEASE_REVIEW*.md`, `RELEASE_*_REPORT.md`, `DEPLOY.md`): do not auto-load; verify findings against current code.
 
 ## Canonical Implementations and Compatibility
+- Modulistica V1–V4 uses `app/models_modulistica.py`, `app/routes/modulistica{,_catalog}.py`, and `app/services/modulistica/`. Keep the frozen seed in `catalog_v1.py` reproducible for Alembic and create_all. Add variables to the explicit registry and resolver only. Never evaluate template expressions, expose uploads or give Super Admin access to tenant documents.
+- SPA entry points are `frontend/src/pages/modulistica/Modulistica.tsx` and `frontend/src/lib/api/modulistica.ts` via the shared facade. See `docs/ARCHITECTURE.md` for worker, retention and test instructions. Test `tests/test_modulistica.py`, `tests/test_modulistica_postgres.py`, `Modulistica.test.tsx`, member detail and API facade. Run `scripts/modulistica_smoke.py` with the built SPA and isolated PostgreSQL.
 - Active communications UI: `pages/org-admin/components/communications/MessagesComposerHub.tsx` (`MessagesHub`). Removed dead code: old `MessagesHub.tsx`, `apiClient.ts`, `SceneBackground.tsx`, `Register.tsx`, old auth subgraph.
 - No parallel frontend API wrapper; no direct `fetch` in domain modules for backend requests — use shared HTTP client.
 - Never change route URL paths, methods, FastAPI dependencies, authorization, tenant isolation, transaction boundaries, or route registration order during extraction. Keep parent re-exports; update snapshots only for intentional contract changes.
