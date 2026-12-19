@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.models import Booking, BookingEvent, BookingStatus, Form, Organization, WhatsAppConnection
 from app.services.booking_formatting import format_booking_date_it
+from app.services.booking_time import booking_start_utc
 from app.services.booking_customer_actions import create_booking_action_links
 from app.services.system_email_layout import build_system_email_html
 from app.services.email_outbox import build_email_payload, enqueue_email
@@ -75,7 +75,7 @@ def process_booking_whatsapp_reminders(
         if _has_booking_event(booking, BOOKING_REMINDER_EVENT):
             stats["skipped"] += 1
             continue
-        event_at = _booking_datetime(booking)
+        event_at = booking_start_utc(booking)
         if event_at is None:
             stats["skipped"] += 1
             continue
@@ -194,7 +194,7 @@ def process_post_event_survey_email(
             if _has_booking_event(booking, SURVEY_EMAIL_DISPATCH_EVENT, survey_form_id=survey_form.id):
                 stats["skipped"] += 1
                 continue
-            event_at = _booking_datetime(booking)
+            event_at = booking_start_utc(booking)
             if event_at is None or current < event_at + timedelta(hours=max(0, delay)):
                 stats["skipped"] += 1
                 continue
@@ -273,33 +273,10 @@ def process_booking_communications_once(*, now: datetime | None = None) -> dict[
         }
 
 
-def _booking_datetime(booking: Booking) -> datetime | None:
-    booking_date = getattr(booking, "booking_date", None)
-    if not isinstance(booking_date, date):
-        return None
-    raw_time = str(getattr(booking, "booking_time", "") or "").strip()
-    parsed_time = time(9, 0)
-    if raw_time:
-        try:
-            parsed_time = time.fromisoformat(raw_time[:5])
-        except Exception:
-            parsed_time = time(9, 0)
-    local_event_at = datetime.combine(booking_date, parsed_time, tzinfo=_booking_timezone())
-    return local_event_at.astimezone(timezone.utc)
-
-
 def _as_utc_datetime(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
-
-
-def _booking_timezone() -> ZoneInfo:
-    try:
-        return ZoneInfo((settings.APP_TIMEZONE or "Europe/Rome").strip() or "Europe/Rome")
-    except ZoneInfoNotFoundError:
-        logger.warning("booking_reminder_invalid_timezone value=%s fallback=Europe/Rome", settings.APP_TIMEZONE)
-        return ZoneInfo("Europe/Rome")
 
 
 def _connection_for_org(

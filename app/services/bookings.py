@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.time_utils import utcnow_naive
+from app.time_utils import utcnow_aware, utcnow_naive
 from datetime import date, datetime, timedelta
 import html
 import re
@@ -14,6 +14,7 @@ from app.config import settings
 from app.models import Booking, BookingEvent, BookingEventSeries, BookingStatus, Form, FormSubmission, Member
 from app.services.booking_events import add_booking_event as _add_booking_event
 from app.services.booking_formatting import format_booking_date_it
+from app.services.booking_time import booking_start_utc
 from app.services.booking_rooms import (
     BOOKING_OCCUPANCY_ACTIVE_STATUSES,
     auto_assign_booking_table,
@@ -220,16 +221,14 @@ def serialize_booking(booking: Booking, *, include_events: bool = False) -> dict
 
 
 def cancellation_reason(booking):
-    from app.services.booking_whatsapp_reminders import _as_utc_datetime, _booking_datetime
-
     if booking.status == BookingStatus.CANCELLED.value:
         return "Prenotazione già annullata."
     if booking.status not in (BookingStatus.NEW.value, BookingStatus.PENDING.value, BookingStatus.CONFIRMED.value):
         return "Prenotazione chiusa o già in corso. Contatta l’associazione."
-    start = _booking_datetime(booking)
+    start = booking_start_utc(booking)
     if not start:
         return "Data da definire. Contatta l’associazione per la disdetta."
-    if start <= _as_utc_datetime(utcnow_naive()):
+    if start <= utcnow_aware():
         return "Termine di disdetta superato. Contatta l’associazione."
     return None
 
