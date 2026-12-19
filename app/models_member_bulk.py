@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, event, func, select, update
 from sqlalchemy.orm import Session
 
-from app.db import Base
+from app.model_base import Base
 
 
 class MemberBulkRun(Base):
@@ -87,7 +87,7 @@ class MemberBulkRequest(Base):
 def _detach_bulk_profiles_before_flush(session, _flush_context, _instances):
     # SQLite installations historically run without FK enforcement. Cover ORM
     # deletes there as well; PostgreSQL's FK provides the final database guard.
-    from app.models import Member
+    from app.models_members import Member
 
     ids = [member.id for member in session.deleted if isinstance(member, Member) and member.id is not None]
     if ids:
@@ -99,7 +99,7 @@ def _detach_bulk_profiles_before_bulk_delete(state):
     # Maintenance purges use Query.delete(), which bypasses before_flush.
     if not state.is_delete or getattr(getattr(state.statement, "table", None), "name", None) != "members":
         return
-    from app.models import Member
+    from app.models_members import Member
 
     ids = select(Member.id)
     if state.statement.whereclause is not None:

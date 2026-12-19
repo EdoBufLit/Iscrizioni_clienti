@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -40,6 +41,7 @@ from app.utils import hash_token
 def freeze_renewal_clock(monkeypatch, current=None):
     """Exercise post-launch flows on a coherent Italian2027 business clock."""
     import importlib
+    from app import time_utils
     current = current or datetime(2027, 1, 2, 12)
     fixed = current.replace(tzinfo=timezone.utc) if current.tzinfo is None else current.astimezone(timezone.utc)
     class LaunchedDateTime(datetime):
@@ -49,10 +51,12 @@ def freeze_renewal_clock(monkeypatch, current=None):
         @classmethod
         def now(cls, tz=None):
             return fixed.astimezone(tz) if tz is not None else fixed.replace(tzinfo=None)
-    for name in ("app.services.annual_memberships", "app.services.renewals", "app.services.public_renewals",
+    monkeypatch.setattr(time_utils, "utcnow_aware", lambda: fixed)
+    for name in ("app.services.annual_memberships", "app.services.renewals", "app.services.renewal_issuance",
+                 "app.services.temporary_issuance", "app.services.payment_fulfillment", "app.services.public_renewals",
                  "app.services.member_sessions", "app.services.member_membership", "app.services.member_activity",
                  "app.services.membership_payments", "app.services.temporary_memberships", "app.routes.member", "app.routes.public",
-                 "app.routes.membership_payments", "app.routes.join", "app.routes.renewals"):
+                 "app.routes.membership_payments", "app.routes.join", "app.routes.join_signup", "app.routes.renewals", "app.routes.org_admin_quotes"):
         module = importlib.import_module(name)
         if hasattr(module, "datetime"):
             monkeypatch.setattr(module, "datetime", LaunchedDateTime)
@@ -144,7 +148,7 @@ def _login_org_admin(client, db, *, org: Organization) -> AdminUser:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -561,6 +565,7 @@ def test_member_expired_account_can_renew_without_re_registration(client, db, mo
 
 
 def test_v1_qr_overlap_keeps_both_years_valid_on_january_first(client, db, monkeypatch):
+
     org = _build_org(db)
     member, source = _build_member_and_source(db, org=org, year=2026, card_no=46001)
     future = AnnualMembershipTerm(
@@ -592,7 +597,8 @@ def test_v1_qr_overlap_keeps_both_years_valid_on_january_first(client, db, monke
         def utcnow(cls):
             return cls.current
 
-    monkeypatch.setattr(public_routes, "datetime", FrozenDateTime)
+
+    monkeypatch.setattr(public_routes, "utcnow_naive", FrozenDateTime.utcnow)
     headers = {"accept": "application/json"}
     old_jan_1 = client.get(f"/api/cards/verify/{old_token}", headers=headers)
     new_jan_1 = client.get(f"/api/cards/verify/{new_token}", headers=headers)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -43,7 +44,7 @@ def search_attendance_members(db: Session, *, org_id: int, search: str) -> dict:
         ),
     )
     total = query.with_entities(func.count(Member.id)).scalar() or 0
-    now = datetime.utcnow()
+    now = utcnow_naive()
     today = as_rome_datetime(now).date()
     already_checked_in = (
         db.query(MemberAttendance.id)

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, event, select, update
 from sqlalchemy.orm import Session, relationship
 
-from app.db import Base
+from app.model_base import Base
 
 
 def _now():
@@ -114,7 +114,7 @@ def _detach_references(session, *, member_ids=None, payment_ids=None):
     if member_ids is not None:
         session.execute(update(AccountingAllocation).where(AccountingAllocation.member_id.in_(member_ids)).values(member_id=None).execution_options(synchronize_session=False))
     if payment_ids is not None:
-        from app.models import MemberPayment
+        from app.models_payments import MemberPayment
         session.execute(update(AccountingAllocation).where(AccountingAllocation.payment_id.in_(payment_ids)).values(payment_id=None).execution_options(synchronize_session=False))
         session.execute(update(AccountingReceipt).where(AccountingReceipt.legacy_payment_id.in_(payment_ids)).values(legacy_payment_id=None).execution_options(synchronize_session=False))
         session.execute(update(MemberPayment).where(MemberPayment.membership_payment_id.in_(payment_ids)).values(membership_payment_id=None).execution_options(synchronize_session=False))
@@ -122,7 +122,8 @@ def _detach_references(session, *, member_ids=None, payment_ids=None):
 
 @event.listens_for(Session, "before_flush")
 def _detach_accounting_before_delete(session, _flush_context, _instances):
-    from app.models import Member, MembershipPayment
+    from app.models_members import Member
+    from app.models_payments import MembershipPayment
     members = [item.id for item in session.deleted if isinstance(item, Member)]
     payments = [item.id for item in session.deleted if isinstance(item, MembershipPayment)]
     if members:
@@ -135,7 +136,8 @@ def _detach_accounting_before_delete(session, _flush_context, _instances):
 def _detach_accounting_before_bulk_delete(state):
     if not state.is_delete:
         return
-    from app.models import Member, MembershipPayment
+    from app.models_members import Member
+    from app.models_payments import MembershipPayment
     table = getattr(getattr(state.statement, "table", None), "name", None)
     if table not in {"members", "membership_payments"}:
         return

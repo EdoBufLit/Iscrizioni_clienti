@@ -3,6 +3,7 @@
 Provides endpoints to manage guided tour state for members and org admins.
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from typing import Optional
 
@@ -101,12 +102,12 @@ def start_tour(request: Request, db: Session = Depends(get_db)):
             user_id=user_id,
             role=role,
             tour_key=tour_key,
-            started_at=datetime.utcnow(),
-            created_at=datetime.utcnow(),
+            started_at=utcnow_naive(),
+            created_at=utcnow_naive(),
         )
         db.add(tour)
     else:
-        tour.started_at = datetime.utcnow()
+        tour.started_at = utcnow_naive()
 
     db.commit()
     return {"ok": True}
@@ -134,12 +135,12 @@ def complete_tour(request: Request, db: Session = Depends(get_db)):
             user_id=user_id,
             role=role,
             tour_key=tour_key,
-            completed_at=datetime.utcnow(),
-            created_at=datetime.utcnow(),
+            completed_at=utcnow_naive(),
+            created_at=utcnow_naive(),
         )
         db.add(tour)
     else:
-        tour.completed_at = datetime.utcnow()
+        tour.completed_at = utcnow_naive()
 
     db.commit()
     return {"ok": True}
@@ -167,12 +168,12 @@ def skip_tour(request: Request, db: Session = Depends(get_db)):
             user_id=user_id,
             role=role,
             tour_key=tour_key,
-            skipped_at=datetime.utcnow(),
-            created_at=datetime.utcnow(),
+            skipped_at=utcnow_naive(),
+            created_at=utcnow_naive(),
         )
         db.add(tour)
     else:
-        tour.skipped_at = datetime.utcnow()
+        tour.skipped_at = utcnow_naive()
 
     db.commit()
     return {"ok": True}

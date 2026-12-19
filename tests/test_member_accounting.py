@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -40,7 +41,7 @@ def accounting(client):
     db.flush()
     raw = uuid.uuid4().hex
     db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw),
-                         expires_at=datetime.utcnow() + timedelta(minutes=15)))
+                         expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     assert client.get(f"/api/org-admin/auth/verify?token={raw}", follow_redirects=False).status_code in (302, 303)
     yield db, org, admin
@@ -52,8 +53,8 @@ def make_member(db, org, *, card=True, **changes):
     data = dict(org_id=org.id, first_name="Socio", last_name=uuid.uuid4().hex[:8],
                 email=f"receipt-{uuid.uuid4().hex[:10]}@example.com", status=MemberStatus.ACTIVE,
                 membership_type="annual", membership_fee_snapshot=Decimal("30.00"),
-                card_year=as_rome_datetime().year, joined_at=datetime.utcnow(),
-                decision_at=datetime.utcnow(), valid_until=datetime.utcnow() + timedelta(days=100))
+                card_year=as_rome_datetime().year, joined_at=utcnow_naive(),
+                decision_at=utcnow_naive(), valid_until=utcnow_naive() + timedelta(days=100))
     data.update(changes)
     member = Member(**data)
     db.add(member)
@@ -89,7 +90,7 @@ def paid_payment(db, org, member, *, source="manual", amount=30, **changes):
                 payment_kind="initial", source=source, provider="none" if source == "manual" else "sumup",
                 amount=Decimal(str(amount)), currency="EUR",
                 status="manual_completed" if source == "manual" else "completed",
-                confirmed_at=datetime.utcnow(), created_at=datetime.utcnow())
+                confirmed_at=utcnow_naive(), created_at=utcnow_naive())
     data.update(changes)
     payment = MembershipPayment(**data)
     db.add(payment)
@@ -259,7 +260,7 @@ def test_provider_evidence_is_readonly_and_sync_does_not_infer_unlinked_receipts
     db, org, _ = accounting
     member = make_member(db, org)
     payment = paid_payment(db, org, member, source="online")
-    db.add(MemberPayment(org_id=org.id, member_id=member.id, amount_cents=1000, method="cash", paid_at=datetime.utcnow()))
+    db.add(MemberPayment(org_id=org.id, member_id=member.id, amount_cents=1000, method="cash", paid_at=utcnow_naive()))
     db.commit()
     monkeypatch.setattr("app.services.membership_payments._sumup_request", lambda **kwargs: pytest.fail("No provider request expected"))
     assert sync(client)["created"] == 1
@@ -314,7 +315,7 @@ def test_missing_reason_future_date_and_inactive_org_are_rejected(client, accoun
     assert client.post(f"{PREFIX}/receipts", json={
         "request_key": uuid.uuid4().hex, "amount_cents": 100, "method": "cash", "paid_on": (date.today() + timedelta(days=2)).isoformat(),
     }).status_code == 422
-    org.deleted_at = datetime.utcnow()
+    org.deleted_at = utcnow_naive()
     db.commit()
     assert client.get(f"{PREFIX}/receipts").status_code == 401
 
@@ -392,7 +393,7 @@ def test_receipt_and_suggestions_cannot_cross_tenants(client, accounting):
     db.add(admin)
     db.flush()
     raw = uuid.uuid4().hex
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw), expires_at=datetime.utcnow() + timedelta(minutes=15)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw), expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     client.get(f"/api/org-admin/auth/verify?token={raw}", follow_redirects=False)
     assert client.get(f"{PREFIX}/receipts/{detail['receipt']['id']}").status_code == 404
@@ -478,7 +479,7 @@ def test_old_temporary_receipt_does_not_change_payment_flags_of_current_card(cli
     current_no, current_expiry = member.card_no, member.valid_until
     old = TemporaryMembershipPurchase(org_id=org.id, member_id=member.id, status="expired", method="contanti",
                                       amount=10, duration_value=4, duration_unit="hours", card_no=700000+member.id,
-                                      card_year=as_rome_datetime().year, issued_at=datetime.utcnow()-timedelta(days=3))
+                                      card_year=as_rome_datetime().year, issued_at=utcnow_naive()-timedelta(days=3))
     db.add(old)
     db.commit()
     paid_payment(db, org, member, amount=10, payment_kind="temporary", temporary_purchase_id=old.id)
@@ -542,7 +543,7 @@ def test_new_acconto_after_profile_id_reuse_never_reprojects_orphaned_money(clie
     db.expire_all()
     old_allocation = db.query(AccountingAllocation).filter_by(receipt_id=old_receipt["receipt"]["id"]).one()
     original_payment_id = old_allocation.payment_id
-    original.deleted_at = datetime.utcnow()
+    original.deleted_at = utcnow_naive()
     db.commit()
     assert purge_deleted_members_permanently(db, org_id=org.id) == 1
     db.commit()
@@ -581,7 +582,7 @@ def test_reused_temporary_purchase_id_cannot_inherit_orphaned_money(client, acco
     purchase_id = purchase.id
     old_receipt, _ = receipt(client, 1000)
     assert allocate(client, old_receipt, [(f"temporary:{purchase_id}", 1000)]).status_code == 200
-    original.deleted_at = datetime.utcnow()
+    original.deleted_at = utcnow_naive()
     db.commit()
     assert purge_deleted_members_permanently(db, org_id=org_id) == 1
     db.commit()

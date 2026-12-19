@@ -16,6 +16,11 @@ from app.log_redaction import redact_for_log
 from app.db import SessionLocal
 from app.models import AdminUser, EmailOutbox, EmailOutboxStatus, Member, Organization
 from app.services.email_sender import build_sender_payload
+from app.services.email_campaign_status import (
+    mark_campaign_recipient_failed,
+    mark_campaign_recipient_processing,
+    mark_campaign_recipient_sent,
+)
 from app.utils import (
     PermanentEmailDeliveryError,
     RetryableEmailDeliveryError,
@@ -397,8 +402,6 @@ def _apply_post_send_effects(
 
     campaign_recipient_id = meta.get("campaign_recipient_id")
     if campaign_recipient_id is not None:
-        from app.services.email_campaigns import mark_campaign_recipient_sent
-
         mark_campaign_recipient_sent(
             db,
             recipient_id=int(campaign_recipient_id),
@@ -420,8 +423,6 @@ def _apply_post_processing_effects(
     if campaign_recipient_id is None:
         return
 
-    from app.services.email_campaigns import mark_campaign_recipient_processing
-
     mark_campaign_recipient_processing(
         db,
         recipient_id=int(campaign_recipient_id),
@@ -441,8 +442,6 @@ def _apply_post_failure_effects(
     campaign_recipient_id = meta.get("campaign_recipient_id")
     if campaign_recipient_id is None:
         return
-
-    from app.services.email_campaigns import mark_campaign_recipient_failed
 
     mark_campaign_recipient_failed(
         db,

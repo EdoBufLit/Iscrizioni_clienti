@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from app.db import SessionLocal
 from app.models import AdminUser, AdminRole, Organization, Member, MemberStatus, OrgAdminToken
@@ -69,7 +70,7 @@ def test_document_flow(client, db):
     # 2. Login as Org Admin
     # Simulate magic link verification
     token_str = "testtoken123"
-    expiry = datetime.utcnow() + timedelta(minutes=15)
+    expiry = utcnow_naive() + timedelta(minutes=15)
     token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(token_str),

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from pathlib import Path
 import uuid
@@ -30,8 +31,8 @@ def _ensure_member_with_card(db):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=9000,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()

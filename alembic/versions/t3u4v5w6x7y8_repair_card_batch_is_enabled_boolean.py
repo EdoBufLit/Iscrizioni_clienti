@@ -119,7 +119,7 @@ def upgrade() -> None:
         sa.text(
             f"""
             UPDATE {_TABLE}
-               SET {_COLUMN} = 1
+               SET {_COLUMN} = TRUE
              WHERE {_COLUMN} IS NULL
             """
         )

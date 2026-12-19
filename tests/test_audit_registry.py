@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import csv
 import io
 import uuid
@@ -15,7 +16,8 @@ from app.services.super_admin_auth import SUPER_ADMIN_SESSION_COOKIE, create_sup
 
 
 def _organization(db, prefix: str) -> Organization:
-    suffix = uuid.uuid4().hex[:10]
+    # An all-digit UUID fragment would look like a phone number to the audit redactor.
+    suffix = f"t{uuid.uuid4().hex[:10]}"
     organization = Organization(
         name=f"{prefix} {suffix}",
         slug=f"{prefix.lower()}-{suffix}",
@@ -149,7 +151,7 @@ def test_legacy_integration_context_is_resolved_without_changing_the_tenant_boun
     with SessionLocal() as db:
         organization = _organization(db, "AuditLegacy")
         archived_member = Member(
-            first_name="Da non mostrare", org_id=organization.id, deleted_at=datetime.utcnow()
+            first_name="Da non mostrare", org_id=organization.id, deleted_at=utcnow_naive()
         )
         db.add(archived_member)
         db.flush()
@@ -184,6 +186,19 @@ def test_new_ingest_audit_records_the_association_and_actual_outcome():
         assert event["outcome"] == "blocked"
         assert event["organization"]["name"] == organization.name
         assert event["request_id"]
+
+
+def test_ingest_audit_hides_phone_like_organization_names_without_losing_the_id():
+    with SessionLocal() as db:
+        organization = _organization(db, "AuditRedaction")
+        organization.name = "AuditRedaction 0123456789"
+        db.flush()
+        _log_ingest_operation(
+            db, request=Request({"type": "http", "headers": []}), org=organization,
+            external_customer_id=None, member_id=None, outcome="rate_limited",
+        )
+        [event] = list_audit_events(db, org_id=organization.id)["items"]
+        assert event["organization"] == {"id": organization.id, "name": None}
 
 
 def test_audit_registry_uses_cursor_and_safe_csv():

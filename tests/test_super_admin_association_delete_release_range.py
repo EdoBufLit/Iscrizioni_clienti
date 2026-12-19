@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime, timedelta
 
@@ -134,8 +135,8 @@ def test_purge_requires_force_and_cleans_fk_dependencies(client, db):
     persistent_session = OrgAdminSession(
         admin_id=org_admin.id,
         token_hash=f"purge-session-{uuid.uuid4().hex}",
-        expires_at=datetime.utcnow() + timedelta(days=1),
-        last_seen_at=datetime.utcnow(),
+        expires_at=utcnow_naive() + timedelta(days=1),
+        last_seen_at=utcnow_naive(),
     )
     db.add(persistent_session)
     db.commit()
@@ -147,7 +148,7 @@ def test_purge_requires_force_and_cleans_fk_dependencies(client, db):
         last_name="Rossi",
         email=f"purge-member-{uuid.uuid4().hex[:6]}@example.com",
         status=MemberStatus.PENDING_DOCS,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -181,7 +182,7 @@ def test_purge_requires_force_and_cleans_fk_dependencies(client, db):
         amount_due_cents=500,
         currency="EUR",
         billing_status="paid",
-        paid_at=datetime.utcnow(),
+        paid_at=utcnow_naive(),
         paid_by_admin_id=org_admin.id,
     )
     db.add(recharge)
@@ -234,6 +235,8 @@ def test_purge_requires_force_and_cleans_fk_dependencies(client, db):
     )
     assert preserved_event.actor_admin_id is None
 
+    # The API purged this row in another session. SQLite may now reuse its ID.
+    db.expunge(org)
     other_org = _create_org(db, "purge-target", active=True)
     reuse_response = client.post(
         f"/api/super-admin/organizations/{other_org.id}/card-range",

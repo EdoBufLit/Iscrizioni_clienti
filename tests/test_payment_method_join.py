@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 import pytest
@@ -63,7 +64,7 @@ def _join_submit(client, org_slug: str, email: str, payment_method: str | None):
 
 def test_join_submit_cash_saves_payment_method(client, db):
     org = _ensure_org(db, "payment-method-org")
-    email = f"cash-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cash-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _join_submit(client, org.slug, email, "CASH")
     assert resp.status_code == 200, resp.text
@@ -81,7 +82,7 @@ def test_join_submit_cash_saves_payment_method(client, db):
 
 def test_join_submit_bonifico_saves_payment_method(client, db):
     org = _ensure_org(db, "payment-method-org")
-    email = f"bonifico-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"bonifico-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _join_submit(client, org.slug, email, "BONIFICO")
     assert resp.status_code == 200, resp.text
@@ -98,7 +99,7 @@ def test_join_submit_bonifico_saves_payment_method(client, db):
 
 
 def test_cash_only_signup_defaults_to_cash_and_rejects_bank_transfer(client, db):
-    suffix = str(int(datetime.utcnow().timestamp() * 1000))
+    suffix = str(int(utcnow_naive().timestamp() * 1000))
     org = _ensure_org(db, f"cash-only-org-{suffix}")
     org.cash_only_signup_payment = True
     db.commit()
@@ -129,7 +130,7 @@ def test_cash_only_signup_defaults_to_cash_and_rejects_bank_transfer(client, db)
 
 def test_join_submit_without_payment_method_returns_400(client, db):
     org = _ensure_org(db, "payment-method-org")
-    email = f"missing-method-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"missing-method-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _join_submit(client, org.slug, email, None)
     assert resp.status_code == 400, resp.text

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 import uuid
 
@@ -52,7 +53,7 @@ def context(client):
 
 
 def _member(db, org, **overrides):
-    now = datetime.utcnow()
+    now = utcnow_naive()
     suffix = uuid.uuid4().hex
     values = dict(
         org_id=org.id,
@@ -167,7 +168,7 @@ def test_search_is_tenant_scoped_excludes_deleted_and_has_minimal_fields(client,
     db.add(other)
     db.commit()
     foreign = _member(db, other)
-    deleted = _member(db, org, deleted_at=datetime.utcnow())
+    deleted = _member(db, org, deleted_at=utcnow_naive())
 
     for q in ["  Rossi   Anna  ", member.email, str(member.card_no)]:
         response = _search(client, q)
@@ -226,7 +227,7 @@ def test_search_and_manual_check_in_require_current_org_admin(client, context, r
     elif restriction == "inactive":
         admin.is_active = False
     else:
-        admin.deleted_at = datetime.utcnow()
+        admin.deleted_at = utcnow_naive()
     db.commit()
     assert _search(client, "Anna").status_code == 401
     assert _check_in(client, member).status_code == 401
@@ -264,10 +265,10 @@ def test_manual_and_qr_share_daily_deduplication_and_single_audit(client, contex
 def test_manual_check_in_rejects_inactive_members(client, context, reason):
     db, org, _ = context
     changes = {
-        "expired": {"valid_until": datetime.utcnow() - timedelta(seconds=1)},
+        "expired": {"valid_until": utcnow_naive() - timedelta(seconds=1)},
         "pending": {"status": MemberStatus.PENDING_DOCS},
         "no_card": {"card_no": None},
-        "old_year": {"membership_type": "annual", "valid_until": None, "card_year": datetime.utcnow().year - 2},
+        "old_year": {"membership_type": "annual", "valid_until": None, "card_year": utcnow_naive().year - 2},
     }[reason]
     member = _member(db, org, **changes)
     assert _search(client, member.email).json()["items"][0]["is_active"] is False
@@ -290,9 +291,9 @@ def test_manual_check_in_respects_current_annual_term(client, context, term_stat
     if term_state in {"expired", "cancelled"}:
         overrides["status"] = term_state
     elif term_state == "future":
-        overrides = {"status": "scheduled", "starts_on": datetime.utcnow().date() + timedelta(days=2)}
+        overrides = {"status": "scheduled", "starts_on": utcnow_naive().date() + timedelta(days=2)}
     elif term_state == "elapsed":
-        overrides["valid_through"] = datetime.utcnow().date() - timedelta(days=2)
+        overrides["valid_through"] = utcnow_naive().date() - timedelta(days=2)
     _annual_term(db, member, **overrides)
     if term_state == "active":
         # A renewed identity must use the current issued card, not an old term.
@@ -320,7 +321,7 @@ def test_manual_check_in_respects_temporary_purchase_ledger(client, context, pur
         status="active" if purchase_status == "elapsed" else purchase_status,
         method="cash", card_no=member.card_no, card_year=member.card_year,
         valid_from=member.valid_from,
-        valid_until=(datetime.utcnow() - timedelta(seconds=1))
+        valid_until=(utcnow_naive() - timedelta(seconds=1))
         if purchase_status == "elapsed" else member.valid_until,
     ))
     db.commit()
@@ -351,8 +352,9 @@ def test_manual_check_in_honors_inclusive_annual_expiry_in_rome(client, context,
         def utcnow(cls):
             return cls.value
 
-    monkeypatch.setattr(attendance, "datetime", FrozenDateTime)
-    monkeypatch.setattr(attendance_manual, "datetime", FrozenDateTime)
+
+    monkeypatch.setattr(attendance, "utcnow_naive", FrozenDateTime.utcnow)
+    monkeypatch.setattr(attendance_manual, "utcnow_naive", FrozenDateTime.utcnow)
     member = _member(db, org, membership_type="annual", card_year=2026, valid_until=None)
     _annual_term(db, member)
     assert _search(client, member.email).json()["items"][0]["is_active"] is True
@@ -374,8 +376,9 @@ def test_manual_and_qr_use_rome_day_for_deduplication_and_search(client, context
         def utcnow(cls):
             return cls.value
 
-    monkeypatch.setattr(attendance, "datetime", FrozenDateTime)
-    monkeypatch.setattr(attendance_manual, "datetime", FrozenDateTime)
+
+    monkeypatch.setattr(attendance, "utcnow_naive", FrozenDateTime.utcnow)
+    monkeypatch.setattr(attendance_manual, "utcnow_naive", FrozenDateTime.utcnow)
     member = _member(
         db, org, card_year=2026,
         valid_from=datetime(2026, 10, 26), valid_until=datetime(2026, 10, 30),

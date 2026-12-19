@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -39,7 +40,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=20),
+        expires_at=utcnow_naive() + timedelta(minutes=20),
     )
     db.add(token)
     db.commit()

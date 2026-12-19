@@ -5,6 +5,7 @@ outside the final synchronous, member-locked credential/document transaction.
 """
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import hashlib
 import hmac
 import logging
@@ -77,7 +78,7 @@ def queue_member_onboarding(db: Session, request: Request, member: Member, *, th
     acquire_sqlite_member_action_lock(db)
     db.flush()
     member = _require_eligible(db.query(Member).filter(Member.id == member.id).with_for_update().populate_existing().first())
-    now = datetime.utcnow()
+    now = utcnow_naive()
     marker = _email_marker(member)
     prefix = f"member-onboarding:{member.id}:{member.auth_version}:"
     previous = db.query(EmailOutbox).filter(

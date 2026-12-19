@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import csv
 import io
 from datetime import datetime
@@ -131,7 +132,7 @@ def build_members_workbook(
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.worksheet.table import Table, TableStyleInfo
 
-    created_at = generated_at or datetime.utcnow()
+    created_at = generated_at or utcnow_naive()
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Libro soci"

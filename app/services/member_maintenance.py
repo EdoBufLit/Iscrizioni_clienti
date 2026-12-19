@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -31,7 +32,7 @@ def run_card_lot_closure_job_once(*, now: datetime | None = None) -> dict[str, A
     cards keep their grace day, while old stock closes at January 1 midnight.
     """
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     current_year = as_rome_datetime(current_time).year
     closed_ids: list[int] = []
     errors = 0
@@ -102,7 +103,7 @@ def deactivate_expired_annual_memberships(
 ) -> dict[str, Any]:
     """Safely expire annual-term rows without deleting member or card data."""
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     target_year = int(membership_year or (as_rome_datetime(current_time).year - 1))
     # Generate the automatic preview after serializing other closings of this
     # year. Interactive requests still validate their user-reviewed snapshot.
@@ -156,7 +157,7 @@ def deactivate_due_annual_memberships(
     calendar also makes QR/check-in expiry effective if this worker is stopped.
     """
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     local_today = as_rome_datetime(current_time).date()
     years = (
         db.query(AnnualMembershipTerm.membership_year)
@@ -222,7 +223,7 @@ def run_annual_membership_maintenance_job_once(
 ) -> dict[str, Any]:
     """Run a non-destructive closing in its own transaction; retry next cycle."""
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     db = None
     try:
         db = SessionLocal()
@@ -271,7 +272,7 @@ def expire_and_purge_members(
 ) -> dict[str, Any]:
     """Deprecated compatibility wrapper; destructive purging is intentionally disabled."""
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     result = deactivate_expired_annual_memberships(db=db, now=current_time)
     return {
         "expired_count": result["deactivated_count"],

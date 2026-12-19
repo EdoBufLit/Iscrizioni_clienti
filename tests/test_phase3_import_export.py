@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import csv
 import io
 import uuid
@@ -125,7 +126,7 @@ def test_d09_csv_export_streams_bounded_chunks_without_full_materialization():
                     fiscal_code=f"RSSMRA{index % 100:02d}A01H501Z",
                     status=MemberStatus.ACTIVE,
                     card_no=10000 + index,
-                    card_year=datetime.utcnow().year,
+                    card_year=utcnow_naive().year,
                     joined_at=datetime(2026, 1, 1),
                 )
                 for index in range(1200)
@@ -133,7 +134,7 @@ def test_d09_csv_export_streams_bounded_chunks_without_full_materialization():
         )
         db.commit()
         org_id = org.id
-        generator = iter_members_csv(org_id=org_id, now=datetime.utcnow(), chunk_size=250)
+        generator = iter_members_csv(org_id=org_id, now=utcnow_naive(), chunk_size=250)
         first_chunk = next(generator)
         assert first_chunk.startswith("\ufeffNome;Cognome;Email;")
         assert "\r\n" in first_chunk

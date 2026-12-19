@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 
 import pytest
@@ -49,7 +50,7 @@ def test_search_municipalities_returns_known_match(client):
 
 def test_join_submit_rejects_formally_invalid_fiscal_code(client, db):
     org = _ensure_org(db, "cf-invalid-submit-org")
-    email = f"cf-invalid-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cf-invalid-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     valid_fiscal_code = calculate_fiscal_code(
         first_name="Mario",
         last_name="Rossi",
@@ -72,7 +73,7 @@ def test_join_submit_rejects_formally_invalid_fiscal_code(client, db):
 
 def test_join_submit_accepts_formal_mismatch_and_persists_birth_fields(client, db):
     org = _ensure_org(db, "cf-mismatch-submit-org")
-    email = f"cf-mismatch-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cf-mismatch-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     mismatched_but_valid_code = calculate_fiscal_code(
         first_name="Mario",
         last_name="Rossi",
@@ -109,7 +110,7 @@ def test_join_submit_accepts_formal_mismatch_and_persists_birth_fields(client, d
 
 def test_join_submit_accepts_foreign_birth_place_flag(client, db):
     org = _ensure_org(db, "cf-foreign-submit-org")
-    email = f"cf-foreign-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cf-foreign-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     foreign_fiscal_code = calculate_fiscal_code(
         first_name="Mario",
         last_name="Rossi",
@@ -147,7 +148,7 @@ def test_join_submit_accepts_foreign_birth_place_flag(client, db):
 
 def test_join_submit_rejects_foreign_birth_place_without_state_code(client, db):
     org = _ensure_org(db, "cf-foreign-missing-state-org")
-    email = f"cf-foreign-missing-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cf-foreign-missing-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     foreign_fiscal_code = calculate_fiscal_code(
         first_name="Mario",
         last_name="Rossi",
@@ -172,7 +173,7 @@ def test_join_submit_rejects_foreign_birth_place_without_state_code(client, db):
 
 def test_join_submit_accepts_manual_foreign_fiscal_code_with_different_state_code(client, db):
     org = _ensure_org(db, "cf-foreign-manual-submit-org")
-    email = f"cf-foreign-manual-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"cf-foreign-manual-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     manual_fiscal_code = calculate_fiscal_code(
         first_name="Mario",
         last_name="Rossi",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 import uuid
 
@@ -124,7 +125,7 @@ def _create_batch(
         next_no=start_no if next_no is None else next_no,
         numbering_scope_id=numbering_scope_id,
         is_enabled=is_enabled,
-        released_at=datetime.utcnow() if released else None,
+        released_at=utcnow_naive() if released else None,
     )
     db.add(batch)
     db.commit()
@@ -148,7 +149,7 @@ def _create_member(
         last_name="Rossi",
         email=f"shared-scope-{suffix}@example.com",
         status=MemberStatus.PENDING_DOCS,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         batch_id=batch_id,
         card_year=year,
         card_no=card_no,

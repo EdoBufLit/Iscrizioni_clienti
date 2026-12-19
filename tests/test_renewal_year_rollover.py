@@ -140,7 +140,7 @@ def test_manual_renewal_rejects_underpayment_and_elapsed_year(db):
     member, _ = _build_member_and_source(db, org=org, year=2025, card_no=97008)
     batch = _stock(db, org, 2027)
     kwargs = dict(member=member, admin_id=1, method='contanti', paid_at=datetime(2027, 1, 2), notes=None, now=datetime(2027, 1, 2))
-    with pytest.raises(HTTPException, match='') as underpayment:
+    with pytest.raises(HTTPException, ) as underpayment:
         record_manual_renewal_payment(db, membership_year=2027, amount=Decimal('1.00'), **kwargs)
     assert underpayment.value.status_code == 409
     assert db.query(MembershipPayment).filter_by(socio_id=member.id).count() == 0

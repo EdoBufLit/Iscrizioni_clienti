@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import re
 import time
 import uuid
@@ -34,7 +35,7 @@ def account(client, monkeypatch, tmp_path):
     db.add_all([org, other_org]); db.flush()
     member = Member(org_id=org.id, first_name="Ada", last_name="Documenti",
         email=f"member-{suffix}@example.test", status=MemberStatus.ACTIVE,
-        card_no=987654, card_year=datetime.utcnow().year, joined_at=datetime.utcnow())
+        card_no=987654, card_year=utcnow_naive().year, joined_at=utcnow_naive())
     admins = [AdminUser(org_id=org.id, role=AdminRole.ORG_ADMIN, email=f"admin-{index}-{suffix}@example.test", is_active=True) for index in range(2)]
     excluded = [
         AdminUser(org_id=org.id, role=AdminRole.ORG_ADMIN, email=f"inactive-{suffix}@example.test", is_active=False),
@@ -50,14 +51,14 @@ def account(client, monkeypatch, tmp_path):
 def login_member(client, db, member):
     token = f"document-member-{uuid.uuid4().hex}"
     db.add(Token(member_id=member.id, token_hash=hash_token(token), auth_version=member.auth_version,
-        purpose=TokenType.LOGIN_MAGIC_LINK, expires_at=datetime.utcnow() + timedelta(minutes=10)))
+        purpose=TokenType.LOGIN_MAGIC_LINK, expires_at=utcnow_naive() + timedelta(minutes=10)))
     db.commit()
     assert client.get(f"/member/auth?token={token}", follow_redirects=False).status_code == 302
 
 
 def login_admin(client, db, admin):
     token = f"document-admin-{uuid.uuid4().hex}"
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=datetime.utcnow()+timedelta(minutes=10)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=utcnow_naive()+timedelta(minutes=10)))
     db.commit()
     assert client.get(f"/api/org-admin/auth/verify?token={token}", follow_redirects=False).status_code == 302
 
@@ -74,7 +75,7 @@ def saved_doc(db, member, *, status="rejected", doc_type="identity", replaces=No
     document = MemberDocument(member_id=member.id, doc_type=doc_type, original_filename="old.pdf",
         rel_path=f"{member.org_id}/{member.id}/{uuid.uuid4().hex}.pdf", mime_type="application/pdf", size_bytes=11,
         sha256=uuid.uuid4().hex, status=status, rejection_note="Da sostituire" if status == "rejected" else None,
-        replaces_document_id=replaces, uploaded_at=uploaded_at or datetime.utcnow())
+        replaces_document_id=replaces, uploaded_at=uploaded_at or utcnow_naive())
     db.add(document); db.commit()
     return document
 
@@ -156,7 +157,7 @@ def test_rejected_latest_replacement_preserves_history_and_required_config(clien
 
 def test_old_rejected_version_cannot_replace_a_newer_rejected_version(client, account):
     db, org, member, admins, folder = account
-    original = saved_doc(db, member, uploaded_at=datetime.utcnow()-timedelta(days=1))
+    original = saved_doc(db, member, uploaded_at=utcnow_naive()-timedelta(days=1))
     latest = saved_doc(db, member, replaces=original.id)
     login_member(client, db, member)
     response = client.post(f"/api/member/documents/{original.id}/resubmit", files=pdf())
@@ -168,7 +169,7 @@ def test_old_rejected_version_cannot_replace_a_newer_rejected_version(client, ac
 def test_other_members_document_is_not_accessible_even_in_same_org(client, account):
     db, org, member, admins, folder = account
     other = Member(org_id=org.id, first_name="Altro", last_name="Socio", status=MemberStatus.ACTIVE,
-        card_no=987655, card_year=datetime.utcnow().year, joined_at=datetime.utcnow())
+        card_no=987655, card_year=utcnow_naive().year, joined_at=utcnow_naive())
     db.add(other); db.commit()
     other_doc = saved_doc(db, other)
     login_member(client, db, member)
@@ -328,7 +329,7 @@ def test_expired_correction_invite_can_be_resent_without_changing_review(client,
     old_token = re.search(r"token=([^\s]+)", first.payload_json["text_body"]).group(1)
     assert client.post("/api/member/document-correction/session", json={"token": old_token}).status_code == 401
     first.status = outbox_state
-    first.created_at = datetime.utcnow()-timedelta(hours=73)
+    first.created_at = utcnow_naive()-timedelta(hours=73)
     db.commit()
     resent = client.post(f"/api/org-admin/documents/{document.id}/resend-correction")
     assert resent.status_code == 200 and resent.json()["email_status"] == "queued", resent.text

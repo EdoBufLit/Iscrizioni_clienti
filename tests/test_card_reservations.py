@@ -203,7 +203,7 @@ def test_paid_during_deactivation_is_fulfilled_once(held_payment, monkeypatch):
     payment.sumup_checkout_id = "race-checkout"
     db.commit()
     states = iter([_provider_checkout(payment), _provider_checkout(payment, "PAID", [{"status": "SUCCESSFUL"}])])
-    monkeypatch.setattr(payments, "verify_sumup_checkout", lambda *args: next(states))
+    monkeypatch.setattr("app.services.sumup_gateway.verify_sumup_checkout", lambda *args: next(states))
 
     def cannot_deactivate(*args, **kwargs):
         assert kwargs["method"] == "DELETE"
@@ -222,7 +222,7 @@ def test_inflight_expired_attempt_stays_held(held_payment, monkeypatch):
     payment.sumup_checkout_id = "inflight-checkout"
     db.commit()
     payload = _provider_checkout(payment, "EXPIRED", [{"status": "PENDING"}])
-    monkeypatch.setattr(payments, "verify_sumup_checkout", lambda *args: payload)
+    monkeypatch.setattr("app.services.sumup_gateway.verify_sumup_checkout", lambda *args: payload)
     monkeypatch.setattr(reservations, "_provider_request", lambda *args, **kwargs: payload)
     assert reservations.reconcile_payment_reservation(db, payment, org, now=datetime(2026, 9, 8, tzinfo=timezone.utc)) == "held"
 
@@ -247,7 +247,7 @@ def test_worker_provider_error_keeps_hold_and_reports_error(held_payment, monkey
     def unavailable(*args, **kwargs):
         raise HTTPException(status_code=502, detail="Provider unavailable")
 
-    monkeypatch.setattr(payments, "verify_sumup_checkout", unavailable)
+    monkeypatch.setattr("app.services.sumup_gateway.verify_sumup_checkout", unavailable)
     calls = []
     result = reservations.reconcile_membership_payments_once(limit=10000, heartbeat=lambda: calls.append(True))
     assert result["errors"] >= 1

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
@@ -121,7 +122,7 @@ def _build_magic_link(db: Session, member_id: int, frontend_base: str) -> str:
         db,
         member=member,
         purpose=TokenType.LOGIN_MAGIC_LINK,
-        expires_at=datetime.utcnow()
+        expires_at=utcnow_naive()
         + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES),
     )
     db.flush()
@@ -269,7 +270,7 @@ def issue_member_from_integration(
         raise HTTPException(status_code=400, detail="email is required")
     email = normalized_email.lower()
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     card_year = as_rome_datetime(now).year
     first_name = _normalize_text(command.first_name)
     last_name = _normalize_text(command.last_name)

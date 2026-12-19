@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 import logging
 import uuid
@@ -202,7 +203,7 @@ def test_whatsapp_bot_auto_creates_shared_assonam_batch_from_recharge_request(
         CardBatch(
             org_id=shared_org.id,
             numbering_scope_id=central_scope.id,
-            year=datetime.utcnow().year,
+            year=utcnow_naive().year,
             start_no=26001,
             end_no=26300,
             next_no=26001,
@@ -404,7 +405,7 @@ def test_whatsapp_bot_uses_openai_fallback_when_configured(client, monkeypatch):
     response = client.post(
         "/api/whatsapp/bot",
         json={
-            "from": f"whatsapp:+39{datetime.utcnow().year}{uuid.uuid4().hex[:6]}",
+            "from": f"whatsapp:+39{utcnow_naive().year}{uuid.uuid4().hex[:6]}",
             "body": "Come funziona il servizio?",
             "profile_name": "Giulia",
         },
@@ -432,7 +433,7 @@ def test_whatsapp_bot_accepts_form_urlencoded_payload_without_logging_pii(
     private_body = "testo privato sentinella webhook"
     response = client.post(
         "/api/whatsapp/bot",
-        data=(
+        content=(
             f"Body={private_body.replace(' ', '+')}&From=whatsapp:{phone_from}&To=whatsapp:{phone_to}"
             "&MessageSid=SM123&WaId=393891605511&ProfileName=Test&NumMedia=0"
         ),
@@ -451,7 +452,7 @@ def test_whatsapp_bot_accepts_form_urlencoded_payload_without_logging_pii(
 def test_whatsapp_bot_returns_200_with_ok_false_when_form_parse_fails(client):
     response = client.post(
         "/api/whatsapp/bot",
-        data="Body=ciao&From=whatsapp:+393891605511&NumMedia=abc",
+        content="Body=ciao&From=whatsapp:+393891605511&NumMedia=abc",
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
 

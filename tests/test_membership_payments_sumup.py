@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import uuid
@@ -62,11 +63,11 @@ def _build_sumup_org(db, slug: str, *, cards: int = 20) -> Organization:
     org.sumup_enabled = True
     org.sumup_api_key_encrypted = encrypt_sumup_api_key("sumup-db-key-1234")
     org.sumup_api_key_last4 = "1234"
-    org.sumup_api_key_configured_at = datetime.utcnow()
+    org.sumup_api_key_configured_at = utcnow_naive()
     if cards:
         db.add(CardBatch(
             org_id=org.id,
-            year=datetime.utcnow().year,
+            year=utcnow_naive().year,
             start_no=90000,
             end_no=90000 + cards - 1,
             next_no=90000,
@@ -98,7 +99,7 @@ def test_super_admin_sumup_settings_store_key_encrypted_and_hide_plaintext(clien
     org = _build_sumup_org(db, f"sumup-settings-{uuid.uuid4().hex[:8]}")
 
     monkeypatch.setattr(
-        "app.routes.super_admin.verify_sumup_api_key",
+        "app.routes.super_admin_organizations.verify_sumup_api_key",
         lambda api_key: {"merchant_code": "merchant-1", "api_key_seen": api_key},
     )
 
@@ -168,7 +169,7 @@ def test_create_sumup_hosted_checkout_uses_org_db_api_key(db, monkeypatch):
             },
         )
 
-    monkeypatch.setattr("app.services.membership_payments.requests.request", fake_request)
+    monkeypatch.setattr("app.services.sumup_gateway.requests.request", fake_request)
 
     payload = create_sumup_hosted_checkout(
         org=org,
@@ -538,7 +539,7 @@ def test_sumup_webhook_verifies_checkout_before_completion_and_is_idempotent(cli
         email=f"webhook-{uuid.uuid4().hex[:8]}@example.com",
         password_hash=get_password_hash("Pass1234!"),
         status=MemberStatus.PENDING_CARDS,
-        decision_at=datetime.utcnow(),
+        decision_at=utcnow_naive(),
         decision_by_admin_id=1,
         payment_required=True,
         payment_status=MembershipPaymentStatus.PENDING.value,
@@ -609,7 +610,7 @@ def test_sumup_webhook_queues_standard_card_email_and_status_exposes_card_page(
         email=f"ready-{uuid.uuid4().hex[:8]}@example.com",
         password_hash=get_password_hash("Pass1234!"),
         status=MemberStatus.PENDING_CARDS,
-        decision_at=datetime.utcnow(),
+        decision_at=utcnow_naive(),
         decision_by_admin_id=1,
         payment_required=True,
         payment_status=MembershipPaymentStatus.PENDING.value,
@@ -648,7 +649,7 @@ def test_sumup_webhook_queues_standard_card_email_and_status_exposes_card_page(
         return {"sent": False, "queued": True, "reason": "queued", "outbox_id": "outbox-1"}
 
     monkeypatch.setattr(
-        "app.services.membership_payments.queue_member_card_email",
+        "app.services.payment_fulfillment.queue_member_card_email",
         fake_queue_member_card_email,
     )
 
@@ -680,7 +681,7 @@ def test_sumup_webhook_queues_standard_card_email_and_status_exposes_card_page(
 def test_fulfillment_refreshes_stale_member_before_allocating_second_card(db):
     org = _build_sumup_org(db, f"sumup-stale-{uuid.uuid4().hex[:8]}")
     org.auto_approve_signup = True
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     batch = CardBatch(org_id=org.id, year=year, start_no=1200, end_no=1210, next_no=1200)
     db.add(batch)
     member = Member(
@@ -692,7 +693,7 @@ def test_fulfillment_refreshes_stale_member_before_allocating_second_card(db):
         status=MemberStatus.PENDING_CARDS,
         payment_required=True,
         payment_status=MembershipPaymentStatus.COMPLETED.value,
-        payment_completed_at=datetime.utcnow(),
+        payment_completed_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -722,7 +723,7 @@ def test_fulfillment_refreshes_stale_member_before_allocating_second_card(db):
         live_member.card_year = year
         live_member.batch_id = live_batch.id
         live_member.status = MemberStatus.ACTIVE
-        live_member.joined_at = datetime.utcnow()
+        live_member.joined_at = utcnow_naive()
         live_batch.next_no = 1201
         writer_db.commit()
 

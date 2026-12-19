@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 import html
 import re
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import settings
 from app.models import Booking, BookingEvent, BookingEventSeries, BookingStatus, Form, FormSubmission, Member
+from app.services.booking_events import add_booking_event as _add_booking_event
 from app.services.booking_formatting import format_booking_date_it
 from app.services.booking_rooms import (
     BOOKING_OCCUPANCY_ACTIVE_STATUSES,
@@ -610,25 +612,6 @@ def _normalize_party_size(value: Any) -> int | None:
     return number if number > 0 else None
 
 
-def _add_booking_event(
-    db: Session,
-    *,
-    booking: Booking,
-    event_type: str,
-    payload_json: dict[str, Any] | None = None,
-    created_by_user_id: int | None = None,
-) -> BookingEvent:
-    event = BookingEvent(
-        booking_id=booking.id,
-        event_type=event_type,
-        payload_json=payload_json or {},
-        created_by_user_id=created_by_user_id,
-    )
-    db.add(event)
-    db.flush()
-    return event
-
-
 def _enqueue_booking_email(
     db: Session,
     *,
@@ -830,7 +813,7 @@ def _booking_template_context(booking: Booking) -> dict[str, str]:
 def _booking_email_should_mention_member_area(*, booking: Booking, email_type: str) -> bool:
     if not getattr(booking, "member_id", None):
         return False
-    if not is_member_active(getattr(booking, "member", None), now=datetime.utcnow()):
+    if not is_member_active(getattr(booking, "member", None), now=utcnow_naive()):
         return False
     return email_type in {"booking_confirmed", "booking_confirmed_status_update"}
 
@@ -847,7 +830,7 @@ def _booking_member_area_message() -> str:
 def resolve_booking_member(db: Session, *, booking: Booking) -> Member | None:
     if booking.member_id:
         member = db.query(Member).filter(Member.id == booking.member_id, Member.deleted_at.is_(None)).first()
-        return member if is_member_active(member, now=datetime.utcnow()) else None
+        return member if is_member_active(member, now=utcnow_naive()) else None
     email = _normalize_text(booking.customer_email)
     if not email:
         return None
@@ -861,7 +844,7 @@ def resolve_booking_member(db: Session, *, booking: Booking) -> Member | None:
         .order_by(Member.id.desc())
         .first()
     )
-    return member if is_member_active(member, now=datetime.utcnow()) else None
+    return member if is_member_active(member, now=utcnow_naive()) else None
 
 
 def resolve_member_for_booking_identity(
@@ -881,7 +864,7 @@ def resolve_member_for_booking_identity(
             )
             .first()
         )
-        if is_member_active(member, now=datetime.utcnow()):
+        if is_member_active(member, now=utcnow_naive()):
             return member
     normalized_email = _normalize_text(email)
     if not normalized_email:
@@ -896,7 +879,7 @@ def resolve_member_for_booking_identity(
         .order_by(Member.id.desc())
         .first()
     )
-    return member if is_member_active(member, now=datetime.utcnow()) else None
+    return member if is_member_active(member, now=utcnow_naive()) else None
 
 
 def create_booking_from_submission(
@@ -944,7 +927,7 @@ def create_booking_from_submission(
         if bool(getattr(form, "booking_requires_manual_confirmation", True))
         else BookingStatus.CONFIRMED.value
     )
-    now = datetime.utcnow()
+    now = utcnow_naive()
     linked_member = resolve_member_for_booking_identity(
         db,
         association_id=form.association_id,
@@ -1082,7 +1065,7 @@ def update_booking_status(
     booking.table_id = resolved_table.id if resolved_table is not None else None
     if notes is not None:
         booking.notes = _normalize_text(notes)
-    now = datetime.utcnow()
+    now = utcnow_naive()
     if normalized_status == BookingStatus.CONFIRMED.value and booking.confirmed_at is None:
         booking.confirmed_at = now
     if normalized_status == BookingStatus.CANCELLED.value and booking.cancelled_at is None:

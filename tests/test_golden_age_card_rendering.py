@@ -41,7 +41,7 @@ def test_png_mark_is_large_centered_opaque_and_clear_of_member_rows(slug, brand_
     image = Image.open(io.BytesIO(card_image.generate_card_image_bytes(**member_data(slug, brand_mark))))
     assert image.size == (856, 540)
     mark_mask = Image.new("1", image.size)
-    mark_mask.putdata([pixel == (23, 219, 241) for pixel in image.getdata()])
+    mark_mask.putdata([pixel == (23, 219, 241) for pixel in image.get_flattened_data()])
     bounds = mark_mask.getbbox()
     assert bounds is not None, "The original opaque logo colors must survive rendering"
     left, top, right, bottom = bounds

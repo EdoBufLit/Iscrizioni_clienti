@@ -34,13 +34,40 @@ def _safe_schema_changes():
             raise RuntimeError("Foreign key verification failed after paper card migration.")
 
 
+def _member_indexes(bind):
+    if bind.dialect.name != "sqlite":
+        return sa.inspect(bind).get_indexes("members")
+
+    # SQLAlchemy warns when SQLite reflection skips expression indexes. The
+    # migration preserves those indexes verbatim, so inspect only ordinary
+    # unique indexes that can participate in the card-number constraint.
+    indexes = []
+    for item in bind.exec_driver_sql("PRAGMA index_list('members')").mappings():
+        if not item["unique"] or item["origin"] != "c":
+            continue
+        index_name = item["name"].replace('"', '""')
+        columns = bind.exec_driver_sql(
+            f'PRAGMA index_info("{index_name}")'
+        ).mappings().all()
+        column_names = [column["name"] for column in columns]
+        if not column_names or any(name is None for name in column_names):
+            continue
+        indexes.append({
+            "name": item["name"],
+            "column_names": column_names,
+            "unique": True,
+            "duplicates_constraint": False,
+        })
+    return indexes
+
+
 def _member_uniqueness(columns):
     bind = op.get_bind()
     inspector = sa.inspect(bind)
     desired = set(columns)
     constraints = [item for item in inspector.get_unique_constraints("members")
                    if set(item["column_names"]) in ({"org_id", "card_no"}, {"org_id", "card_namespace", "card_no"})]
-    indexes = [item for item in inspector.get_indexes("members")
+    indexes = [item for item in _member_indexes(bind)
                if item.get("unique") and set(item["column_names"]) in ({"org_id", "card_no"}, {"org_id", "card_namespace", "card_no"})
                and not item.get("duplicates_constraint")]
     if any(set(item["column_names"]) == desired for item in (*constraints, *indexes)):

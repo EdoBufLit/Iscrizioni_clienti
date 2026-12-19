@@ -105,3 +105,12 @@ it("carica mappa e tavoli solo entrando nella sezione dedicata", async () => {
   await waitFor(() => expect(api.fetchOrgAdminRoomMap).toHaveBeenCalledOnce());
   expect(api.fetchOrgAdminRoomTables).toHaveBeenCalledOnce();
 });
+
+it("opens the selected room's table editor without loading the floor map", async () => {
+  render(<MemoryRouter><OrgAdminBookings /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: /Sale.*Tavoli/ }));
+  expect(await screen.findByRole("button", { name: "Sala test" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "+ Tavolo" }));
+  expect(await screen.findByText("Nuovo tavolo")).toBeVisible();
+  expect(api.fetchOrgAdminRoomMap).not.toHaveBeenCalled();
+});

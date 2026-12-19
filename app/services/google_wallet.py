@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,8 @@ import requests
 
 from app.config import settings
 from app.models import Member, Organization
+from app.models_wallet import GoogleWalletPass, _temporary_purchase
+from sqlalchemy import inspect
 from app.services.card_design import (
     CONNESSIONI_2027,
     DEDICATED_ASSOCIATION,
@@ -237,8 +240,34 @@ def _sanitize_wallet_id_component(value: str, *, fallback: str) -> str:
     return cleaned
 
 
+def wallet_identity(member):
+    """The annual identity survives renewal; temporary identities belong to an issuance."""
+
+    prepared = getattr(member, "_prepared_wallet_identity", None)
+    if prepared:
+        return prepared
+    issuer = _require_google_wallet_issuer_id()
+    slug = _sanitize_wallet_id_component(getattr(member.organization, "slug", ""), fallback="assonam")
+    kind = "temporary" if member.membership_type == "temporary" else "annual"
+    db = inspect(member, raiseerr=False)
+    db = db.session if db is not None else None
+    if kind == "temporary":
+        purchase = _temporary_purchase(db, member) if db is not None else None
+        suffix = str(purchase.id) if purchase else f"legacy.{member.card_year}.{member.card_no}"
+        object_id = f"{issuer}.{slug}.{member.id}.tmp.{suffix}"
+    else:
+        persisted = member.google_wallet_object_id
+        record = db.query(GoogleWalletPass).filter_by(object_id=persisted).first() if db is not None and persisted else None
+        if persisted and ((record is not None and record.kind == "annual") or (record is None and ".tmp." not in persisted)):
+            object_id = persisted
+        else:
+            record = (db.query(GoogleWalletPass).filter_by(member_id=member.id, kind="annual", revoked=False)
+                      .order_by(GoogleWalletPass.id).first()) if db is not None else None
+            object_id = record.object_id if record else f"{issuer}.{slug}.{member.id}.{member.card_year}"
+    return f"{issuer}.{_DEFAULT_CLASS_SUFFIX}", object_id
+
+
 def _build_wallet_ids(*, issuer_id: str, member: Member) -> tuple[str, str]:
-    from app.services.google_wallet_sync import wallet_identity
     return wallet_identity(member)
 
 
@@ -306,7 +335,7 @@ def _member_full_name(member: Member) -> str:
 
 
 def _member_state(member: Member) -> str:
-    return "ACTIVE" if is_member_active(member, now=datetime.utcnow()) else "INACTIVE"
+    return "ACTIVE" if is_member_active(member, now=utcnow_naive()) else "INACTIVE"
 
 
 def _wallet_demo_mode_enabled() -> bool:
@@ -409,7 +438,7 @@ def _build_generic_object_payload(*, member: Member, class_id: str, object_id: s
     login_url = _build_member_login_url()
     organization_label = _organization_label(org)
     full_name = _member_full_name(member)
-    card_year = int(member.card_year or datetime.utcnow().year)
+    card_year = int(member.card_year or utcnow_naive().year)
     card_number = card_number_label(member) or "0"
     barcode_label = f"Tessera n. {card_number}"
     if card_namespace(member) == DIGITAL_CARD_NAMESPACE:

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ def _member(db, org, email, password_hash, account=None):
     member = Member(
         org_id=org.id, first_name="Ada", last_name="Collaudo",
         email=email, password_hash=password_hash, account=account,
-        status=MemberStatus.ACTIVE, joined_at=datetime.utcnow(),
+        status=MemberStatus.ACTIVE, joined_at=utcnow_naive(),
     )
     db.add(member)
     db.flush()
@@ -21,7 +22,7 @@ def _member(db, org, email, password_hash, account=None):
 def _token(db, member, email):
     return issue_member_auth_token(
         db, member=member, purpose=TokenType.LOGIN_MAGIC_LINK,
-        recipient_email=email, expires_at=datetime.utcnow() + timedelta(minutes=10),
+        recipient_email=email, expires_at=utcnow_naive() + timedelta(minutes=10),
     )[0]
 
 

@@ -70,7 +70,7 @@ def _identity(member):
 
 def test_legacy_and_compact_verification_with_individual_expiry(client, monkeypatch):
     monkeypatch.setattr(JuneClock, "current", datetime(2027, 6, 15, 21, 59, 59, tzinfo=timezone.utc))
-    monkeypatch.setattr(public, "datetime", JuneClock)
+    monkeypatch.setattr(public, "utcnow_naive", JuneClock.utcnow)
     with SessionLocal() as db:
         rolling = _identity(_issued_card(db, rolling=True))
         calendar = _identity(_issued_card(db, rolling=False))
@@ -95,10 +95,10 @@ def test_legacy_and_compact_verification_with_individual_expiry(client, monkeypa
 
 def test_rolling_date_reaches_card_downloads_and_wallets(client, monkeypatch):
     monkeypatch.setattr(JuneClock, "current", datetime(2027, 6, 15, 21, tzinfo=timezone.utc))
-    monkeypatch.setattr(public, "datetime", JuneClock)
+    monkeypatch.setattr(public, "utcnow_naive", JuneClock.utcnow)
     monkeypatch.setattr(apple_wallet_delivery, "datetime", JuneClock)
     monkeypatch.setattr(apple_wallet_delivery, "apple_wallet_available", lambda: True)
-    monkeypatch.setattr(google_wallet, "datetime", JuneClock)
+    monkeypatch.setattr(google_wallet, "utcnow_naive", JuneClock.utcnow)
     with SessionLocal() as db:
         member = _issued_card(db, rolling=True)
         token = build_card_verification_token(**_identity(member))

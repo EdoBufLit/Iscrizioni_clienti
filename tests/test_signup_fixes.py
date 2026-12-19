@@ -1,5 +1,6 @@
 """Tests for signup bug fixes: statute-optional orgs, inactive orgs, all slugs."""
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 import pytest
@@ -73,7 +74,7 @@ def _submit(client, slug: str, email: str, accept_statute: str = "true"):
 def test_org_without_statute_allows_signup(client, db):
     """Organizations without a statute should allow signup without accept_statute."""
     org = _ensure_org(db, "no-statute-test-org", statute=False)
-    email = f"nostat-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"nostat-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _submit(client, org.slug, email, accept_statute="false")
     assert resp.status_code == 200, f"Expected 200 but got {resp.status_code}: {resp.text}"
@@ -83,7 +84,7 @@ def test_org_without_statute_allows_signup(client, db):
 def test_org_with_statute_requires_acceptance(client, db):
     """Organizations WITH a statute must have accept_statute=true."""
     org = _ensure_org(db, "has-statute-test-org", statute=True)
-    email = f"statreq-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"statreq-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _submit(client, org.slug, email, accept_statute="false")
     assert resp.status_code == 400
@@ -126,7 +127,7 @@ def test_non_payment_signup_requires_privacy_before_writing(
 def test_inactive_org_blocks_signup(client, db):
     """Inactive organizations should block signup."""
     org = _ensure_org(db, "inactive-test-org", active=False)
-    email = f"inactive-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"inactive-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     resp = _submit(client, org.slug, email)
     assert resp.status_code == 400
@@ -154,7 +155,7 @@ def test_all_active_orgs_enforce_their_signup_policy(client, db):
 
     results = []
     for org in orgs:
-        email = f"allorg-{org.slug}-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+        email = f"allorg-{org.slug}-{int(utcnow_naive().timestamp() * 1000)}@example.com"
         accept = "true" if org.statute_pdf_path else "false"
         resp = _submit(client, org.slug, email, accept_statute=accept)
         if organization_requires_membership_payment(org):
@@ -178,7 +179,7 @@ def test_request_id_header_present(client, db):
 
 def test_web_register_sets_signup_source_assonam_form(client, db):
     org = _ensure_org(db, "register-source-test-org", statute=False)
-    email = f"register-source-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"register-source-{int(utcnow_naive().timestamp() * 1000)}@example.com"
 
     join_response = _submit(client, org.slug, email, accept_statute="false")
     assert join_response.status_code == 200, join_response.text
@@ -208,7 +209,7 @@ def test_web_register_rejects_short_member_password(client, db):
     resp = client.post(
         "/api/auth/register",
         data={
-            "email": f"short-password-{int(datetime.utcnow().timestamp() * 1000)}@example.com",
+            "email": f"short-password-{int(utcnow_naive().timestamp() * 1000)}@example.com",
             "password": "short",
             "first_name": "Mario",
             "last_name": "Rossi",
@@ -222,7 +223,7 @@ def test_web_register_rejects_short_member_password(client, db):
 
 def test_web_register_cannot_overwrite_preexisting_member_password(client, db):
     org = _ensure_org(db, "register-takeover-test-org", statute=False)
-    email = f"takeover-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"takeover-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     original_password = "OriginalPass123!"
     card_no = (
         db.query(func.max(Member.card_no))
@@ -238,7 +239,7 @@ def test_web_register_cannot_overwrite_preexisting_member_password(client, db):
         password_hash=get_password_hash(original_password),
         status=MemberStatus.ACTIVE,
         card_no=card_no,
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
         signup_source=SignupSource.ASSONAM_FORM.value,
     )
     db.add(member)
@@ -267,7 +268,7 @@ def test_web_register_cannot_overwrite_preexisting_member_password(client, db):
 
 def test_registration_continuation_is_one_time(client, db):
     org = _ensure_org(db, "register-one-time-test-org", statute=False)
-    email = f"register-once-{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    email = f"register-once-{int(utcnow_naive().timestamp() * 1000)}@example.com"
     join_response = _submit(client, org.slug, email, accept_statute="false")
     assert join_response.status_code == 200, join_response.text
 

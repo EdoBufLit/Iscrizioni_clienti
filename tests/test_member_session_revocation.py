@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import base64
 from datetime import datetime, timedelta
 import json
@@ -44,8 +45,8 @@ def account():
             password_hash=get_password_hash("OriginalPass123!"),
             status=MemberStatus.ACTIVE,
             card_no=910001,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
             membership_type="annual",
         )
         db.add(member)
@@ -66,7 +67,7 @@ def _set_cookie(client, cookie):
 def _proof(db, member, purpose):
     raw, token = issue_member_auth_token(
         db, member=member, purpose=purpose,
-        expires_at=datetime.utcnow() + timedelta(minutes=10),
+        expires_at=utcnow_naive() + timedelta(minutes=10),
     )
     db.commit()
     return raw, token.id
@@ -211,7 +212,7 @@ def test_unversioned_login_proof_is_not_silently_upgraded(client, account):
     db, member = account
     raw = f"unversioned-{uuid.uuid4().hex}"
     db.add(Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK,
-                 token_hash=hash_token(raw), expires_at=datetime.utcnow() + timedelta(minutes=5)))
+                 token_hash=hash_token(raw), expires_at=utcnow_naive() + timedelta(minutes=5)))
     db.commit()
     response = client.get(f"/member/auth?token={raw}", follow_redirects=False)
     assert response.headers["location"] == "/login"
@@ -265,7 +266,7 @@ def test_every_shared_issuer_snapshots_the_current_epoch(account):
     _build_magic_link(db, member.id, "http://testserver")
     _build_member_magic_link(db, member.id, "http://testserver")
     _send_member_magic_link(db, request, member)
-    member_routes._enqueue_member_password_reset(request, db, member, now=datetime.utcnow())
+    member_routes._enqueue_member_password_reset(request, db, member, now=utcnow_naive())
     db.flush()
     tokens = db.query(Token).filter_by(member_id=member.id).all()
     assert len(tokens) == 5
@@ -275,7 +276,7 @@ def test_every_shared_issuer_snapshots_the_current_epoch(account):
 def test_expired_annual_account_keeps_renewal_access_with_versioned_cookie(client, account):
     db, member = account
     member.status = MemberStatus.EXPIRED
-    member.card_year = datetime.utcnow().year - 1
+    member.card_year = utcnow_naive().year - 1
     db.commit()
     _login(client, member)
     assert client.get("/api/auth/me").status_code == 200

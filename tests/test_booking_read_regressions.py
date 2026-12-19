@@ -31,7 +31,7 @@ def test_room_list_counts_without_multiplying_rows(monkeypatch):
         db.add_all(Booking(association_id=org.id, room_id=busy.id, customer_name="Test",
                            booking_date=date(2026, 10, 17), status="confirmed") for _ in range(1000))
         db.flush()
-        monkeypatch.setattr("app.routes.org_admin._get_current_org_admin",
+        monkeypatch.setattr("app.routes.org_admin_bookings._get_current_org_admin",
                             lambda *_: SimpleNamespace(org_id=org.id, organization=org))
         statements = []
 
@@ -112,7 +112,7 @@ def test_agenda_filters_before_count_and_pagination(monkeypatch):
             Booking(association_id=other.id, customer_name="Foreign", booking_date=day, status="pending"),
         ])
         db.flush()
-        monkeypatch.setattr("app.routes.org_admin._get_current_org_admin",
+        monkeypatch.setattr("app.routes.org_admin_bookings._get_current_org_admin",
                             lambda *_: SimpleNamespace(org_id=org.id, organization=org))
 
         def page(queue, offset=0):

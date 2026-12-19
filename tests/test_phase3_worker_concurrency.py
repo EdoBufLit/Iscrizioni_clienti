@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import argparse
 import logging
 import time
@@ -47,7 +48,7 @@ def _build_webhook_payment(client):
             sumup_enabled=True,
             sumup_api_key_encrypted=encrypt_sumup_api_key("sumup-db-key-1234"),
             sumup_api_key_last4="1234",
-            sumup_api_key_configured_at=datetime.utcnow(),
+            sumup_api_key_configured_at=utcnow_naive(),
         )
         db.add(org)
         db.flush()
@@ -59,7 +60,7 @@ def _build_webhook_payment(client):
             email=f"webhook-{suffix}@example.com",
             password_hash=get_password_hash("Pass1234!"),
             status=MemberStatus.PENDING_CARDS,
-            decision_at=datetime.utcnow(),
+            decision_at=utcnow_naive(),
             decision_by_admin_id=1,
             payment_required=True,
             payment_status=MembershipPaymentStatus.PENDING.value,
@@ -131,7 +132,7 @@ def _legacy_remove_light_background(path: str) -> None:
     with Image.open(path) as image:
         rgba = image.convert("RGBA")
         pixels = []
-        for r, g, b, a in rgba.getdata():
+        for r, g, b, a in rgba.get_flattened_data():
             if a and r > 232 and g > 232 and b > 232:
                 pixels.append((r, g, b, 0))
             else:
@@ -193,7 +194,7 @@ def test_d11_card_asset_route_removes_background_in_worker_thread(
             OrgAdminToken(
                 admin_id=admin.id,
                 token_hash=hash_token(raw),
-                expires_at=datetime.utcnow() + timedelta(minutes=15),
+                expires_at=utcnow_naive() + timedelta(minutes=15),
             )
         )
         db.commit()

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from app.db import SessionLocal
 from app.models import AdminUser, AdminRole, Organization, Member, MemberStatus, MemberDocument, OrgAdminToken
@@ -79,7 +80,7 @@ def test_org_admin_member_documents_rel_path(client, db):
     token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15)
+        expires_at=utcnow_naive() + timedelta(minutes=15)
     )
     db.add(token)
     db.commit()

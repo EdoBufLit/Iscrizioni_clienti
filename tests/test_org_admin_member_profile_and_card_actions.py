@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -32,7 +33,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -73,8 +74,8 @@ def test_org_admin_can_update_member_profile_and_audit_fields(client, db):
         status=MemberStatus.ACTIVE,
         membership_type="annual",
         card_no=8300,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -182,8 +183,8 @@ def test_org_admin_profile_update_rejects_duplicate_email_and_other_org_access(c
         email=f"duplicate-{suffix}@example.com",
         status=MemberStatus.ACTIVE,
         card_no=8100,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     foreign_member = Member(
         org_id=other_org.id,
@@ -192,8 +193,8 @@ def test_org_admin_profile_update_rejects_duplicate_email_and_other_org_access(c
         email=f"other-{suffix}@example.com",
         status=MemberStatus.ACTIVE,
         card_no=8200,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add_all([member, duplicate_member, foreign_member])
     db.commit()
@@ -309,8 +310,8 @@ def test_org_admin_card_email_and_pdf_are_scoped_and_work(client, db, drain_emai
             email=f"paolo-{suffix}@example.com",
             status=MemberStatus.ACTIVE,
             card_no=9300,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         )
         foreign_member = Member(
             org_id=other_org.id,
@@ -319,8 +320,8 @@ def test_org_admin_card_email_and_pdf_are_scoped_and_work(client, db, drain_emai
             email=f"luca-{suffix}@example.com",
             status=MemberStatus.ACTIVE,
             card_no=9400,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         )
         db.add_all([member, foreign_member])
         db.commit()

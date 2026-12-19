@@ -1,5 +1,6 @@
 """Central communications are available to every affiliate, outside campaign plans."""
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -247,7 +248,7 @@ def read(communication_id: int, request: Request, db: Session = Depends(get_db))
     row = _inbox_query(db, admin).filter(AffiliateCommunication.id == communication_id).first()
     if row is None:
         raise HTTPException(404, "Comunicazione non trovata.")
-    now = datetime.utcnow()
+    now = utcnow_naive()
     record_communication_read(db, communication_id=communication_id, admin_user_id=admin.id, now=now)
     db.query(OrgAdminNotification).filter(
         OrgAdminNotification.communication_id == communication_id,

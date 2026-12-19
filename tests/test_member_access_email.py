@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -62,10 +63,10 @@ def test_every_ordinary_member_access_producer_queues_html_with_unchanged_sender
         db.add(org); db.flush()
         card = int(db.query(func.max(Member.card_no)).scalar() or 900000) + 1
         member = Member(org_id=org.id, first_name="Anna", last_name="Rossi", email=f"mail-{suffix}@example.test", status=MemberStatus.ACTIVE,
-                        card_no=card, card_year=datetime.utcnow().year, membership_type="annual", joined_at=datetime.utcnow())
+                        card_no=card, card_year=utcnow_naive().year, membership_type="annual", joined_at=utcnow_naive())
         db.add(member); db.commit()
         request = Request({"type": "http", "method": "POST", "path": "/", "scheme": "http", "server": ("testserver", 80), "headers": []})
-        before = datetime.utcnow()
+        before = utcnow_naive()
         if producer == "login":
             response = client.post("/api/auth/login", data={"email": member.email})
             assert response.status_code == 200
@@ -92,6 +93,6 @@ def test_every_ordinary_member_access_producer_queues_html_with_unchanged_sender
         token = db.query(Token).filter(Token.member_id == member.id).one()
         assert token.purpose == (TokenType.PASSWORD_RESET if producer == "reset" else TokenType.LOGIN_MAGIC_LINK)
         assert token.used_at is None
-        assert before + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES - 1) <= token.expires_at <= datetime.utcnow() + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES)
+        assert before + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES - 1) <= token.expires_at <= utcnow_naive() + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES)
     finally:
         db.close()

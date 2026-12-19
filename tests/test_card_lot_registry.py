@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 import uuid
 
@@ -57,7 +58,7 @@ def _create_batch(
     batch = CardBatch(
         org_id=org_id,
         numbering_scope_id=numbering_scope_id,
-        year=datetime.utcnow().year,
+        year=utcnow_naive().year,
         start_no=start_no,
         end_no=end_no,
         next_no=start_no,

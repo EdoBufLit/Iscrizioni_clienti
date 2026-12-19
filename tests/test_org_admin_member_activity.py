@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime, timedelta
 
@@ -18,7 +19,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -67,8 +68,8 @@ def test_member_activity_logs_visible(client, db):
     assert member is not None
     member.status = MemberStatus.ACTIVE
     member.card_no = 8800
-    member.card_year = datetime.utcnow().year
-    member.joined_at = datetime.utcnow()
+    member.card_year = utcnow_naive().year
+    member.joined_at = utcnow_naive()
     db.commit()
 
     res = client.post(f"/api/org-admin/members/{member_id}/send-access")

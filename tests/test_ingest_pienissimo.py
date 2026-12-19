@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime
 
@@ -234,7 +235,7 @@ def test_ingest_skips_legacy_card_collision_and_returns_200(client, db):
         email=f"legacy.collision.{uuid.uuid4().hex[:6]}@example.com",
         status=MemberStatus.ACTIVE,
         card_no=batch.start_no,
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
     )
     db.add(legacy_member)
     db.commit()
@@ -299,20 +300,22 @@ def test_ingest_second_call_returns_already_issued_without_side_effects(client, 
 def test_ingest_repeat_months_later_preserves_card_dates_and_stock(client, db, monkeypatch):
     from app.models import AnnualMembershipTerm, OperationLog
 
-    original_date = datetime(datetime.utcnow().year, 2, 1, 18, 30)
+    original_date = datetime(utcnow_naive().year, 2, 1, 18, 30)
 
     class OriginalDateTime(datetime):
         @classmethod
         def utcnow(cls):
             return original_date
 
+
     class RepeatDateTime(datetime):
         @classmethod
         def utcnow(cls):
             return original_date.replace(month=6)
 
-    monkeypatch.setattr("app.routes.ingest_pienissimo.datetime", OriginalDateTime)
-    monkeypatch.setattr("app.services.integration_issuer.datetime", OriginalDateTime)
+
+    monkeypatch.setattr("app.routes.ingest_pienissimo.utcnow_naive", OriginalDateTime.utcnow)
+    monkeypatch.setattr("app.services.integration_issuer.utcnow_naive", OriginalDateTime.utcnow)
     org, batch = _create_org_with_batch(db, slug_prefix="ingest-preserve-dates")
     _create_integration_key(db, org_id=org.id, active=True)
     email = f"preserve-dates.{uuid.uuid4().hex[:8]}@example.com"
@@ -335,8 +338,8 @@ def test_ingest_repeat_months_later_preserves_card_dates_and_stock(client, db, m
     before_next_no = batch.next_no
     assert member.joined_at == original_date
 
-    monkeypatch.setattr("app.routes.ingest_pienissimo.datetime", RepeatDateTime)
-    monkeypatch.setattr("app.services.integration_issuer.datetime", RepeatDateTime)
+    monkeypatch.setattr("app.routes.ingest_pienissimo.utcnow_naive", RepeatDateTime.utcnow)
+    monkeypatch.setattr("app.services.integration_issuer.utcnow_naive", RepeatDateTime.utcnow)
     repeated = client.post(
         f"/api/ingest/pienissimo/{org.slug}",
         json={
@@ -381,7 +384,7 @@ def test_ingest_blocks_deleted_member_email(client, db):
         last_name="Member",
         email=request_email,
         status=MemberStatus.REJECTED,
-        deleted_at=datetime.utcnow(),
+        deleted_at=utcnow_naive(),
         signup_source=SignupSource.PIENISSIMO.value,
     )
     db.add(deleted_member)

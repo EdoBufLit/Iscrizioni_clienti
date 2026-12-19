@@ -5,6 +5,7 @@ Revises: c6d7e8f9a0b1
 Create Date: 2026-03-09 18:05:00.000000
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from typing import Sequence, Union
 
@@ -222,7 +223,7 @@ def upgrade() -> None:
         if index_name not in indexes:
             op.create_index(index_name, "email_templates", columns, unique=False)
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for template in SYSTEM_TEMPLATES:
         existing_id = bind.execute(
             sa.text(

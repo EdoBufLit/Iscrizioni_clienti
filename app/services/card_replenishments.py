@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 import re
 from datetime import datetime, timezone
@@ -237,7 +238,7 @@ def _queue_super_admin_notification(
         dedupe_key=f"card_replenishment_requested:{recharge_request.id}",
     )
     recharge_request.notification_email_outbox_id = outbox_id
-    recharge_request.super_admin_notified_at = datetime.utcnow()
+    recharge_request.super_admin_notified_at = utcnow_naive()
 
 
 def create_portal_replenishment_request(
@@ -346,9 +347,9 @@ def update_replenishment_accounting(
     recharge_request.billing_status = billing_status
     recharge_request.payment_reference = normalized_reference
     recharge_request.accounting_note = normalized_note
-    recharge_request.accounting_updated_at = datetime.utcnow()
+    recharge_request.accounting_updated_at = utcnow_naive()
     if billing_status == BILLING_STATUS_PAID:
-        recharge_request.paid_at = normalized_paid_at or datetime.utcnow()
+        recharge_request.paid_at = normalized_paid_at or utcnow_naive()
         recharge_request.paid_by_admin_id = actor.id
     else:
         recharge_request.paid_at = None

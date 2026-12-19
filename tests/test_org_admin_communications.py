@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta, timezone
 import base64
 import re
@@ -9,6 +10,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import func
 
+from pydantic import TypeAdapter
+
+from app.response_contracts import CommunicationSettings, CommunicationUsage
 from app.config import settings
 from app.db import SessionLocal
 from app.models import (
@@ -63,7 +67,7 @@ def _login_org_admin(client, db, admin_id: int) -> None:
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -205,7 +209,7 @@ def _create_member(
         status=status,
         card_no=card_no_seed,
         card_year=card_year,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         marketing_email_consent=True,
     )
     db.add(member)
@@ -258,6 +262,7 @@ def test_org_admin_communications_settings_and_test_email(client, db):
 
         get_res = client.get("/api/org-admin/communications/settings")
         assert get_res.status_code == 200, get_res.text
+        assert TypeAdapter(CommunicationSettings).validate_python(get_res.json(), strict=True) == get_res.json()
         assert get_res.json()["association_email_sender"]["selected_mode"] == "association"
 
         put_res = client.put(
@@ -319,10 +324,12 @@ def test_org_admin_communications_usage_counts_current_month_overage(client, db,
     res = client.get("/api/org-admin/communications/usage")
     assert res.status_code == 200, res.text
     payload = res.json()
+    assert TypeAdapter(CommunicationUsage).validate_python(payload, strict=True) == payload
     assert payload["included_limit"] == 2
     assert payload["used"] == 3
     assert payload["extra"] == 1
     assert payload["extra_cost_cents"] == 1
+    assert payload["extra_cost_eur"] == 0.01
 
 
 def test_monthly_communications_overage_report_includes_zero_extra_and_dedupes(
@@ -624,7 +631,7 @@ def test_org_admin_campaign_send_snapshots_recipients_and_updates_history(client
             org_id=org.id,
             email="active.member@example.com",
             status="active",
-            card_year=datetime.utcnow().year,
+            card_year=utcnow_naive().year,
             card_no_seed=next_card,
         )
         _create_member(
@@ -632,7 +639,7 @@ def test_org_admin_campaign_send_snapshots_recipients_and_updates_history(client
             org_id=org.id,
             email="expired.member@example.com",
             status="active",
-            card_year=datetime.utcnow().year - 1,
+            card_year=utcnow_naive().year - 1,
             card_no_seed=next_card + 1,
         )
 
@@ -720,7 +727,7 @@ def test_org_admin_campaign_supports_selected_members_and_personalized_delivery(
             org_id=org.id,
             email="selected.one@example.com",
             status="active",
-            card_year=datetime.utcnow().year,
+            card_year=utcnow_naive().year,
             card_no_seed=base_card,
         )
         selected_b = _create_member(
@@ -728,7 +735,7 @@ def test_org_admin_campaign_supports_selected_members_and_personalized_delivery(
             org_id=org.id,
             email="selected.two@example.com",
             status="active",
-            card_year=datetime.utcnow().year,
+            card_year=utcnow_naive().year,
             card_no_seed=base_card + 1,
         )
         _create_member(
@@ -736,7 +743,7 @@ def test_org_admin_campaign_supports_selected_members_and_personalized_delivery(
             org_id=org.id,
             email="broadcast.only@example.com",
             status="active",
-            card_year=datetime.utcnow().year,
+            card_year=utcnow_naive().year,
             card_no_seed=base_card + 2,
         )
 
@@ -828,11 +835,11 @@ def test_org_admin_campaign_can_be_scheduled_with_design_and_linked_form(client,
             org_id=org.id,
             email="scheduled.member@example.com",
             status="active",
-            card_year=datetime.utcnow().year,
+            card_year=utcnow_naive().year,
             card_no_seed=9950,
         )
 
-        scheduled_at = (datetime.utcnow() + timedelta(minutes=30)).replace(microsecond=0)
+        scheduled_at = (utcnow_naive() + timedelta(minutes=30)).replace(microsecond=0)
         create_res = client.post(
             "/api/org-admin/communications/campaigns",
             json={
@@ -1106,7 +1113,7 @@ def test_booking_reminder_links_are_short_and_update_booking_from_public_page(cl
         assert cancel_json.json()["title"] == "Prenotazione annullata"
         db.refresh(booking)
         assert booking.status == "cancelled"
-        booking.customer_note_reviewed_at = datetime.utcnow()
+        booking.customer_note_reviewed_at = utcnow_naive()
         db.commit()
         serialized_after_cancel = serialize_booking(booking)
         assert serialized_after_cancel["customer_reminder_response"]["status"] == "cancelled"
@@ -1159,8 +1166,8 @@ def test_post_event_survey_targets_only_present_bookings(db, monkeypatch):
             customer_name="Presente",
             customer_email="presente@example.test",
             customer_phone="+393331111111",
-            booking_date=(datetime.utcnow() - timedelta(hours=3)).date(),
-            booking_time=(datetime.utcnow() - timedelta(hours=3)).strftime("%H:%M"),
+            booking_date=(utcnow_naive() - timedelta(hours=3)).date(),
+            booking_time=(utcnow_naive() - timedelta(hours=3)).strftime("%H:%M"),
         )
         confirmed_booking = Booking(
             association_id=org.id,
@@ -1168,17 +1175,17 @@ def test_post_event_survey_targets_only_present_bookings(db, monkeypatch):
             customer_name="Solo confermato",
             customer_email="confermato@example.test",
             customer_phone="+393332222222",
-            booking_date=(datetime.utcnow() - timedelta(hours=3)).date(),
-            booking_time=(datetime.utcnow() - timedelta(hours=3)).strftime("%H:%M"),
+            booking_date=(utcnow_naive() - timedelta(hours=3)).date(),
+            booking_time=(utcnow_naive() - timedelta(hours=3)).strftime("%H:%M"),
         )
         db.add_all([connection, survey, present_booking, confirmed_booking])
         db.commit()
 
-        whatsapp_stats = process_post_event_survey_whatsapp(db, now=datetime.utcnow())
+        whatsapp_stats = process_post_event_survey_whatsapp(db, now=utcnow_naive())
         assert whatsapp_stats["sent"] == 0
         assert sent_numbers == []
 
-        stats = process_post_event_survey_email(db, now=datetime.utcnow())
+        stats = process_post_event_survey_email(db, now=utcnow_naive())
         assert stats["sent"] == 1
         outbox = (
             db.query(EmailOutbox)
@@ -1276,7 +1283,7 @@ def test_org_admin_campaign_selected_members_must_belong_to_association(client, 
         org_id=other_org.id,
         email="foreign.member@example.com",
         status="active",
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
         card_no_seed=9801,
     )
 
@@ -1376,7 +1383,7 @@ def test_org_admin_campaign_send_blocked_when_communications_disabled(client, db
         org_id=org.id,
         email="queued.member@example.com",
         status="active",
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
         card_no_seed=8101,
     )
 

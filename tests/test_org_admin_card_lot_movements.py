@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -31,7 +32,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -77,7 +78,7 @@ def _next_free_range(db, *, size: int = 10) -> tuple[int, int]:
 def test_org_admin_card_movements_show_live_current_year_lots_and_follow_super_admin_changes(client, db):
     org = _create_org(db)
     org_admin = _create_org_admin(db, org.id)
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
 
     current_start, current_end = _next_free_range(db, size=10)
     previous_start = current_end + 100
@@ -168,7 +169,7 @@ def test_card_movement_filters_precede_pagination_and_keep_complete_tenant_optio
         batches.append(CardBatch(org_id=owner, year=batch_year, start_no=number,
                                  end_no=number if index == 57 else number + 1,
                                  next_no=number, is_enabled=index not in (55, 56),
-                                 released_at=datetime.utcnow() if index == 60 else None))
+                                 released_at=utcnow_naive() if index == 60 else None))
     db.add_all(batches)
     db.flush()
     db.add(Member(org_id=org.id, first_name="Socio", last_name="Lotto esaurito",
@@ -228,7 +229,7 @@ def test_card_history_default_year_uses_rome_not_utc(client, db, monkeypatch):
     org = _create_org(db)
     admin = _create_org_admin(db, org.id)
     _login_org_admin(client, db, admin.id)
-    monkeypatch.setattr("app.routes.org_admin.as_rome_datetime",
+    monkeypatch.setattr("app.routes.org_admin_cards.as_rome_datetime",
                         lambda: datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1))))
     result = client.get("/api/org-admin/cards/movements").json()
     assert result["current_year"] == result["selected_year"] == 2027

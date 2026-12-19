@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from app.models import (
 )
 from app.services.card_lot_registry import AUTOMATIC_LOT_ACTION, preview_automatic_card_lot
 
-YEAR = datetime.utcnow().year
+YEAR = utcnow_naive().year
 
 
 @pytest.fixture
@@ -86,7 +87,7 @@ def test_scope_high_water_includes_all_associations_years_and_released_lots(db, 
     def preview():
         return preview_automatic_card_lot(db, org=owner, quantity=300, year=YEAR)["range_start"]
     assert preview() == base + 1
-    batch(db, other, 26001, 26300, year=YEAR - 1, is_enabled=False, released_at=datetime.utcnow())
+    batch(db, other, 26001, 26300, year=YEAR - 1, is_enabled=False, released_at=utcnow_naive())
     batch(db, org(db, scope(db)), 100000, 200000)  # Separate number domain.
     assert preview() == 26301
     batch(db, other, 27001, 28000, year=YEAR + 1)
@@ -97,7 +98,7 @@ def test_unlinked_owned_scope_and_future_reservations_protect_numbers(db):
     scope_id = scope(db)
     owner, other = org(db, scope_id), org(db, scope_id)
     member = Member(org_id=other.id, email=f"lot-{uuid4().hex}@example.test", card_no=400,
-                    numbering_scope_id=scope_id, deleted_at=datetime.utcnow())
+                    numbering_scope_id=scope_id, deleted_at=utcnow_naive())
     db.add(member)
     db.commit()
     term = AnnualMembershipTerm(member_id=member.id, org_id=other.id, membership_year=YEAR + 1,
@@ -155,7 +156,7 @@ def test_missing_archived_and_overflow_are_rejected(client, db):
     login(client)
     owner = org(db, scope(db))
     assert client.post("/api/super-admin/card-lots", json={**payload(owner), "organization_id": 99999999}).status_code == 404
-    owner.deleted_at = datetime.utcnow()
+    owner.deleted_at = utcnow_naive()
     db.commit()
     assert client.post("/api/super-admin/card-lots", json=payload(owner)).status_code == 409
     owner.deleted_at = None

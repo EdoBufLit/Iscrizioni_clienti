@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 
 import pytest
@@ -70,11 +71,11 @@ def _ensure_org_admin_session(client, db, org: Organization) -> AdminUser:
         db.commit()
         db.refresh(admin)
 
-    token_str = f"token-{org.slug}-{int(datetime.utcnow().timestamp())}"
+    token_str = f"token-{org.slug}-{int(utcnow_naive().timestamp())}"
     token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -89,7 +90,7 @@ def test_join_submit_without_identity_document_ok(client, db):
     org.require_membership_document = False
     db.commit()
     db.refresh(org)
-    email = f"nodoc-submit-{int(datetime.utcnow().timestamp())}@example.com"
+    email = f"nodoc-submit-{int(utcnow_naive().timestamp())}@example.com"
 
     resp = client.post(
         f"/api/join/{org.slug}/submit",
@@ -124,7 +125,7 @@ def test_join_submit_requires_identity_document_when_org_flag_enabled(client, db
     org.require_membership_document = True
     db.commit()
     db.refresh(org)
-    email = f"require-doc-{int(datetime.utcnow().timestamp())}@example.com"
+    email = f"require-doc-{int(utcnow_naive().timestamp())}@example.com"
 
     detail_resp = client.get(f"/api/organizations/{org.slug}")
     assert detail_resp.status_code == 200, detail_resp.text
@@ -151,7 +152,7 @@ def test_join_submit_accepts_identity_document_when_org_flag_enabled(client, db)
     org.require_membership_document = True
     db.commit()
     db.refresh(org)
-    email = f"require-doc-file-{int(datetime.utcnow().timestamp())}@example.com"
+    email = f"require-doc-file-{int(utcnow_naive().timestamp())}@example.com"
 
     resp = client.post(
         f"/api/join/{org.slug}/submit",
@@ -196,7 +197,7 @@ def test_org_admin_can_activate_member_without_documents(client, db):
         org_id=org.id,
         first_name="NoDoc",
         last_name="Activation",
-        email=f"nodoc-activation-{int(datetime.utcnow().timestamp())}@example.com",
+        email=f"nodoc-activation-{int(utcnow_naive().timestamp())}@example.com",
         status=MemberStatus.PENDING_DOCS,
     )
     db.add(member)

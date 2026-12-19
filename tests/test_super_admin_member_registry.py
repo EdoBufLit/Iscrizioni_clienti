@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -32,8 +33,8 @@ def test_super_admin_member_registry_filters_by_association_and_status(client, d
             fiscal_code="RSSMRA80A01H501U",
             status=MemberStatus.ACTIVE,
             card_no=1010,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         ),
         Member(
             org_id=org_a.id,
@@ -41,7 +42,7 @@ def test_super_admin_member_registry_filters_by_association_and_status(client, d
             last_name="Pending",
             email=f"pietro-{suffix}@example.com",
             status=MemberStatus.PENDING_DOCS,
-            joined_at=datetime.utcnow(),
+            joined_at=utcnow_naive(),
         ),
         Member(
             org_id=org_a.id,
@@ -57,8 +58,8 @@ def test_super_admin_member_registry_filters_by_association_and_status(client, d
             email=f"bruno-{suffix}@example.com",
             status=MemberStatus.ACTIVE,
             card_no=2020,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         ),
     ]
     db.add_all(members)
@@ -99,7 +100,7 @@ def test_super_admin_search_combines_name_words_with_membership_status(client, d
     other = Organization(name=f"Altro collaudo {suffix}", slug=f"registry-search-other-{suffix}", is_active=True)
     db.add_all([org, other])
     db.flush()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     members = [Member(org_id=club.id, first_name="Cristian", last_name="Collaudo",
         email=f"registry-search-{club.id}-{suffix}@example.test", status=MemberStatus.ACTIVE,
         card_no=606060, card_year=now.year, membership_type="temporary",

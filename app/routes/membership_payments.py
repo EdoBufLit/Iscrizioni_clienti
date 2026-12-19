@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -351,7 +352,7 @@ def _upsert_member_for_checkout(
             member.birth_place_code = municipality["code"]
             member.gender = normalized_gender
             member.status = MemberStatus.PENDING_VERIFICATION
-            member.accepted_statute_at = datetime.utcnow()
+            member.accepted_statute_at = utcnow_naive()
             member.accepted_statute_version = (
                 accepted_statute_version or org.statute_version
             )
@@ -379,7 +380,7 @@ def _upsert_member_for_checkout(
             birth_place_code=municipality["code"],
             gender=normalized_gender,
             status=MemberStatus.PENDING_VERIFICATION,
-            accepted_statute_at=datetime.utcnow(),
+            accepted_statute_at=utcnow_naive(),
             accepted_statute_version=accepted_statute_version or org.statute_version,
             signup_source=SignupSource.ASSONAM_FORM.value,
             signup_ip=client_ip,
@@ -408,7 +409,7 @@ def _upsert_member_for_checkout(
             member=member,
             org=org,
             membership_type=requested_membership_type,
-            reference_time=datetime.utcnow(),
+            reference_time=utcnow_naive(),
             membership_fee_snapshot=organization_membership_fee_amount(
                 org, requested_membership_type
             ),
@@ -514,7 +515,7 @@ def create_membership_payment_checkout(
     # waits and uploaded-file reads must never block the ASGI event loop.
     # Serialize signup, payment lookup and reservation in one numbering domain
     # before touching the member, including simultaneous same-email submits.
-    lock_card_allocation(db, org_id=org.id, year=datetime.utcnow().year)
+    lock_card_allocation(db, org_id=org.id, year=utcnow_naive().year)
 
     normalized_email = email.strip().lower()
     preexisting_member = (

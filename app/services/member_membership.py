@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
@@ -154,7 +155,7 @@ def is_member_membership_expired(
 ) -> bool:
     if member is None:
         return True
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     valid_until = resolve_member_valid_until(member)
     if valid_until is not None:
         return as_rome_datetime(valid_until) < as_rome_datetime(current_time)
@@ -182,7 +183,7 @@ def apply_membership_defaults(
     reference_time: datetime | None = None,
     membership_fee_snapshot: Decimal | float | int | str | None = None,
 ) -> None:
-    effective_time = reference_time or datetime.utcnow()
+    effective_time = reference_time or utcnow_naive()
     resolved_type = normalize_membership_type(membership_type)
     member.membership_type = resolved_type
     member.valid_from = effective_time

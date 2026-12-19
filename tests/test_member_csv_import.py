@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime, timedelta
 
@@ -47,7 +48,7 @@ def _login(client, db, admin: AdminUser):
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -126,7 +127,7 @@ def test_csv_active_import_requires_explicit_phrase_and_assigns_card_without_ema
     db = SessionLocal()
     try:
         org, admin = _org_admin(db)
-        year = datetime.utcnow().year
+        year = utcnow_naive().year
         start = 8_000_000 + int(uuid.uuid4().hex[:4], 16)
         db.add(
             CardBatch(

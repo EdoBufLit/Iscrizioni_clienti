@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 import uuid
@@ -18,7 +19,7 @@ def _login_org_admin(client, db: Session, admin_id: int) -> None:
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -334,7 +335,7 @@ def test_stripe_demo_webhooks_are_idempotent_and_update_subscription_status(clie
 
         thin_res = client.post(
             "/api/webhooks/stripe/thin",
-            data=b"{}",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=test"},
         )
         assert thin_res.status_code == 200, thin_res.text
@@ -342,7 +343,7 @@ def test_stripe_demo_webhooks_are_idempotent_and_update_subscription_status(clie
 
         thin_duplicate_res = client.post(
             "/api/webhooks/stripe/thin",
-            data=b"{}",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=test"},
         )
         assert thin_duplicate_res.status_code == 200, thin_duplicate_res.text
@@ -350,7 +351,7 @@ def test_stripe_demo_webhooks_are_idempotent_and_update_subscription_status(clie
 
         billing_res = client.post(
             "/api/webhooks/stripe/billing",
-            data=b"{}",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=test"},
         )
         assert billing_res.status_code == 200, billing_res.text
@@ -358,7 +359,7 @@ def test_stripe_demo_webhooks_are_idempotent_and_update_subscription_status(clie
 
         billing_duplicate_res = client.post(
             "/api/webhooks/stripe/billing",
-            data=b"{}",
+            content=b"{}",
             headers={"Stripe-Signature": "t=1,v1=test"},
         )
         assert billing_duplicate_res.status_code == 200, billing_duplicate_res.text

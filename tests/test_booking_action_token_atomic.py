@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -146,7 +147,7 @@ def test_expired_booking_action_stays_unused_and_shows_summary(client):
             BookingActionToken.booking_id == booking_id,
             BookingActionToken.action == "cancel",
         ).one()
-        token.expires_at = datetime.utcnow() - timedelta(seconds=1)
+        token.expires_at = utcnow_naive() - timedelta(seconds=1)
         db.commit()
 
         page = client.get(f"/b/{raw_token}")

@@ -78,7 +78,7 @@ def resolve_member_session(request: Request, db: Session) -> Member | None:
         if account is None:
             clear_member_session(request)
             return None
-        from app.services.renewals import can_access_member_account
+        from app.services.member_access import can_access_member_account
         if member is None or member.account_id != account.id or not can_access_member_account(member):
             # A club can remove its membership without deleting the person's
             # identity or preventing access to their other associations.

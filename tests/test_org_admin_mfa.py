@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import re
 import time
 import uuid
@@ -70,7 +71,7 @@ def _issue_magic_token(admin_id: int) -> str:
             OrgAdminToken(
                 admin_id=admin_id,
                 token_hash=hash_token(raw_token),
-                expires_at=datetime.utcnow() + timedelta(minutes=15),
+                expires_at=utcnow_naive() + timedelta(minutes=15),
             )
         )
         db.commit()
@@ -189,7 +190,7 @@ def test_inactive_organization_rejects_existing_org_admin_session_and_email_logi
     assert client.get("/api/org-admin/auth/me").status_code == 200
 
     code = "124578"
-    monkeypatch.setattr("app.routes.org_admin._generate_org_admin_login_code", lambda: code)
+    monkeypatch.setattr("app.routes.org_admin_auth._generate_org_admin_login_code", lambda: code)
     magic_url = "/api/org-admin/auth/magic-link"
     assert client.post(magic_url, data={"email": admin.email}).status_code == 200
     legacy_token = _issue_magic_token(admin.id)
@@ -197,7 +198,7 @@ def test_inactive_organization_rejects_existing_org_admin_session_and_email_logi
         assert db.query(EmailOutbox).filter_by(to_email=admin.email).count() == 1
         organization = db.get(Organization, org_id)
         if archived:
-            organization.deleted_at = datetime.utcnow()
+            organization.deleted_at = utcnow_naive()
         else:
             organization.is_active = False
         db.commit()
@@ -400,7 +401,7 @@ def test_email_setup_code_expires(client):
             .first()
         )
         assert challenge is not None
-        challenge.expires_at = datetime.utcnow() - timedelta(seconds=1)
+        challenge.expires_at = utcnow_naive() - timedelta(seconds=1)
         db.commit()
     finally:
         db.close()
@@ -427,7 +428,7 @@ def test_mfa_setup_confirmation_cannot_bypass_expired_step_up(client):
             .first()
         )
         assert session is not None
-        session.mfa_setup_authorized_at = datetime.utcnow() - timedelta(minutes=6)
+        session.mfa_setup_authorized_at = utcnow_naive() - timedelta(minutes=6)
         db.commit()
     finally:
         db.close()

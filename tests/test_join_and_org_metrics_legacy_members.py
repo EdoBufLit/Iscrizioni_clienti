@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -53,7 +54,7 @@ def _login_org_admin(client, db, org_id: int, suffix: str) -> AdminUser:
     token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -86,7 +87,7 @@ def test_join_submit_renews_legacy_inactive_cardholder_without_overwriting_profi
         fiscal_code=f"LGA{suffix[:8].upper()}",
         status=MemberStatus.ACTIVE,
         card_no=12345,
-        card_year=datetime.utcnow().year - 1,  # lifecycle-inactive (expired)
+        card_year=utcnow_naive().year - 1,  # lifecycle-inactive (expired)
     )
     db.add(stale_member)
     db.commit()
@@ -121,13 +122,13 @@ def test_join_submit_renews_legacy_inactive_cardholder_without_overwriting_profi
     payload = res.json()
     assert payload["id"] == stale_member.id
     assert payload["status"] == "renewal_requested"
-    assert payload["term"]["membership_year"] == datetime.utcnow().year
+    assert payload["term"]["membership_year"] == utcnow_naive().year
     assert payload["action"] == "org_confirmation"
     db.refresh(stale_member)
     assert stale_member.first_name == "Old"
     assert stale_member.last_name == "Member"
     assert stale_member.phone == "3330000000"
-    assert stale_member.card_year == datetime.utcnow().year - 1
+    assert stale_member.card_year == utcnow_naive().year - 1
     assert db.query(Member).filter_by(org_id=org.id).count() == 1
     # The old issued card is backfilled separately from the new requested year.
     assert db.query(AnnualMembershipTerm).filter_by(member_id=stale_member.id).count() == 2
@@ -137,7 +138,7 @@ def test_org_metrics_and_csv_exclude_legacy_expired_and_rejected_members(client,
     suffix = uuid.uuid4().hex[:8]
     org = _create_org(db, f"legacy-metrics-{suffix}")
     _login_org_admin(client, db, org.id, suffix)
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
 
     active_member = Member(
         org_id=org.id,

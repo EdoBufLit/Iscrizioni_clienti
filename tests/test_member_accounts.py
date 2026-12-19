@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import base64
 from datetime import datetime, timedelta
 import json
@@ -44,15 +45,15 @@ def clubs(client):
             member = Member(org_id=org.id, first_name="Ada", last_name="Account",
                             email=shared_email if index < 2 else f"other-{suffix}@example.test",
                             password_hash=get_password_hash(password), status=MemberStatus.ACTIVE,
-                            card_no=810000 + index, card_year=datetime.utcnow().year,
-                            joined_at=datetime.utcnow(), membership_type="annual")
+                            card_no=810000 + index, card_year=utcnow_naive().year,
+                            joined_at=utcnow_naive(), membership_type="annual")
             db.add(member)
             db.flush()
             document = MemberDocument(member_id=member.id, doc_type="identity", rel_path=f"synthetic/{suffix}-{index}.pdf",
                                       original_filename=f"Club-{index}.pdf", mime_type="application/pdf", size_bytes=100,
                                       status="approved")
             payment = MemberPayment(member_id=member.id, org_id=org.id, amount_cents=1000 * (index + 1),
-                                    method="cash", paid_at=datetime.utcnow(), notes=f"Historical payment {index}")
+                                    method="cash", paid_at=utcnow_naive(), notes=f"Historical payment {index}")
             db.add_all([document, payment])
             db.flush()
             members.append(member)
@@ -145,7 +146,7 @@ def test_new_signup_with_shared_email_uses_existing_personal_account(client, clu
         target.status = MemberStatus.PENDING_VERIFICATION
         token, _ = issue_member_auth_token(
             db, member=target, purpose=TokenType.REGISTRATION_CONTINUATION,
-            expires_at=datetime.utcnow() + timedelta(minutes=5),
+            expires_at=utcnow_naive() + timedelta(minutes=5),
         )
         db.commit()
     _set_cookie(client, _signed({"registration_continuations": {str(target_id): token}}))
@@ -185,7 +186,7 @@ def test_new_passwordless_signup_verifies_pending_membership_without_opening_a_s
         target.password_hash = None
         continuation, _ = issue_member_auth_token(
             db, member=target, purpose=TokenType.REGISTRATION_CONTINUATION,
-            expires_at=datetime.utcnow() + timedelta(minutes=5),
+            expires_at=utcnow_naive() + timedelta(minutes=5),
         )
         db.commit()
     _set_cookie(client, _signed({"registration_continuations": {str(target_id): continuation}}))
@@ -296,7 +297,7 @@ def test_password_reset_revokes_all_linked_sessions_and_one_time_proofs(client, 
         for member_id in clubs["ids"][:2]:
             for purpose in (TokenType.LOGIN_MAGIC_LINK, TokenType.PASSWORD_RESET, TokenType.REGISTRATION_CONTINUATION):
                 raw, token = issue_member_auth_token(db, member=db.get(Member, member_id), purpose=purpose,
-                                                    expires_at=datetime.utcnow() + timedelta(minutes=10))
+                                                    expires_at=utcnow_naive() + timedelta(minutes=10))
                 db.flush()
                 proofs.append((raw, token.id))
                 if member_id == clubs["ids"][0] and purpose == TokenType.PASSWORD_RESET:
@@ -345,7 +346,7 @@ def test_deleted_selected_membership_does_not_lock_person_out_of_other_club(clie
     assert client.post(f"/api/member/cards/{clubs['ids'][1]}/select").status_code == 200
     with SessionLocal() as db:
         member = db.get(Member, clubs["ids"][1])
-        member.deleted_at = datetime.utcnow()
+        member.deleted_at = utcnow_naive()
         db.commit()
     response = _cards(client)
     assert response["selected_member_id"] == clubs["ids"][0]
@@ -361,7 +362,7 @@ def test_clearing_deleted_member_credential_preserves_other_club_account_passwor
     _link_b(client, clubs)
     with SessionLocal() as db:
         member = db.get(Member, clubs["ids"][1])
-        member.deleted_at = datetime.utcnow()
+        member.deleted_at = utcnow_naive()
         replace_member_password(db, member_id=member.id, expected_version=member.auth_version, password_hash=None)
         db.commit()
         account = db.get(MemberAccount, db.get(Member, clubs["ids"][0]).account_id)
@@ -393,7 +394,7 @@ def test_expired_linked_membership_keeps_renewal_access_without_active_services(
     with SessionLocal() as db:
         member = db.get(Member, clubs["ids"][1])
         member.status = MemberStatus.EXPIRED
-        member.card_year = datetime.utcnow().year - 1
+        member.card_year = utcnow_naive().year - 1
         db.commit()
     selected = client.post(f"/api/member/cards/{clubs['ids'][1]}/select")
     assert selected.status_code == 200, selected.text
@@ -466,7 +467,7 @@ def test_transferring_proved_single_membership_revokes_its_old_account_cookie(cl
     with SessionLocal() as db:
         raw, token = issue_member_auth_token(db, member=db.get(Member, clubs["ids"][1]),
                                             purpose=TokenType.LOGIN_MAGIC_LINK,
-                                            expires_at=datetime.utcnow() + timedelta(minutes=10))
+                                            expires_at=utcnow_naive() + timedelta(minutes=10))
         db.flush()
         old_token_id = token.id
         db.commit()
@@ -518,7 +519,7 @@ def test_adding_a_club_revokes_older_account_cookies_and_proofs_without_logging_
     with SessionLocal() as db:
         raw, token = issue_member_auth_token(db, member=db.get(Member, clubs["ids"][0]),
                                             purpose=TokenType.LOGIN_MAGIC_LINK,
-                                            expires_at=datetime.utcnow() + timedelta(minutes=10))
+                                            expires_at=utcnow_naive() + timedelta(minutes=10))
         db.flush()
         token_id = token.id
         db.commit()
@@ -542,7 +543,7 @@ def test_club_contact_magic_link_cannot_escalate_to_personal_account_or_other_cl
         member = db.get(Member, clubs["ids"][2])
         assert member.email != member.account.email
         raw, proof = issue_member_auth_token(db, member=member, purpose=TokenType.LOGIN_MAGIC_LINK,
-                                            expires_at=datetime.utcnow() + timedelta(minutes=10))
+                                            expires_at=utcnow_naive() + timedelta(minutes=10))
         assert proof.account_id is None
         db.commit()
     client.cookies.clear()
@@ -573,9 +574,9 @@ def test_public_renewal_preserves_membership_only_session_scope(client, clubs, m
     with SessionLocal() as db:
         member = db.get(Member, clubs["ids"][2])
         member.status = MemberStatus.EXPIRED
-        member.card_year = datetime.utcnow().year - 1
+        member.card_year = utcnow_naive().year - 1
         raw, _ = issue_member_auth_token(db, member=member, purpose=TokenType.LOGIN_MAGIC_LINK,
-                                        expires_at=datetime.utcnow() + timedelta(minutes=10))
+                                        expires_at=utcnow_naive() + timedelta(minutes=10))
         db.commit()
     client.cookies.clear()
     login = client.get(f"/member/auth?token={raw}", follow_redirects=False)
@@ -588,7 +589,7 @@ def test_public_renewal_preserves_membership_only_session_scope(client, clubs, m
     # economic operation, whose behavior is independently covered elsewhere.
     monkeypatch.setattr(public_renewals, "require_renewals_open", lambda: None)
     monkeypatch.setattr(public_renewals, "request_renewal", lambda *args, **kwargs: SimpleNamespace(
-        action="requested", checkout_required=False, term=SimpleNamespace(id=999998, membership_year=datetime.utcnow().year)))
+        action="requested", checkout_required=False, term=SimpleNamespace(id=999998, membership_year=utcnow_naive().year)))
     monkeypatch.setattr(public_renewals, "serialize_annual_term", lambda *args: {"id": 999998})
     with SessionLocal() as db:
         result = public_renewals.submit_existing_cardholder_renewal(db, request=request,
@@ -635,7 +636,7 @@ def test_saved_preference_is_never_authority_to_open_an_unavailable_membership(c
         else:
             account.preferred_member_id = member.id
             if unavailable == "deleted":
-                member.deleted_at = datetime.utcnow()
+                member.deleted_at = utcnow_naive()
             else:
                 member.status = MemberStatus.PENDING_DOCS
         db.commit()
@@ -652,7 +653,7 @@ def test_listing_legacy_card_does_not_rewrite_it_and_selected_card_keeps_working
     with SessionLocal() as db:
         member = db.get(Member, clubs["ids"][1])
         member.card_year = None
-        member.joined_at = datetime(datetime.utcnow().year, 1, 5)
+        member.joined_at = datetime(utcnow_naive().year, 1, 5)
         db.commit()
     listed = _cards(client)
     other = next(item for item in listed["items"] if item["id"] == clubs["ids"][1])
@@ -667,4 +668,4 @@ def test_listing_legacy_card_does_not_rewrite_it_and_selected_card_keeps_working
     assert verification.json()["valid"] is True
     assert verification.json()["card"]["number"] == 810001
     with SessionLocal() as db:
-        assert db.get(Member, clubs["ids"][1]).card_year == datetime.utcnow().year
+        assert db.get(Member, clubs["ids"][1]).card_year == utcnow_naive().year

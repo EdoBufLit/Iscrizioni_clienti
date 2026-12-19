@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -45,7 +46,7 @@ def lot(db, owner, start=1000, size=300, year=YEAR):
 
 def member(db, owner, **kwargs):
     item = Member(org_id=owner.id, first_name="Synthetic", last_name="Card", email=f"year-{uuid4().hex}@example.test",
-                  membership_type="annual", status="active", joined_at=datetime.utcnow(), **kwargs)
+                  membership_type="annual", status="active", joined_at=utcnow_naive(), **kwargs)
     db.add(item)
     db.flush()
     return item
@@ -112,12 +113,12 @@ def test_new_advanced_initial_card_is_usable_now_and_keeps_expiry_after_flag_off
     assert term.valid_through == date(YEAR+2, 1, 1)
     assert term.starts_on == as_rome_datetime().date() and term.status == "active"
     payload = dict(member_id=issued.id, org_id=owner.id, card_number=issued.card_no, card_year=YEAR+1)
-    assert resolve_card_verification_membership(db, payload=payload, checked_at=datetime.utcnow())[2] == ""
+    assert resolve_card_verification_membership(db, payload=payload, checked_at=utcnow_naive())[2] == ""
     before = snapshot(term)
     set_flags(db, owner, batch_id=selected.id, batch_next_year=False)
     sync_annual_membership_term(db, issued, source="membership_payment")
     assert snapshot(term) == before
-    assert resolve_card_verification_membership(db, payload=payload, checked_at=datetime.utcnow())[2] == ""
+    assert resolve_card_verification_membership(db, payload=payload, checked_at=utcnow_naive())[2] == ""
     assert allocate_next_card(db, owner.id, YEAR).year == YEAR
     term.status = "cancelled"
     assert reactivate_current_annual_membership_term(db, issued).status == "active"

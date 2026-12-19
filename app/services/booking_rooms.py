@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Booking, BookingStatus, Room, RoomTable
+from app.services.booking_events import add_booking_event
 
 
 ROOM_TABLE_SHAPES = {"round", "square", "rectangle"}
@@ -480,9 +481,7 @@ def maybe_record_assignment_event(
 ) -> None:
     if previous_room_id == booking.room_id and previous_table_id == booking.table_id:
         return
-    from app.services.bookings import _add_booking_event
-
-    _add_booking_event(
+    add_booking_event(
         db,
         booking=booking,
         event_type="assignment_updated",

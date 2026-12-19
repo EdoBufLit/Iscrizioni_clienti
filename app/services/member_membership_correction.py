@@ -1,6 +1,7 @@
 """Administrative correction of an issued temporary card, without fulfillment."""
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from typing import Literal
 
@@ -87,7 +88,7 @@ def correct_temporary_membership_to_annual(
     candidate = query.first()
     if candidate is None:
         raise HTTPException(404, "Socio non trovato.")
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     expected_org_id = candidate.org_id
     org = lock_card_allocation(db, expected_org_id, int(candidate.card_year or as_rome_datetime(current_time).year))
     member = query.populate_existing().with_for_update().first()

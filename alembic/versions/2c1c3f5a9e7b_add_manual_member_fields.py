@@ -31,7 +31,7 @@ def upgrade() -> None:
             batch_op.add_column(sa.Column("internal_notes", sa.Text(), nullable=True))
         if "is_manual" not in columns:
             batch_op.add_column(
-                sa.Column("is_manual", sa.Boolean(), nullable=False, server_default=sa.text("0"))
+                sa.Column("is_manual", sa.Boolean(), nullable=False, server_default=sa.false())
             )
 
 

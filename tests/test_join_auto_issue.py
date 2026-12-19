@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -58,7 +59,7 @@ def _ensure_org(db, slug: str, *, with_batch: bool) -> Organization:
         db.refresh(org)
 
     if with_batch:
-        current_year = datetime.utcnow().year
+        current_year = utcnow_naive().year
         available_batch = (
             db.query(CardBatch)
             .filter(
@@ -140,7 +141,7 @@ def test_tag_signup_auto_issues_active_card_and_returns_active_page(client, db, 
         assert member is not None
         assert member.status == MemberStatus.ACTIVE
         assert member.card_no is not None
-        assert member.card_year == datetime.utcnow().year
+        assert member.card_year == utcnow_naive().year
         assert member.payment_method == PaymentMethod.BONIFICO
         assert member.signup_source == SignupSource.ASSONAM_FORM.value
         assert member.external_customer_id == f"email:{email}"
@@ -288,7 +289,7 @@ def test_join_submit_ignores_soft_deleted_status_member_for_existing_active_card
     db.commit()
     db.refresh(org)
     email = f"soft-delete-{uuid.uuid4().hex[:8]}@example.com"
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     batch = (
         db.query(CardBatch)
         .filter(
@@ -310,7 +311,7 @@ def test_join_submit_ignores_soft_deleted_status_member_for_existing_active_card
         phone="3330001111",
         fiscal_code=f"SD{uuid.uuid4().hex[:14].upper()}",
         status=MemberStatus.ACTIVE,
-        deleted_at=datetime.utcnow(),
+        deleted_at=utcnow_naive(),
         card_no=max(int(batch.start_no) - 1, 1),
         card_year=current_year,
         signup_source=SignupSource.ASSONAM_FORM.value,
@@ -347,7 +348,7 @@ def test_join_submit_uses_active_card_status_when_card_already_exists(client, db
     db.refresh(org)
 
     email = f"existing-card-{uuid.uuid4().hex[:8]}@example.com"
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     batch = (
         db.query(CardBatch)
         .filter(
@@ -639,7 +640,7 @@ def test_same_browser_can_retry_after_auto_issue_fails_post_commit(
             raise RuntimeError("simulated post-prepare-commit failure")
         return real_issuer(session, command)
 
-    monkeypatch.setattr(join_routes, "issue_member_from_integration", flaky_issuer)
+    monkeypatch.setattr("app.routes.join_signup.issue_member_from_integration", flaky_issuer)
 
     email = f"join-retry-{uuid.uuid4().hex[:8]}@example.com"
     signup = build_join_submit_data(email=email, payment_method="BONIFICO")
@@ -660,7 +661,7 @@ def test_same_browser_can_retry_after_auto_issue_fails_post_commit(
         )
         .one()
     )
-    assert continuation.expires_at > datetime.utcnow()
+    assert continuation.expires_at > utcnow_naive()
 
     with TestClient(app) as attacker:
         blocked = attacker.post(f"/api/join/{org.slug}/submit", data=signup)
@@ -724,3 +725,27 @@ def test_existing_pending_signup_can_resume_with_its_valid_password(client, db):
     db.refresh(member)
     assert member.phone == "3331112222"
     assert verify_password("ExistingPass123!", member.password_hash)
+
+@pytest.mark.parametrize(
+    ("statute", "privacy", "detail"),
+    [
+        ("false", "false", "È necessario accettare lo statuto per procedere."),
+        ("true", "false", "È necessario dichiarare di aver letto l'informativa privacy."),
+        ("true", "true", "Modalità di pagamento non valida. Valori ammessi: CASH, BONIFICO."),
+    ],
+)
+def test_offline_signup_validates_terms_before_payment_without_creating_member(
+    client, db, statute, privacy, detail,
+):
+    org = _ensure_org(db, "offline-signup-validation", with_batch=False)
+    email = f"terms-{uuid.uuid4().hex}@example.com"
+    response = client.post(
+        f"/api/join/{org.slug}/submit",
+        data=build_join_submit_data(
+            email=email, accept_statute=statute, accept_privacy=privacy,
+            payment_method="UNKNOWN",
+        ),
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == detail
+    assert db.query(Member).filter_by(org_id=org.id, email=email).count() == 0

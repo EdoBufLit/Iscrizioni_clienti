@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime, timedelta
 from sqlalchemy import func
@@ -20,7 +21,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -64,8 +65,8 @@ def test_org_admin_send_access_ok(client, db, drain_email_outbox):
             email="laura.bianchi@example.com",
             status="active",
             card_no=next_card,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         )
         db.add(member)
         db.commit()
@@ -121,8 +122,8 @@ def test_org_admin_send_access_missing_email(client, db):
         email=None,
         status="active",
         card_no=next_card,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -174,8 +175,8 @@ def test_org_admin_send_access_permission(client, db):
         email="other.org@example.com",
         status="active",
         card_no=next_card,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()

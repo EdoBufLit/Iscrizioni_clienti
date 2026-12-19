@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 import uuid
 
@@ -95,7 +96,7 @@ def _create_member(
         last_name="Rossi",
         email=f"numbering-{suffix}@example.com",
         status=MemberStatus.PENDING_DOCS,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         card_no=card_no,
         card_year=year,
         batch_id=batch_id,
@@ -132,7 +133,7 @@ def _next_free_scope_start(db, scope_id: int, *, gap: int = 100) -> int:
 
 
 def test_allocate_uses_legacy_branch_when_scope_is_missing(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     org = _create_org(db, "numbering-legacy")
     _create_batch(db, org_id=org.id, year=year, start_no=500, end_no=505)
 
@@ -148,7 +149,7 @@ def test_allocate_uses_legacy_branch_when_scope_is_missing(db):
 
 
 def test_allocate_shared_scope_uses_only_batches_of_the_emitting_org(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
     base = _next_free_scope_start(db, central_scope.id)
@@ -185,7 +186,7 @@ def test_allocate_shared_scope_uses_only_batches_of_the_emitting_org(db):
 
 
 def test_allocate_dedicated_scope_starts_from_own_sequence(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     org = _create_org(db, "numbering-dedicated")
     dedicated_scope = ensure_dedicated_scope(db, org)
     org.numbering_scope_id = dedicated_scope.id
@@ -208,7 +209,7 @@ def test_allocate_dedicated_scope_starts_from_own_sequence(db):
 
 
 def test_scoped_allocator_skips_numbers_already_used_in_same_org(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     org = _create_org(db, "numbering-org-guard")
     dedicated_scope = ensure_dedicated_scope(db, org)
     org.numbering_scope_id = dedicated_scope.id
@@ -237,7 +238,7 @@ def test_scoped_allocator_skips_numbers_already_used_in_same_org(db):
 
 
 def test_scoped_allocator_progresses_only_to_next_batch_of_same_org(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
     base = _next_free_scope_start(db, central_scope.id)
@@ -284,7 +285,7 @@ def test_scoped_allocator_progresses_only_to_next_batch_of_same_org(db):
 
 
 def test_release_card_number_never_rewinds_batch_of_other_org_in_same_scope(db):
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
 
@@ -326,7 +327,7 @@ def test_release_card_number_never_rewinds_batch_of_other_org_in_same_scope(db):
 
 def test_patch_numbering_free_editable_reuses_dedicated_scope_and_backfills_unused_batches(client, db):
     _login_super_admin(client)
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
 
@@ -392,7 +393,7 @@ def test_patch_numbering_free_editable_reuses_dedicated_scope_and_backfills_unus
 
 def test_patch_numbering_sensitive_change_preserves_historical_members(client, db):
     _login_super_admin(client)
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
 
@@ -440,7 +441,7 @@ def test_patch_numbering_sensitive_change_preserves_historical_members(client, d
 
 def test_super_admin_batches_listing_stays_scoped_to_selected_org(client, db):
     _login_super_admin(client)
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     central_scope = ensure_assonam_central_scope(db)
     db.commit()
 

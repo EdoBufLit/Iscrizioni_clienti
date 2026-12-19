@@ -53,7 +53,7 @@ def close_due_card_lots(
 
     # Allocation imports the calendar guard, so importing it here avoids a
     # module cycle and keeps read-only guards independent of allocation code.
-    from app.services.card_allocation import lock_card_allocation
+    from app.services.card_allocation_lock import lock_card_allocation
 
     current_year = as_rome_datetime(now).year
     query = db.query(CardBatch.org_id).filter(

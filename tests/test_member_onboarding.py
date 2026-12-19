@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import re
 import time
 import uuid
@@ -71,7 +72,7 @@ def test_invitation_queues_actionable_deduplicated_email_without_delivery(client
     assert db.query(EmailOutbox).filter(EmailOutbox.to_email == member.email).count() == 1
     proof = db.query(Token).filter(Token.member_id == member.id, Token.used_at.is_(None)).one()
     assert proof.purpose == TokenType.REGISTRATION_CONTINUATION
-    assert 71 * 3600 < (proof.expires_at - datetime.utcnow()).total_seconds() <= 72 * 3600
+    assert 71 * 3600 < (proof.expires_at - utcnow_naive()).total_seconds() <= 72 * 3600
     outbox.status = "sent"; db.commit()
     with pytest.raises(HTTPException) as failure:
         onboarding.queue_member_onboarding(db, request(), member)
@@ -102,7 +103,7 @@ def test_pending_session_is_limited_one_time_and_not_normal_auth(client, pending
 def test_invitation_revocation_and_eligibility(client, pending, mutation):
     db, org, member, _ = pending
     token, _ = invitation(db, member)
-    if mutation == "deleted": member.deleted_at = datetime.utcnow()
+    if mutation == "deleted": member.deleted_at = utcnow_naive()
     elif mutation == "rejected": member.status = MemberStatus.REJECTED
     elif mutation == "expired": member.status = MemberStatus.EXPIRED
     elif mutation == "org_inactive": org.is_active = False
@@ -110,7 +111,7 @@ def test_invitation_revocation_and_eligibility(client, pending, mutation):
     elif mutation == "epoch": member.auth_version += 1
     elif mutation == "public_source": member.signup_source = SignupSource.ASSONAM_FORM.value
     else:
-        db.query(Token).filter(Token.member_id == member.id).update({Token.expires_at: datetime.utcnow()-timedelta(seconds=1)})
+        db.query(Token).filter(Token.member_id == member.id).update({Token.expires_at: utcnow_naive()-timedelta(seconds=1)})
     db.commit()
     assert client.post("/api/member/onboarding/session", json={"token": token}).status_code in {401, 403}
     assert client.get("/api/member/onboarding").status_code == 401
@@ -131,7 +132,7 @@ def test_existing_session_rechecks_revocation_each_time(client, pending, monkeyp
     enter(client, db, member)
     if mutation == "email": member.email = "changed@example.test"
     elif mutation == "epoch": member.auth_version += 1
-    elif mutation == "deleted": member.deleted_at = datetime.utcnow()
+    elif mutation == "deleted": member.deleted_at = utcnow_naive()
     elif mutation == "rejected": member.status = MemberStatus.REJECTED
     elif mutation == "org_inactive": org.is_active = False
     else:
@@ -201,7 +202,7 @@ def test_active_member_can_finish_after_admin_activates_before_email_click(clien
     db, org, member, _ = pending
     token, _ = invitation(db, member)
     member.status = MemberStatus.ACTIVE; member.card_no = 999870
-    member.card_year = datetime.utcnow().year; member.valid_until = datetime.utcnow()+timedelta(days=40)
+    member.card_year = utcnow_naive().year; member.valid_until = utcnow_naive()+timedelta(days=40)
     org.require_membership_document = False; db.commit()
     response = client.post("/api/member/onboarding/session", json={"token": token})
     assert response.status_code == 200 and response.json()["member"]["is_active"]

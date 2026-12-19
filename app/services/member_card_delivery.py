@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import logging
 
@@ -136,7 +137,7 @@ def _build_member_magic_link(db: Session, member_id: int, frontend_base_url: str
         db,
         member=member,
         purpose=TokenType.LOGIN_MAGIC_LINK,
-        expires_at=datetime.utcnow() + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES),
+        expires_at=utcnow_naive() + timedelta(minutes=settings.LOGIN_TOKEN_EXPIRE_MINUTES),
     )
     db.flush()
     return f"{frontend_base_url.rstrip('/')}/auth/verify?token={token_str}&role=member"
@@ -275,7 +276,7 @@ def maybe_send_member_card_ready_email(db: Session, request: Request, member_id:
     if delivered_marker is not None:
         return {"sent": False, "reason": "already_delivered"}
 
-    if not is_member_active(member, now=datetime.utcnow()):
+    if not is_member_active(member, now=utcnow_naive()):
         return {"sent": False, "reason": "member_not_active"}
 
     if not member.email:
@@ -352,7 +353,7 @@ def queue_member_card_email(
     if not org:
         return {"sent": False, "queued": False, "reason": "organization_missing"}
 
-    if require_active and not is_member_active(member, now=datetime.utcnow()):
+    if require_active and not is_member_active(member, now=utcnow_naive()):
         return {"sent": False, "queued": False, "reason": "member_not_active"}
 
     if not member.email:

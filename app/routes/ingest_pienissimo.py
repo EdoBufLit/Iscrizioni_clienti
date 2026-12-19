@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import logging
 import hashlib
 from datetime import datetime
@@ -357,7 +358,7 @@ def ingest_pienissimo_member(
     if not pre_email:
         raise HTTPException(status_code=422, detail="email is required")
     normalized_email = pre_email.strip().lower()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     current_year = now.year
 
     first_name = _extract_value(payload, ["first_name", "nome", "Nome"])
@@ -488,7 +489,7 @@ def ingest_pienissimo_member(
             )
         raise
 
-    integration_key.last_used_at = datetime.utcnow()
+    integration_key.last_used_at = utcnow_naive()
     integration_key.last_used_ip = client_ip
     integration_key.last_used_user_agent = request.headers.get("user-agent")
     db.commit()

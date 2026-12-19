@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import hashlib
 import hmac
 import secrets
@@ -22,7 +23,7 @@ _MFA_SETUP_PURPOSE_PREFIX = "org_admin_mfa_setup_email:"
 
 
 def _utcnow() -> datetime:
-    return datetime.utcnow()
+    return utcnow_naive()
 
 
 def _purpose(session_id: int) -> str:

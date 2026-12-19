@@ -4,6 +4,7 @@ Revision ID: 20261017_01_member_auth
 Revises: 9d5e7a31c802
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 from alembic import op
@@ -64,7 +65,7 @@ def upgrade() -> None:
                 factors.c.status == "active",
             ),
         )
-        .values(revoked_at=datetime.utcnow())
+        .values(revoked_at=utcnow_naive())
     )
 
 

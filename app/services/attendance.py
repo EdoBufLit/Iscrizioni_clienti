@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -118,7 +119,7 @@ def check_in_member_from_qr(
     if payload["org_id"] != org_id:
         raise HTTPException(status_code=404, detail="Tessera di un’altra associazione")
 
-    checked_at = datetime.utcnow()
+    checked_at = utcnow_naive()
     member, annual_term, inactive_reason = resolve_card_verification_membership(
         db,
         payload=payload,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 import re
 import time
@@ -368,7 +369,7 @@ def _handle_order_notes(
         _reset_session(session)
         return "Non ho recuperato i dati della richiesta. Scrivi di nuovo: ordino tessere."
 
-    requested_year = datetime.utcnow().year
+    requested_year = utcnow_naive().year
     try:
         association = lock_card_allocation(db, association_id, requested_year, require_active=True)
     except HTTPException as exc:

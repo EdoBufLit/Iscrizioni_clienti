@@ -23,6 +23,18 @@ from app.services.brand_palette import (
 )
 
 
+def plain_text_to_html(value: str) -> str:
+    normalized = value.replace("\r\n", "\n")
+    blocks = [block.strip() for block in normalized.split("\n\n")]
+    paragraphs = [block for block in blocks if block]
+    if not paragraphs:
+        return ""
+    return "".join(
+        f"<p>{escape(paragraph).replace(chr(10), '<br />')}</p>"
+        for paragraph in paragraphs
+    )
+
+
 def _text(value: object) -> str:
     return escape(str(value or ""), quote=True)
 

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import json
@@ -54,7 +55,7 @@ def new_member(db):
     org = Organization(name="Circolo Wallet", slug=f"apple-wallet-{suffix}", is_active=True)
     db.add(org)
     db.flush()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member = Member(
         org_id=org.id,
         first_name="Ada",
@@ -252,7 +253,7 @@ def test_org_admin_apple_branding_is_scoped_and_validated(client, db):
     db.flush()
     token = uuid4().hex
     db.add(OrgAdminToken(
-        admin_id=admin.id, token_hash=hash_token(token), expires_at=datetime.utcnow() + timedelta(minutes=5)
+        admin_id=admin.id, token_hash=hash_token(token), expires_at=utcnow_naive() + timedelta(minutes=5)
     ))
     db.commit()
     client.cookies.clear()

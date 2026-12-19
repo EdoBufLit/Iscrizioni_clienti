@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -43,7 +44,7 @@ def _login_org_admin(client, db, *, org_id: int, suffix: str) -> AdminUser:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -64,7 +65,7 @@ def _temporary_member(
     last_name: str = "Caio",
     active: bool = True,
 ) -> Member:
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member = Member(
         org_id=organization.id,
         first_name=first_name,
@@ -251,7 +252,7 @@ def test_seating_status_patch_preserves_assignment_unless_explicitly_cleared(cli
     db.add(room); db.flush()
     table = RoomTable(association_id=org.id, room_id=room.id, name="12", capacity=4)
     db.add(table); db.flush()
-    booking = Booking(association_id=org.id, customer_name="Socio QA", booking_date=datetime.utcnow().date(),
+    booking = Booking(association_id=org.id, customer_name="Socio QA", booking_date=utcnow_naive().date(),
         booking_time="21:00", status="confirmed", party_size=2, room_id=room.id, table_id=table.id, notes="Conservare")
     db.add(booking); db.commit()
     result = client.patch(f"/api/org-admin/bookings/{booking.id}", json={"status": "seated", "notify_customer": False})

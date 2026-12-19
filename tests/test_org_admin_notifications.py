@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import json
 import uuid
 from datetime import datetime, timedelta
@@ -49,7 +50,7 @@ def _login_org_admin(client, db, admin_id: int) -> None:
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -108,7 +109,7 @@ def _build_document_upload(
 
 
 def _create_batch(db, *, org_id: int, quantity: int) -> None:
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     batch = CardBatch(
         org_id=org_id,
         year=current_year,
@@ -255,7 +256,7 @@ def test_low_cards_alert_creates_single_notification_and_resets_above_threshold(
         },
     )
 
-    first_now = datetime.utcnow()
+    first_now = utcnow_naive()
     first_run = low_cards_alerts_service.run_low_cards_alert_job(db=db, now=first_now, force=False)
     assert first_run["sent"] == 1
     assert first_run["notifications_created"] == 1
@@ -348,7 +349,7 @@ def test_low_cards_email_targets_org_admin_login_email(db, monkeypatch, drain_em
     clear_captured_emails()
     result = low_cards_alerts_service.run_low_cards_alert_job(
         db=db,
-        now=datetime.utcnow(),
+        now=utcnow_naive(),
         force=False,
     )
     assert result["emails_queued"] == 1
@@ -383,7 +384,7 @@ def test_low_cards_alert_does_not_notify_orgs_that_never_had_50_cards(db, monkey
 
     result = low_cards_alerts_service.run_low_cards_alert_job(
         db=db,
-        now=datetime.utcnow(),
+        now=utcnow_naive(),
         force=False,
     )
 

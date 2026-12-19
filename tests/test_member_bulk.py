@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from io import BytesIO
@@ -11,11 +12,9 @@ from openpyxl import load_workbook
 from sqlalchemy import event
 
 from app.db import Base, SessionLocal, engine
-from app.main import app
 from app.models import AdminMfaFactor, AdminRole, AdminUser, AnnualMembershipTerm, EmailOutbox, Member, MemberDocument, MemberNotification, MemberStatus, OrgAdminSession, OrgAdminToken, Organization, Token
 from app.models_member_bulk import MemberBulkItem, MemberBulkRun
 from app import models_accounting as _models_accounting  # noqa: F401 -- include read-model tables
-from app.routes.org_admin_member_bulk import router
 from app.services import member_bulk
 from app.utils import hash_token
 
@@ -25,8 +24,6 @@ PREFIX = "/api/org-admin/member-bulk"
 
 @pytest.fixture
 def tenant(client):
-    if not any(getattr(route, "path", None) == f"{PREFIX}/preview" for route in app.routes):
-        app.include_router(router)
     Base.metadata.create_all(engine)
     db = SessionLocal()
     suffix = uuid.uuid4().hex[:10]
@@ -43,7 +40,7 @@ def tenant(client):
 
 def login(client, db, admin):
     raw = uuid.uuid4().hex
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw), expires_at=datetime.utcnow() + timedelta(minutes=10)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw), expires_at=utcnow_naive() + timedelta(minutes=10)))
     db.commit()
     response = client.get(f"/api/org-admin/auth/verify?token={raw}", follow_redirects=False)
     assert response.status_code in {302, 303}
@@ -53,7 +50,7 @@ def make_members(db, org, count=1, **overrides):
     suffix = uuid.uuid4().hex[:9]
     members = []
     for index in range(count):
-        fields = dict(org_id=org.id, first_name="Socio", last_name=f"Bulk {index:03}", email=f"{suffix}-{index}@example.com", status=MemberStatus.ACTIVE, card_no=700000 + index, card_year=datetime.utcnow().year, membership_type="annual", valid_from=datetime.utcnow() - timedelta(days=1), valid_until=datetime.utcnow() + timedelta(days=350), joined_at=datetime.utcnow(), membership_fee_snapshot=Decimal("30.00"))
+        fields = dict(org_id=org.id, first_name="Socio", last_name=f"Bulk {index:03}", email=f"{suffix}-{index}@example.com", status=MemberStatus.ACTIVE, card_no=700000 + index, card_year=utcnow_naive().year, membership_type="annual", valid_from=utcnow_naive() - timedelta(days=1), valid_until=utcnow_naive() + timedelta(days=350), joined_at=utcnow_naive(), membership_fee_snapshot=Decimal("30.00"))
         fields.update(overrides)
         members.append(Member(**fields))
     db.add_all(members)
@@ -180,7 +177,7 @@ def test_changed_recipient_and_fresh_eligibility_are_skipped(client, tenant):
     run = preview(client, [changed, activated, removed])
     changed.email = "changed-address@example.com"
     activated.password_hash = "a-password-was-configured"
-    removed.deleted_at = datetime.utcnow()
+    removed.deleted_at = utcnow_naive()
     db.commit()
     result = execute(client, run)
     assert result["counts"] == dict(pending=0, succeeded=0, skipped=3, failed=0)

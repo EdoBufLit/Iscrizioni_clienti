@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime, timedelta
 
@@ -30,7 +31,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -83,7 +84,7 @@ def test_org_admin_member_filters(client, db):
         status=MemberStatus.ACTIVE,
         is_manual=True,
         signup_source=SignupSource.ADMIN.value,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -96,7 +97,7 @@ def test_org_admin_member_filters(client, db):
         status=MemberStatus.PENDING_DOCS,
         is_manual=False,
         signup_source=SignupSource.PIENISSIMO.value,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -109,7 +110,7 @@ def test_org_admin_member_filters(client, db):
         status=MemberStatus.REJECTED,
         is_manual=False,
         signup_source=SignupSource.ASSONAM_FORM.value,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -206,7 +207,7 @@ def test_org_admin_member_filters(client, db):
 
 @pytest.fixture
 def searchable_members(client, db):
-    suffix = datetime.utcnow().strftime("%H%M%S%f")
+    suffix = utcnow_naive().strftime("%H%M%S%f")
     org = Organization(name="Search Org", slug=f"search-org-{suffix}", is_active=True)
     other_org = Organization(name="Other Search Org", slug=f"search-other-{suffix}", is_active=True)
     db.add_all([org, other_org])
@@ -219,7 +220,7 @@ def searchable_members(client, db):
     )
     db.add(admin)
     members = {}
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for index, key in enumerate(["active", "expired", "deleted", "pending", "other", "partial"]):
         member = Member(
             org_id=other_org.id if key == "other" else org.id,
@@ -302,7 +303,7 @@ def test_org_admin_full_name_search_preserves_status_scope_and_pagination(client
 
 
 def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(client, db):
-    suffix = datetime.utcnow().strftime("%H%M%S%f")
+    suffix = utcnow_naive().strftime("%H%M%S%f")
     org = Organization(
         name="Summary Org",
         slug=f"summary-org-{suffix}",
@@ -325,7 +326,7 @@ def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(cli
     db.commit()
     db.refresh(admin)
 
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     active_member = Member(
         org_id=org.id,
         first_name="Anna",
@@ -334,7 +335,7 @@ def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(cli
         status=MemberStatus.ACTIVE,
         card_no=12001,
         card_year=current_year,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         membership_type="annual",
         membership_fee_snapshot=30,
     )
@@ -346,11 +347,11 @@ def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(cli
         status=MemberStatus.ACTIVE,
         card_no=12002,
         card_year=current_year,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         membership_type="temporary",
         membership_fee_snapshot=10,
-        valid_from=datetime.utcnow() - timedelta(days=2),
-        valid_until=datetime.utcnow() - timedelta(hours=2),
+        valid_from=utcnow_naive() - timedelta(days=2),
+        valid_until=utcnow_naive() - timedelta(hours=2),
     )
     pending_without_card = Member(
         org_id=org.id,
@@ -358,7 +359,7 @@ def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(cli
         last_name="Pending",
         email="summary-pending@example.com",
         status=MemberStatus.PENDING_DOCS,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         membership_type="annual",
         membership_fee_snapshot=200,
     )
@@ -370,7 +371,7 @@ def test_org_admin_members_summary_uses_snapshot_and_expired_temporary_cards(cli
         status=MemberStatus.ACTIVE,
         card_no=12003,
         card_year=current_year,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         membership_type="annual",
         membership_fee_snapshot=None,
     )

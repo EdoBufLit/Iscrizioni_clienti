@@ -1,4 +1,5 @@
 """Release concurrency checks: --noconftest, stock_tests, UUID schemas only."""
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -20,6 +21,27 @@ from app.services import member_accounting as ledger, member_bulk as bulk
 from sqlalchemy import text
 
 
+def test_manual_boolean_revision_keeps_implicit_members_non_manual(stock_db, monkeypatch):
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+
+    sessions, _, _ = stock_db
+    revision = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("20261207_01_manual_bool").module
+    with sessions() as db:
+        conn = db.connection()
+        monkeypatch.setattr(revision, "op", Operations(MigrationContext.configure(conn)))
+        # Older production schemas allow NULL. Omitting the flag must still yield false.
+        conn.exec_driver_sql("ALTER TABLE members ALTER COLUMN is_manual DROP NOT NULL")
+        for step in (revision.upgrade, revision.downgrade):
+            step()
+            assert conn.exec_driver_sql("INSERT INTO members DEFAULT VALUES RETURNING is_manual").scalar_one() is False
+        conn.exec_driver_sql("ALTER TABLE members ALTER COLUMN is_manual DROP DEFAULT")
+        revision.upgrade()
+        assert conn.exec_driver_sql("INSERT INTO members DEFAULT VALUES RETURNING is_manual").scalar_one() is False
+
+
 def prepare(sessions, org_id):
     with sessions() as db:
         org = db.get(Organization, org_id)
@@ -31,7 +53,7 @@ def prepare(sessions, org_id):
                         email=f"release-member-{uuid4().hex}@example.com", status=MemberStatus.ACTIVE,
                         card_no=880001, card_year=YEAR, membership_type="annual",
                         membership_fee_snapshot=Decimal("30.00"),
-                        joined_at=datetime(YEAR, 1, 1), valid_until=datetime.utcnow()+timedelta(days=30))
+                        joined_at=datetime(YEAR, 1, 1), valid_until=utcnow_naive()+timedelta(days=30))
         db.add_all([admin, member])
         db.commit()
         return admin.id, member.id
@@ -143,7 +165,7 @@ def test_purge_waits_for_profile_before_detaching_bulk_item(stock_db):
             "action": "export", "request_key": uuid4().hex,
             "selection": {"mode": "ids", "member_ids": [member_id]}})
         run_id = run.id
-        db.get(Member, member_id).deleted_at = datetime.utcnow()
+        db.get(Member, member_id).deleted_at = utcnow_naive()
         db.commit()
     started = Event()
     process_id = []

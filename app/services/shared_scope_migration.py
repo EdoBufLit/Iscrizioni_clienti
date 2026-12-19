@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
@@ -551,6 +552,137 @@ def _batch_conflict_rows(
     return conflicts
 
 
+def _classify_legacy_batch(batch: CardBatch, stats: dict[str, Any], target_scope_id: int | None) -> dict[str, Any]:
+    reasons: list[str] = []
+    classification = "legacy_inactive_candidate"
+    apply_candidate = False
+    apply_eligible = False
+    blocks_auto_apply = False
+
+    if batch.numbering_scope_id == target_scope_id and target_scope_id is not None:
+        classification = "already_scoped"
+    elif batch.numbering_scope_id is not None:
+        classification = "ambiguous"
+        reasons.append("batch_already_attached_to_other_scope")
+        blocks_auto_apply = True
+    elif stats["out_of_range_linked_cards"]:
+        classification = "ambiguous"
+        reasons.append("linked_member_card_out_of_batch_range")
+        blocks_auto_apply = True
+    elif batch.released_at is not None:
+        classification = "released_sensitive"
+        reasons.append("released_batches_are_report_only")
+    elif _batch_is_assignable(batch):
+        classification = "legacy_active_candidate"
+        reasons.append("assignable_unreleased_batch")
+        apply_candidate = True
+        apply_eligible = True
+    elif stats["members_in_range_count"] > 0 or stats["linked_members_count"] > 0:
+        classification = "legacy_inactive_candidate"
+        reasons.append("historical_occupancy_needs_batch_scope_context")
+        apply_candidate = True
+        apply_eligible = True
+    else:
+        classification = "legacy_inactive_candidate"
+        reasons.append("inactive_unreleased_batch_not_needed_for_behavior")
+
+    row = {
+        **_serialize_batch_base(batch, stats),
+        "classification": classification,
+        "reasons": reasons,
+        "apply_candidate": apply_candidate,
+        "apply_eligible": apply_eligible,
+        "blocks_auto_apply": blocks_auto_apply,
+        "reported_only": classification == "released_sensitive",
+    }
+    return row
+
+
+def _check_released_batch_overlaps(
+    released_sensitive_batches: list[dict[str, Any]],
+    batch_stats: dict[int, dict[str, Any]],
+    projected_active_ranges_by_org_year: dict[tuple[int, int], list[tuple[int, int]]],
+) -> tuple[list[dict[str, Any]], set[int]]:
+    updated_released_rows: list[dict[str, Any]] = []
+    blocking_released_batch_ids: set[int] = set()
+    for row in released_sensitive_batches:
+        stats = batch_stats[row["batch_id"]]
+        projected_ranges = projected_active_ranges_by_org_year.get(
+            (row["org_id"], row["year"]),
+            [],
+        )
+        overlaps_projected_active = any(
+            _ranges_overlap(row["start_no"], row["end_no"], start_no, end_no)
+            for start_no, end_no in projected_ranges
+        )
+        updated_row = dict(row)
+        if overlaps_projected_active and stats["range_card_numbers"]:
+            updated_row["blocks_auto_apply"] = True
+            updated_row["reasons"] = list(updated_row["reasons"]) + [
+                "released_batch_cards_overlap_projected_active_shared_domain"
+            ]
+            blocking_released_batch_ids.add(updated_row["batch_id"])
+        else:
+            updated_row["reasons"] = list(updated_row["reasons"]) + [
+                "reported_for_historical_shared_pool_reconstruction"
+            ]
+        updated_released_rows.append(updated_row)
+    return updated_released_rows, blocking_released_batch_ids
+
+
+def _check_org_projection(
+    db: Session, *, org: Organization, org_payload: dict[str, Any], org_batch_ids: set[int],
+    scope_missing: bool, ambiguous_batches: list[dict[str, Any]], blocking_released_batch_ids: set[int],
+    org_years: dict[int, set[int]], target_scope_id: int | None, moved_batch_ids: set[int],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    org_reasons: list[str] = []
+    if scope_missing:
+        org_reasons.append("target_scope_missing")
+    if not org_payload["validation"]["slug_matches"]:
+        org_reasons.append("allowlist_slug_mismatch")
+    if not org_payload["validation"]["name_matches"]:
+        org_reasons.append("allowlist_name_mismatch")
+    if any(
+        row["batch_id"] in org_batch_ids and row["blocks_auto_apply"]
+        for row in ambiguous_batches
+    ):
+        org_reasons.append("ambiguous_legacy_batches_present")
+    if any(batch_id in org_batch_ids for batch_id in blocking_released_batch_ids):
+        org_reasons.append("released_sensitive_batches_require_manual_review")
+
+    years = sorted(org_years.get(org.id) or {utcnow_naive().year})
+    org_checks: list[dict[str, Any]] = []
+    for year in years:
+        current_next = _current_next_for_org_year(db, org=org, year=year)
+        projected_next = (
+            _projected_next_for_org_year(
+                db,
+                org=org,
+                year=year,
+                target_scope_id=target_scope_id,
+                moved_batch_ids=moved_batch_ids,
+            )
+            if target_scope_id is not None
+            else {"card_no": None, "batch_id": None, "mode": "target_scope_missing"}
+        )
+        identical = (
+            current_next.get("card_no") == projected_next.get("card_no")
+            and current_next.get("batch_id") == projected_next.get("batch_id")
+        )
+        org_checks.append(
+            {
+                "org_id": org.id,
+                "year": year,
+                "current_next": current_next,
+                "projected_next": projected_next,
+                "behavior_identical": identical,
+            }
+        )
+        if not identical:
+            org_reasons.append(f"projected_behavior_diff_year_{year}")
+    return org_reasons, org_checks
+
+
 def run_shared_scope_migration(
     db: Session,
     *,
@@ -666,55 +798,15 @@ def run_shared_scope_migration(
         for batch in org_batches:
             org_years[org.id].add(batch.year)
             stats = batch_stats[batch.id]
-            reasons: list[str] = []
-            classification = "legacy_inactive_candidate"
-            apply_candidate = False
-            apply_eligible = False
-            blocks_auto_apply = False
-
-            if batch.numbering_scope_id == target_scope_id and target_scope_id is not None:
-                classification = "already_scoped"
-            elif batch.numbering_scope_id is not None:
-                classification = "ambiguous"
-                reasons.append("batch_already_attached_to_other_scope")
-                blocks_auto_apply = True
-            elif stats["out_of_range_linked_cards"]:
-                classification = "ambiguous"
-                reasons.append("linked_member_card_out_of_batch_range")
-                blocks_auto_apply = True
-            elif batch.released_at is not None:
-                classification = "released_sensitive"
-                reasons.append("released_batches_are_report_only")
-            elif _batch_is_assignable(batch):
-                classification = "legacy_active_candidate"
-                reasons.append("assignable_unreleased_batch")
-                apply_candidate = True
-                apply_eligible = True
-            elif stats["members_in_range_count"] > 0 or stats["linked_members_count"] > 0:
-                classification = "legacy_inactive_candidate"
-                reasons.append("historical_occupancy_needs_batch_scope_context")
-                apply_candidate = True
-                apply_eligible = True
-            else:
-                classification = "legacy_inactive_candidate"
-                reasons.append("inactive_unreleased_batch_not_needed_for_behavior")
-
-            row = {
-                **_serialize_batch_base(batch, stats),
-                "classification": classification,
-                "reasons": reasons,
-                "apply_candidate": apply_candidate,
-                "apply_eligible": apply_eligible,
-                "blocks_auto_apply": blocks_auto_apply,
-                "reported_only": classification == "released_sensitive",
-            }
+            row = _classify_legacy_batch(batch, stats, target_scope_id)
+            classification = row["classification"]
             if classification == "released_sensitive":
                 released_sensitive_batches.append(row)
             elif classification == "ambiguous":
                 ambiguous_batches.append(row)
             elif classification in {"legacy_active_candidate", "legacy_inactive_candidate"}:
                 candidate_batches.append(row)
-            if apply_candidate:
+            if row["apply_candidate"]:
                 preliminary_move_ids.add(batch.id)
 
     candidate_rows_for_conflicts = [
@@ -758,7 +850,7 @@ def run_shared_scope_migration(
             org_obj = org_by_id.get(org_payload["org_id"])
             if org_obj is None:
                 continue
-            for year in sorted(org_years.get(org_obj.id) or {datetime.utcnow().year}):
+            for year in sorted(org_years.get(org_obj.id) or {utcnow_naive().year}):
                 projected_batches = _build_projected_org_scope_batches(
                     db,
                     org_id=org_obj.id,
@@ -776,31 +868,9 @@ def run_shared_scope_migration(
                             (batch.start_no, batch.end_no)
                         )
 
-    updated_released_rows: list[dict[str, Any]] = []
-    blocking_released_batch_ids: set[int] = set()
-    for row in released_sensitive_batches:
-        stats = batch_stats[row["batch_id"]]
-        projected_ranges = projected_active_ranges_by_org_year.get(
-            (row["org_id"], row["year"]),
-            [],
-        )
-        overlaps_projected_active = any(
-            _ranges_overlap(row["start_no"], row["end_no"], start_no, end_no)
-            for start_no, end_no in projected_ranges
-        )
-        updated_row = dict(row)
-        if overlaps_projected_active and stats["range_card_numbers"]:
-            updated_row["blocks_auto_apply"] = True
-            updated_row["reasons"] = list(updated_row["reasons"]) + [
-                "released_batch_cards_overlap_projected_active_shared_domain"
-            ]
-            blocking_released_batch_ids.add(updated_row["batch_id"])
-        else:
-            updated_row["reasons"] = list(updated_row["reasons"]) + [
-                "reported_for_historical_shared_pool_reconstruction"
-            ]
-        updated_released_rows.append(updated_row)
-    released_sensitive_batches = updated_released_rows
+    released_sensitive_batches, blocking_released_batch_ids = _check_released_batch_overlaps(
+        released_sensitive_batches, batch_stats, projected_active_ranges_by_org_year,
+    )
 
     migrated_orgs: list[dict[str, Any]] = []
     migrated_batches: list[dict[str, Any]] = []
@@ -809,52 +879,12 @@ def run_shared_scope_migration(
     for org_payload in selected_orgs:
         org = org_by_id[org_payload["org_id"]]
         org_batch_ids = set(org_payload["batch_ids"])
-        org_reasons: list[str] = []
-        if scope_missing:
-            org_reasons.append("target_scope_missing")
-        if not org_payload["validation"]["slug_matches"]:
-            org_reasons.append("allowlist_slug_mismatch")
-        if not org_payload["validation"]["name_matches"]:
-            org_reasons.append("allowlist_name_mismatch")
-        if any(
-            row["batch_id"] in org_batch_ids and row["blocks_auto_apply"]
-            for row in ambiguous_batches
-        ):
-            org_reasons.append("ambiguous_legacy_batches_present")
-        if any(batch_id in org_batch_ids for batch_id in blocking_released_batch_ids):
-            org_reasons.append("released_sensitive_batches_require_manual_review")
-
-        years = sorted(org_years.get(org.id) or {datetime.utcnow().year})
-        org_checks: list[dict[str, Any]] = []
-        for year in years:
-            current_next = _current_next_for_org_year(db, org=org, year=year)
-            projected_next = (
-                _projected_next_for_org_year(
-                    db,
-                    org=org,
-                    year=year,
-                    target_scope_id=target_scope_id,
-                    moved_batch_ids=moved_batch_ids,
-                )
-                if target_scope_id is not None
-                else {"card_no": None, "batch_id": None, "mode": "target_scope_missing"}
-            )
-            identical = (
-                current_next.get("card_no") == projected_next.get("card_no")
-                and current_next.get("batch_id") == projected_next.get("batch_id")
-            )
-            org_checks.append(
-                {
-                    "org_id": org.id,
-                    "year": year,
-                    "current_next": current_next,
-                    "projected_next": projected_next,
-                    "behavior_identical": identical,
-                }
-            )
-            if not identical:
-                org_reasons.append(f"projected_behavior_diff_year_{year}")
-
+        org_reasons, org_checks = _check_org_projection(
+            db, org=org, org_payload=org_payload, org_batch_ids=org_batch_ids,
+            scope_missing=scope_missing, ambiguous_batches=ambiguous_batches,
+            blocking_released_batch_ids=blocking_released_batch_ids, org_years=org_years,
+            target_scope_id=target_scope_id, moved_batch_ids=moved_batch_ids,
+        )
         projected_behavior_checks.extend(org_checks)
 
         safe_to_apply = len(org_reasons) == 0

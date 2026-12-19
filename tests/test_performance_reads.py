@@ -1,10 +1,14 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import uuid
 
 import pytest
+from pydantic import TypeAdapter
 from sqlalchemy import event
 
+from app.booking_response_contracts import BookingDay, BookingDetail, BookingPage, BookingWeek
+from app.response_contracts import AgendaSummary, DashboardMetrics, MembersPage
 from app.db import SessionLocal, engine
 from app.models import (AdminRole, AdminUser, AnnualMembershipTerm, Booking, Form, FormField,
                         FormSubmission, Member, MemberStatus, MembershipPayment, OrgAdminToken, Organization,
@@ -26,7 +30,7 @@ def tenant(client):
     db.add(admin)
     db.flush()
     token = f"perf-{suffix}"
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=datetime.utcnow() + timedelta(minutes=15)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     client.get(f"/api/org-admin/auth/verify?token={token}", follow_redirects=False)
     yield db, org
@@ -114,8 +118,17 @@ def test_form_collections_are_not_joined_and_statistics_are_global(client, tenan
     assert stats["scaleStats"][0]["counts"]["4"] == 1000
     assert stats["commentCount"] == 1000 and len(stats["comments"]) == 12
     agenda = client.get("/api/org-admin/bookings/agenda/day?date=2026-10-17&limit=100").json()
+    assert TypeAdapter(BookingDay).validate_python(agenda, strict=True) == agenda
+    first = agenda["items"][0]
+    assert first["member_id"] is None and first["room"] is None
+    for path, model in [(f"bookings/{first['id']}", BookingDetail),
+                        ("bookings?booking_date=2026-10-17", BookingPage),
+                        ("bookings/agenda/week?date=2026-10-17", BookingWeek)]:
+        payload = client.get(f"/api/org-admin/{path}").json()
+        assert TypeAdapter(model).validate_python(payload, strict=True) == payload
     assert agenda["total"] == 1000 and len(agenda["items"]) == 100
     period = client.get("/api/org-admin/bookings/agenda/summary?date_from=2026-10-01&date_to=2026-10-31").json()
+    assert TypeAdapter(AgendaSummary).validate_python(period, strict=True) == period
     assert period["days"][0]["total"] == 1000 and period["days"][0]["party_size"] == 2000
     assert client.get("/api/org-admin/bookings/agenda/summary?date_from=2026-01-01&date_to=2026-10-31").status_code == 422
 
@@ -144,16 +157,24 @@ def test_message_pages_include_newest_and_update_old_statuses(tenant):
 
 def test_member_metrics_count_expiring_members_across_all_pages(client, tenant):
     db, org = tenant
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for index in range(35):
         db.add(Member(org_id=org.id, first_name="Socio", last_name=str(index), status=MemberStatus.ACTIVE,
-                      card_no=1000 + index, card_year=now.year, valid_until=now + timedelta(days=10)))
+                      card_no=1000 + index, card_year=now.year, membership_fee_snapshot=Decimal("24.37"),
+                      valid_until=now + timedelta(days=10)))
     db.add(Member(org_id=org.id, first_name="Scaduto", status=MemberStatus.EXPIRED,
                   card_no=2000, card_year=now.year, valid_until=now - timedelta(days=2)))
     db.commit()
     metrics = client.get("/api/org-admin/metrics").json()
+    assert TypeAdapter(DashboardMetrics).validate_python(metrics, strict=True) == metrics
     assert metrics["active_members_count"] == 35
     assert metrics["expiring_members_count"] == 35
     assert metrics["expired_members_count"] == 1
     page = client.get("/api/org-admin/members?limit=25&status=active").json()
+    assert TypeAdapter(MembersPage).validate_python(page, strict=True) == page
+    assert all(row["card_number"] == row["card_no"] and row["created_at"] == row["joined_at"] for row in page["items"])
     assert len(page["items"]) == 25
+    assert all(row["membership_fee_snapshot"] == 24.37 and "search_match" not in row for row in page["items"])
+    filtered = client.get("/api/org-admin/members?q=Socio&include_summary=false&limit=1").json()
+    assert TypeAdapter(MembersPage).validate_python(filtered, strict=True) == filtered
+    assert "summary" not in filtered and filtered["items"][0]["search_match"] == "exact"

@@ -1,5 +1,6 @@
 """Synthetic publications and a fake provider: never send real WhatsApp messages."""
 
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import json
@@ -171,7 +172,7 @@ def test_invalid_configuration_cannot_break_publication_snapshot(db, monkeypatch
 def test_delivery_rechecks_current_authorization_and_phone(db, provider, monkeypatch, change):
     job, org, admins, message = queued_job(db)
     if change == "inactive": org.is_active = False
-    elif change == "deleted": org.deleted_at = datetime.utcnow()
+    elif change == "deleted": org.deleted_at = utcnow_naive()
     elif change == "phone": org.whatsapp_e164 = "+393339999999"
     elif change == "admin": admins[0].is_active = False
     elif change == "audience": db.query(AffiliateCommunicationRecipient).filter_by(communication_id=message.id).delete()
@@ -197,7 +198,7 @@ def test_rate_limit_is_the_only_automatic_retry_and_preserves_explicit_payload(d
     db.refresh(job)
     assert job.status == "retry" and job.attempts == 1
     assert service.process_central_whatsapp_outbox_once()["claimed"] == 0
-    job.next_attempt_at = datetime.utcnow() - timedelta(seconds=1)
+    job.next_attempt_at = utcnow_naive() - timedelta(seconds=1)
     db.commit()
     assert service.process_central_whatsapp_outbox_once()["accepted"] == 1
     db.refresh(job)
@@ -220,10 +221,10 @@ def test_permanent_and_ambiguous_errors_never_blindly_resend(db, provider, caplo
 
 def test_stale_claim_becomes_uncertain_without_resend(db, provider):
     job, *_ = queued_job(db)
-    assert service.claim_next_central_whatsapp(now=datetime.utcnow() - timedelta(minutes=10)) is None
+    assert service.claim_next_central_whatsapp(now=utcnow_naive() - timedelta(minutes=10)) is None
     assert service.claim_next_central_whatsapp() == job.id
     db.refresh(job)
-    job.updated_at = datetime.utcnow() - timedelta(minutes=10)
+    job.updated_at = utcnow_naive() - timedelta(minutes=10)
     db.commit()
     stats = service.process_central_whatsapp_outbox_once()
     assert stats["recovered_uncertain"] == 1 and stats["claimed"] == 0
@@ -266,7 +267,7 @@ def test_rate_limit_retry_budget_is_bounded(db, provider):
         stats = service.process_central_whatsapp_outbox_once()
         assert stats["retry" if attempt < 2 else "failed"] == 1
         db.refresh(job)
-        job.next_attempt_at = datetime.utcnow() - timedelta(seconds=1)
+        job.next_attempt_at = utcnow_naive() - timedelta(seconds=1)
         db.commit()
     assert job.attempts == 3 and job.status == "failed"
     assert service.process_central_whatsapp_outbox_once()["claimed"] == 0

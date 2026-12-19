@@ -4,6 +4,7 @@ An email address identifies a recipient, never authorizes changes to their
 profile. All issuance goes through the same renewal service as the member area.
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
 
@@ -86,7 +87,7 @@ def queue_public_renewal_link(db: Session, *, member: Member) -> None:
     member = db.query(Member).filter(Member.id == member.id).populate_existing().with_for_update().one_or_none()
     if not is_annual_cardholder(member):
         return
-    now = datetime.utcnow()
+    now = utcnow_naive()
     recent_proof = (
         db.query(Token.id)
         .filter(
@@ -144,7 +145,7 @@ def consume_public_renewal_proof(db: Session, *, org: Organization, raw_token: s
             Token.token_hash == hash_token(raw_token),
             Token.purpose == TokenType.LOGIN_MAGIC_LINK,
             Token.used_at.is_(None),
-            Token.expires_at > datetime.utcnow(),
+            Token.expires_at > utcnow_naive(),
             Member.org_id == org.id,
             Member.deleted_at.is_(None),
         )
@@ -180,7 +181,7 @@ def submit_existing_cardholder_renewal(
 ) -> dict | None:
     """Intercept full signup before it can treat an old cardholder as a draft."""
     candidate = find_annual_cardholder(db, org_id=org.id, email=email)
-    if candidate is None or is_member_active(candidate, now=datetime.utcnow()):
+    if candidate is None or is_member_active(candidate, now=utcnow_naive()):
         return None
     require_renewals_open()
     # Match renewal's lock order before refreshing credentials or card pointers.

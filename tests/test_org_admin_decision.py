@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from sqlalchemy import func
 from app.db import SessionLocal
@@ -24,7 +25,7 @@ def db():
 
 def test_org_admin_decision(client, db):
     unique_suffix = uuid.uuid4().hex[:8]
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
 
     # Setup: Ensure Org exists
     org = db.query(Organization).filter_by(slug="decision-org").first()
@@ -91,7 +92,7 @@ def test_org_admin_decision(client, db):
 
     # Authenticate Org Admin
     token_str = f"decisiontoken-{unique_suffix}"
-    expiry = datetime.utcnow() + timedelta(minutes=15)
+    expiry = utcnow_naive() + timedelta(minutes=15)
     token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(token_str),

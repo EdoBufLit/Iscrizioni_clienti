@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -57,7 +58,7 @@ def search_registry():
         other = Organization(name="Other QA", slug=f"similarity-other-{suffix}", is_active=True)
         db.add_all([org, other])
         db.flush()
-        now = datetime.utcnow()
+        now = utcnow_naive()
         members = {}
         for index, (key, email) in enumerate([
             ("exact", "mario.rossi@example.com"),
@@ -89,7 +90,7 @@ def search_registry():
         db.add(MemberDocument(member_id=members["similar"].id, doc_type="identity", status="approved"))
         db.commit()
         request = Request({"type": "http", "method": "GET", "path": "/api/org-admin/members", "headers": []})
-        with patch("app.routes.org_admin._get_current_org_admin", return_value=SimpleNamespace(org_id=org.id, organization=org)):
+        with patch("app.routes.org_admin_members._get_current_org_admin", return_value=SimpleNamespace(org_id=org.id, organization=org)):
             def search(q, **kwargs):
                 return list_org_members(request, q=q, db=db, **{"status": "active", **kwargs})
             yield db, members, search

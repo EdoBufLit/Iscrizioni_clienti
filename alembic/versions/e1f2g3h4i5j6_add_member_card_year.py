@@ -33,10 +33,20 @@ def upgrade():
             batch_op.add_column(sa.Column("card_year", sa.Integer(), nullable=True))
 
     # Backfill from existing join date where possible.
+    year_from_joined_at = (
+        "CAST(strftime('%Y', joined_at) AS INTEGER)"
+        if op.get_bind().dialect.name == "sqlite"
+        else "CAST(EXTRACT(YEAR FROM joined_at) AS INTEGER)"
+    )
+    current_year = (
+        "CAST(strftime('%Y', 'now') AS INTEGER)"
+        if op.get_bind().dialect.name == "sqlite"
+        else "CAST(EXTRACT(YEAR FROM CURRENT_TIMESTAMP) AS INTEGER)"
+    )
     op.execute(
-        """
+        f"""
         UPDATE members
-           SET card_year = CAST(strftime('%Y', joined_at) AS INTEGER)
+           SET card_year = {year_from_joined_at}
          WHERE card_no IS NOT NULL
            AND card_year IS NULL
            AND joined_at IS NOT NULL
@@ -45,9 +55,9 @@ def upgrade():
 
     # Legacy rows with card_no but no joined_at get current year.
     op.execute(
-        """
+        f"""
         UPDATE members
-           SET card_year = CAST(strftime('%Y', 'now') AS INTEGER)
+           SET card_year = {current_year}
          WHERE card_no IS NOT NULL
            AND card_year IS NULL
         """

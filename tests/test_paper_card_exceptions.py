@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
@@ -34,7 +35,7 @@ OTHER_PASSWORD = "OtherDigitalOwner123!"
 def paper_case(client):
     client.cookies.clear()
     suffix = uuid4().hex
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     with SessionLocal() as db:
         scope = NumberingScope(name=f"paper-shared-{suffix}", scope_type="shared", is_system=False)
         db.add(scope)
@@ -167,7 +168,7 @@ def test_paper_exception_can_coexist_with_a_future_digital_card_of_same_number_a
                          email=f"future-{uuid4().hex}@example.com", status=MemberStatus.ACTIVE,
                          membership_type="annual", card_no=allocation.card_no, card_year=allocation.year,
                          card_namespace="digital", batch_id=allocation.batch_id,
-                         numbering_scope_id=allocation.numbering_scope_id, joined_at=datetime.utcnow())
+                         numbering_scope_id=allocation.numbering_scope_id, joined_at=utcnow_naive())
         db.add(digital)
         db.flush()
         sync_annual_membership_term(db, digital)
@@ -277,7 +278,8 @@ def test_digital_renewal_replaces_current_namespace_but_preserves_old_paper_snap
         def utcnow(cls):
             return datetime(year, 1, 2, 12)
 
-    monkeypatch.setattr(public_routes, "datetime", RenewedDateTime)
+
+    monkeypatch.setattr(public_routes, "utcnow_naive", RenewedDateTime.utcnow)
     response = client.get(f"/api/cards/verify/{old_token}?format=json")
     assert response.status_code == 200, response.text
     assert response.json()["valid"] is False
@@ -293,7 +295,7 @@ def test_deleted_paper_exception_never_rewinds_a_digital_lot(paper_case):
         paper = _import(db, paper_case)
         db.commit()
         before = {identifier: db.get(CardBatch, identifier).next_no for identifier in (paper_case["golden_lot"], paper_case["frutta_lot"])}
-        paper.deleted_at = datetime.utcnow()
+        paper.deleted_at = utcnow_naive()
         db.commit()
         cleanup_deleted_member_traces(db, org_id=paper.org_id, email=paper.email)
         db.commit()
@@ -324,7 +326,7 @@ def test_paper_wallet_uses_separate_existing_member_identity_and_explicit_label(
 
 def test_org_and_super_admin_show_paper_label_without_changing_the_numeric_identifier(paper_case, monkeypatch):
     from app.models import AdminRole, AdminUser
-    from app.routes import org_admin, super_admin
+    from app.routes import org_admin_members, super_admin_members
 
     request = Request({"type": "http", "method": "GET", "path": "/synthetic-members", "scheme": "https",
                        "server": ("qa.example.test", 443), "headers": [], "session": {}})
@@ -334,16 +336,16 @@ def test_org_and_super_admin_show_paper_label_without_changing_the_numeric_ident
                           role=AdminRole.ORG_ADMIN, is_active=True, password_hash="synthetic")
         db.add(admin)
         db.commit()
-        monkeypatch.setattr(org_admin, "_get_current_org_admin", lambda *args: admin)
-        monkeypatch.setattr(super_admin, "_require_super_admin", lambda *args: None)
-        org_profile = org_admin.get_member_detail(request=request, member_id=paper.id, db=db)
-        super_profile = super_admin.super_admin_member_detail(request=request, member_id=paper.id, db=db)
+        monkeypatch.setattr(org_admin_members, "_get_current_org_admin", lambda *args: admin)
+        monkeypatch.setattr(super_admin_members, "_require_super_admin", lambda *args: None)
+        org_profile = org_admin_members.get_member_detail(request=request, member_id=paper.id, db=db)
+        super_profile = super_admin_members.super_admin_member_detail(request=request, member_id=paper.id, db=db)
         for result in (org_profile, super_profile):
             assert result["card_no"] == 28696
             assert result["card_namespace"] == "paper_exception"
             assert result["card_number_label"] == "28696*"
         with pytest.raises(HTTPException) as denied:
-            org_admin.get_member_detail(request=request, member_id=paper_case["other_id"], db=db)
+            org_admin_members.get_member_detail(request=request, member_id=paper_case["other_id"], db=db)
         assert denied.value.status_code == 404
 
 

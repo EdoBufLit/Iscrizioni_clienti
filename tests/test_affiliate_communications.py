@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime, timedelta
 
@@ -43,7 +44,7 @@ def super_login(client):
 def org_login(client, db, admin):
     client.cookies.clear()
     token = uuid.uuid4().hex
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=datetime.utcnow() + timedelta(minutes=15)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     response = client.get(f"/api/org-admin/auth/verify?token={token}", follow_redirects=False)
     assert response.status_code == 302, response.text
@@ -52,7 +53,7 @@ def org_login(client, db, admin):
 def make_org(db, *, active=True, deleted=False, admins=1):
     suffix = uuid.uuid4().hex[:10]
     org = Organization(name=f"Circolari {suffix}", slug=f"circolari-{suffix}",
-                       is_active=active, deleted_at=datetime.utcnow() if deleted else None,
+                       is_active=active, deleted_at=utcnow_naive() if deleted else None,
                        communications_enabled=False)
     db.add(org)
     db.flush()
@@ -248,7 +249,7 @@ def test_preview_and_selected_send_deliver_only_to_active_admins(client, db, dra
     inactive = AdminUser(email=f"inactive-{uuid.uuid4().hex}@example.com", org_id=org.id,
                          role=AdminRole.ORG_ADMIN, is_active=False)
     deleted = AdminUser(email=f"deleted-{uuid.uuid4().hex}@example.com", org_id=org.id,
-                        role=AdminRole.ORG_ADMIN, is_active=True, deleted_at=datetime.utcnow())
+                        role=AdminRole.ORG_ADMIN, is_active=True, deleted_at=utcnow_naive())
     db.add_all([inactive, deleted])
     db.commit()
     super_login(client)

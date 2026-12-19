@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import time
 from datetime import datetime, timedelta
 
@@ -179,7 +180,7 @@ def test_critical_mutation_requires_recent_step_up(client):
             .filter(SuperAdminSession.token_hash == hash_token(raw_session))
             .one()
         )
-        session.mfa_verified_at = datetime.utcnow() - timedelta(minutes=11)
+        session.mfa_verified_at = utcnow_naive() - timedelta(minutes=11)
         db.commit()
     finally:
         db.close()

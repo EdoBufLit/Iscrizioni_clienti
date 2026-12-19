@@ -13,6 +13,7 @@ from app.time_utils import utcnow_naive
 from app.config import settings
 from app.models import EmailTemplate
 from app.services.annual_memberships import as_rome_datetime
+from app.services.system_email_layout import plain_text_to_html
 from app.services.managed_renewal_email import MANAGED_RENEWAL_MARKER, canonical_renewal_preset_html, refresh_untouched_system_renewal_templates
 from app.services.member_membership import resolve_member_valid_until
 from app.services.brand_palette import LOGO_BLUE
@@ -269,18 +270,6 @@ EMAIL_SECTION_KEYS = (
     "signature",
     "final_note",
 )
-
-
-def plain_text_to_html(value: str) -> str:
-    normalized = value.replace("\r\n", "\n")
-    blocks = [block.strip() for block in normalized.split("\n\n")]
-    paragraphs = [block for block in blocks if block]
-    if not paragraphs:
-        return ""
-    return "".join(
-        f"<p>{html.escape(paragraph).replace(chr(10), '<br />')}</p>"
-        for paragraph in paragraphs
-    )
 
 
 def _system_template(
@@ -769,30 +758,9 @@ def build_linked_form_url(*, association: Any = None, linked_form: Any = None) -
     return f"{base_url}/forms/{form_slug}"
 
 
-def decorate_rendered_email(
-    rendered: RenderedTemplateContent,
-    *,
-    association: Any = None,
-    design: dict[str, Any] | None = None,
-    linked_form: Any = None,
-) -> RenderedTemplateContent:
-    resolved_design = normalize_email_design(design)
-    if MANAGED_RENEWAL_MARKER in (rendered.body_html or "") and resolved_design == normalize_email_design(None) and linked_form is None:
-        return rendered
-    accent_color = resolved_design["accent_color"]
-    button_color = resolved_design["button_color"] or accent_color
-    logo_url = "" if resolved_design["hide_logo"] else (resolved_design["logo_url"] or _normalize_text(getattr(association, "logo_url", None)))
-    hero_image_url = resolved_design["hero_image_url"]
-    content_image_url = resolved_design["content_image_url"]
-    hero_kicker = resolved_design["hero_kicker"]
-    hero_title = resolved_design["hero_title"]
-    email_title = hero_title or resolved_design["email_title"]
-    layout_key = resolved_design["layout_key"]
-    font_preset = resolved_design["font_preset"]
-    cta_style = resolved_design["cta_style"]
-    style_preset = str(resolved_design.get("style_preset") or "istituzionale").lower()
-    button_style = str(resolved_design.get("button_style") or "pill").lower()
-    association_name = _normalize_text(getattr(association, "name", None) if association is not None else None) or "ASSONAM"
+def _resolve_email_action(
+    rendered: RenderedTemplateContent, resolved_design: dict[str, Any], association: Any, linked_form: Any
+) -> tuple[str, str]:
     linked_form_url = build_linked_form_url(association=association, linked_form=linked_form)
     cta_kind = resolved_design["cta_kind"]
     raw_cta_url = render_template_string(
@@ -820,6 +788,34 @@ def decorate_rendered_email(
             cta_label = "Apri link"
         elif linked_form is not None:
             cta_label = f"Apri modulo: {getattr(linked_form, 'title', '')}".strip(": ")
+    return cta_url, cta_label
+
+
+def decorate_rendered_email(
+    rendered: RenderedTemplateContent,
+    *,
+    association: Any = None,
+    design: dict[str, Any] | None = None,
+    linked_form: Any = None,
+) -> RenderedTemplateContent:
+    resolved_design = normalize_email_design(design)
+    if MANAGED_RENEWAL_MARKER in (rendered.body_html or "") and resolved_design == normalize_email_design(None) and linked_form is None:
+        return rendered
+    accent_color = resolved_design["accent_color"]
+    button_color = resolved_design["button_color"] or accent_color
+    logo_url = "" if resolved_design["hide_logo"] else (resolved_design["logo_url"] or _normalize_text(getattr(association, "logo_url", None)))
+    hero_image_url = resolved_design["hero_image_url"]
+    content_image_url = resolved_design["content_image_url"]
+    hero_kicker = resolved_design["hero_kicker"]
+    hero_title = resolved_design["hero_title"]
+    email_title = hero_title or resolved_design["email_title"]
+    layout_key = resolved_design["layout_key"]
+    font_preset = resolved_design["font_preset"]
+    cta_style = resolved_design["cta_style"]
+    style_preset = str(resolved_design.get("style_preset") or "istituzionale").lower()
+    button_style = str(resolved_design.get("button_style") or "pill").lower()
+    association_name = _normalize_text(getattr(association, "name", None) if association is not None else None) or "ASSONAM"
+    cta_url, cta_label = _resolve_email_action(rendered, resolved_design, association, linked_form)
     cta_note = resolved_design["cta_note"]
     body_html = rendered.body_html or plain_text_to_html(rendered.body_text or "")
     body_text = rendered.body_text or html_to_plain_text(rendered.body_html or "")

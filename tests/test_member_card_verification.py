@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from io import BytesIO
 
@@ -19,7 +20,7 @@ def db():
 
 
 def _ensure_active_member(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = db.query(Organization).filter_by(slug="card-verify-org").first()
     if not org:
         org = Organization(name="Card Verify Org", slug="card-verify-org", is_active=True)
@@ -85,7 +86,7 @@ def test_member_card_verification_payload_and_endpoint(client, db):
 
     assert me_data["card_no"] == 9876
     assert me_data["card"]["number"] == 9876
-    assert me_data["card"]["year"] == datetime.utcnow().year
+    assert me_data["card"]["year"] == utcnow_naive().year
     assert me_data["card"]["status"] == "attiva"
     assert me_data["card"]["verification_url"]
 
@@ -97,7 +98,7 @@ def test_member_card_verification_payload_and_endpoint(client, db):
     verify_data = verify_res.json()
     assert verify_data["valid"] is True
     assert verify_data["card"]["number"] == 9876
-    assert verify_data["card"]["year"] == datetime.utcnow().year
+    assert verify_data["card"]["year"] == utcnow_naive().year
     assert verify_data["card"]["status"] == "attiva"
     assert verify_data["organization"]["name"] in {
         org.name,
@@ -209,8 +210,8 @@ def test_annual_history_cannot_override_expired_temporary_conversion(client, db)
     term = sync_annual_membership_term(db, member, source="verification-regression")
     assert term is not None
     member.membership_type = "temporary"
-    member.valid_from = datetime.utcnow() - timedelta(hours=4)
-    member.valid_until = datetime.utcnow() - timedelta(hours=1)
+    member.valid_from = utcnow_naive() - timedelta(hours=4)
+    member.valid_until = utcnow_naive() - timedelta(hours=1)
     db.commit()
     token = build_card_verification_token(
         member_id=member.id,
@@ -297,9 +298,9 @@ def test_member_card_download_page_and_wallet_authorization(client, db):
 
 def test_temporary_member_card_verification_exposes_real_expiry_and_type(client, db):
     org, member = _ensure_active_member(db)
-    valid_until = datetime.utcnow().replace(microsecond=0) + timedelta(hours=6)
+    valid_until = utcnow_naive().replace(microsecond=0) + timedelta(hours=6)
     member.membership_type = "temporary"
-    member.valid_from = datetime.utcnow().replace(microsecond=0)
+    member.valid_from = utcnow_naive().replace(microsecond=0)
     member.valid_until = valid_until
     db.commit()
     db.refresh(member)

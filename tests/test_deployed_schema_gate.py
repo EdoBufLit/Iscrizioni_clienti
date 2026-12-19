@@ -36,6 +36,26 @@ def test_code_has_exactly_one_alembic_head():
     assert isinstance(head, str)
 
 
+def test_manual_boolean_revision_preserves_sqlite_default(tmp_path, monkeypatch):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
+    revision = scripts.get_revision("20261207_01_manual_bool").module
+    engine = _isolated_engine(tmp_path, "20261206_01_comm_drafts")
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE TABLE members (id INTEGER PRIMARY KEY, is_manual BOOLEAN NOT NULL DEFAULT 0)")
+            conn.exec_driver_sql("INSERT INTO members (is_manual) VALUES (1)")
+            monkeypatch.setattr(revision, "op", Operations(MigrationContext.configure(conn)))
+            for step in (revision.upgrade, revision.downgrade):
+                step()
+                conn.exec_driver_sql("INSERT INTO members DEFAULT VALUES")
+            assert conn.exec_driver_sql("SELECT is_manual FROM members ORDER BY id").scalars().all() == [1, 0, 0]
+    finally:
+        engine.dispose()
+
+
 def test_revision_ids_fit_postgresql_alembic_version_column():
     root = Path(__file__).resolve().parents[1]
     scripts = ScriptDirectory.from_config(Config(str(root / "alembic.ini")))

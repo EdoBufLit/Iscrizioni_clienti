@@ -21,11 +21,27 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import audit
 from app.config import settings
-from app.models import AdminRole, AdminUser, AnnualMembershipTerm, EmailOutbox, Member, MemberNotification, MemberNotificationType, MemberStatus, Organization, Token, TokenType
+from app.models import (
+    AdminRole,
+    AdminUser,
+    AnnualMembershipTerm,
+    EmailOutbox,
+    Member,
+    MemberNotification,
+    MemberNotificationType,
+    MemberStatus,
+    Organization,
+    Token,
+    TokenType,
+)
 from app.models_member_bulk import MemberBulkItem, MemberBulkRequest, MemberBulkRun
 from app.services.annual_memberships import as_rome_datetime
 from app.services.email_outbox import build_email_payload, enqueue_email
 from app.services.email_sender import build_sender_payload
+from app.services.member_access_email import build_member_access_email_html
+from app.services.member_action_lock import (
+    acquire_sqlite_member_action_lock,
+)
 from app.services.member_activity import is_member_active
 from app.services.member_filters import build_org_member_query
 from app.services.member_search import iter_member_search_ids, normalize_member_search
@@ -33,8 +49,6 @@ from app.services.member_sessions import issue_member_auth_token
 from app.services.org_admin_sessions import resolve_org_admin_session
 from app.services.quote_reminders import quote_reminder_unavailable_reason, require_quote_reminder_available
 from app.services.system_email_layout import build_system_email_html
-from app.services.member_access_email import build_member_access_email_html
-
 
 logger = logging.getLogger(__name__)
 MAX_SELECTION = 10_000
@@ -53,20 +67,6 @@ def _now(value: datetime | None = None) -> datetime:
 
 def _iso(value: datetime | None) -> str | None:
     return _now(value).isoformat() if value is not None else None
-
-
-def acquire_sqlite_member_action_lock(db: Session) -> None:
-    """SQLite ignores FOR UPDATE: take its writer lock before reading throttle.
-
-    This also serializes the legacy single-member access endpoint against a
-    bulk run across processes. PostgreSQL uses the narrower run/member locks.
-    """
-    if db.get_bind().dialect.name != "sqlite":
-        return
-    connection = db.connection()
-    connection.exec_driver_sql("PRAGMA busy_timeout = 5000")
-    if not connection.connection.driver_connection.in_transaction:
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def _actor(db: Session, admin: AdminUser) -> AdminUser:

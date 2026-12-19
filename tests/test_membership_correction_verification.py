@@ -1,4 +1,5 @@
 """Existing signed QR identities follow a corrected current annual card."""
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from decimal import Decimal
 import uuid
@@ -15,7 +16,7 @@ from app.services.member_membership_correction import correct_temporary_membersh
 @pytest.fixture
 def qr_case():
     with SessionLocal() as db:
-        now = datetime.utcnow()
+        now = utcnow_naive()
         suffix = uuid.uuid4().hex
         org = Organization(name="QR correction", slug="qr-correction-" + suffix, is_active=True)
         db.add(org)

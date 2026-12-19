@@ -1,5 +1,6 @@
 """Consolidate personal logins after explicit verification of the login mailbox."""
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from hashlib import sha256
 
@@ -108,7 +109,7 @@ def consume_and_consolidate_member_login(
             Token.purpose.in_(AUTH_PURPOSES),
             Token.used_at.is_(None),
         )
-        .values(used_at=datetime.utcnow())
+        .values(used_at=utcnow_naive())
         .execution_options(synchronize_session=False)
     )
     db.flush()

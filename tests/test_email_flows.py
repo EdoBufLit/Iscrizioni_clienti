@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from html import unescape
 from sqlalchemy import func
@@ -67,8 +68,8 @@ def test_member_magic_link_flow(client, drain_email_outbox, caplog):
                 fiscal_code="CF123",
                 status=MemberStatus.ACTIVE,
                 card_no=next_card,
-                card_year=datetime.utcnow().year,
-                joined_at=datetime.utcnow(),
+                card_year=utcnow_naive().year,
+                joined_at=utcnow_naive(),
                 signup_ip="127.0.0.1",
                 signup_user_agent="pytest",
             )
@@ -79,7 +80,7 @@ def test_member_magic_link_flow(client, drain_email_outbox, caplog):
             member.last_name = "Member"
             member.status = MemberStatus.ACTIVE
             member.card_no = member.card_no or next_card
-            member.card_year = datetime.utcnow().year
+            member.card_year = utcnow_naive().year
             member.deleted_at = None
         member.password_hash = get_password_hash("ValidPassword123!")
         db.commit()
@@ -178,8 +179,8 @@ def test_member_password_reset_flow_is_one_time_and_non_enumerating(
             fiscal_code=f"RST{uuid.uuid4().hex[:8]}",
             status=MemberStatus.ACTIVE,
             card_no=int(max_card) + 1,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
             password_hash=get_password_hash("old-password"),
             signup_ip="127.0.0.1",
             signup_user_agent="pytest",
@@ -275,8 +276,8 @@ def test_member_password_reset_expired_token_fails(client):
             email=f"expired.reset.{uuid.uuid4().hex[:8]}@example.com",
             status=MemberStatus.ACTIVE,
             card_no=(db.query(func.max(Member.card_no)).filter(Member.org_id == org.id).scalar() or 4699) + 1,
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
             password_hash=get_password_hash("old-password"),
             signup_ip="127.0.0.1",
             signup_user_agent="pytest",
@@ -289,7 +290,7 @@ def test_member_password_reset_expired_token_fails(client):
                 purpose=TokenType.PASSWORD_RESET,
                 token_hash=hash_token(token_str),
                 auth_version=member.auth_version,
-                expires_at=datetime.utcnow() - timedelta(minutes=1),
+                expires_at=utcnow_naive() - timedelta(minutes=1),
             )
         )
         db.commit()
@@ -481,7 +482,7 @@ def test_org_admin_expired_persistent_session_does_not_authenticate(
             .first()
         )
         assert session is not None
-        session.expires_at = datetime.utcnow() - timedelta(minutes=1)
+        session.expires_at = utcnow_naive() - timedelta(minutes=1)
         db.commit()
     finally:
         db.close()

@@ -1,5 +1,6 @@
 """Post-login deep links preserve the inbox destination without external redirects."""
 
+from app.time_utils import utcnow_naive
 import re
 import time
 import uuid
@@ -40,7 +41,7 @@ def admin_login():
         db.add(admin)
         db.flush()
         db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw_token),
-                             expires_at=datetime.utcnow() + timedelta(minutes=10)))
+                             expires_at=utcnow_naive() + timedelta(minutes=10)))
         db.commit()
         return admin.id, admin.email, raw_token
 
@@ -115,7 +116,7 @@ def test_email_code_returns_validated_destination(client, admin_login, next_path
     with SessionLocal() as db:
         db.add(OrgAdminToken(admin_id=admin_id,
                             token_hash=hash_token(_org_admin_login_code_token(email, "123456")),
-                            expires_at=datetime.utcnow() + timedelta(minutes=10)))
+                            expires_at=utcnow_naive() + timedelta(minutes=10)))
         db.commit()
     verified = client.post("/api/org-admin/auth/verify-code", data={"email": email, "code": "123456", "next": next_path})
     assert verified.status_code == 200, verified.text
@@ -129,7 +130,7 @@ def test_mfa_completes_login_with_validated_destination(client, admin_login, nex
     secret = "JBSWY3DPEHPK3PXP"
     with SessionLocal() as db:
         db.add(AdminMfaFactor(admin_id=admin_id, status="active", secret_encrypted=encrypt_totp_secret(secret),
-                              activated_at=datetime.utcnow()))
+                              activated_at=utcnow_naive()))
         db.commit()
     first = client.get("/api/org-admin/auth/verify", params={"token": token, "next": next_path}, follow_redirects=False)
     assert first.status_code == 200, first.text

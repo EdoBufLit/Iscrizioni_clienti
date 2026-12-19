@@ -4,8 +4,8 @@ No function in this module groups people by email, name, or fiscal code.
 Callers own the transaction. Account locks precede membership locks.
 """
 
-from datetime import datetime
 from collections.abc import Callable
+from datetime import datetime
 
 from fastapi import HTTPException
 from sqlalchemy import update
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Member, MemberAccount, Token, TokenType
 from app.security import verify_password
-
+from app.time_utils import utcnow_naive
 
 AUTH_PURPOSES = (TokenType.LOGIN_MAGIC_LINK, TokenType.PASSWORD_RESET, TokenType.REGISTRATION_CONTINUATION)
 
@@ -22,7 +22,7 @@ def _sqlite_writer_lock(db: Session) -> None:
     # SQLite ignores FOR UPDATE. Use the same process-safe writer lock as the
     # existing member operations before inspecting ownership or credentials.
     if db.get_bind().dialect.name == "sqlite":
-        from app.services.member_bulk import acquire_sqlite_member_action_lock
+        from app.services.member_action_lock import acquire_sqlite_member_action_lock
         acquire_sqlite_member_action_lock(db)
 
 
@@ -125,12 +125,12 @@ def link_member_to_account(db: Session, *, account: MemberAccount, member: Membe
     target.account_id = account_id
     target.password_hash = account.password_hash
     target.auth_version += 1
-    db.execute(update(Token).where(Token.member_id == target.id, Token.purpose.in_(AUTH_PURPOSES), Token.used_at.is_(None)).values(used_at=datetime.utcnow()))
+    db.execute(update(Token).where(Token.member_id == target.id, Token.purpose.in_(AUTH_PURPOSES), Token.used_at.is_(None)).values(used_at=utcnow_naive()))
     db.flush()
     source_ids = [identifier for (identifier,) in db.query(Member.id).filter(Member.account_id == account_id).order_by(Member.id).with_for_update().all()]
     account.auth_version += 1
     db.execute(update(Member).where(Member.id.in_(source_ids)).values(auth_version=Member.auth_version + 1).execution_options(synchronize_session=False))
-    db.execute(update(Token).where(Token.member_id.in_(source_ids), Token.purpose.in_(AUTH_PURPOSES), Token.used_at.is_(None)).values(used_at=datetime.utcnow()).execution_options(synchronize_session=False))
+    db.execute(update(Token).where(Token.member_id.in_(source_ids), Token.purpose.in_(AUTH_PURPOSES), Token.used_at.is_(None)).values(used_at=utcnow_naive()).execution_options(synchronize_session=False))
     db.flush()
     db.expire_all()
     db.expire(target, ["account"])

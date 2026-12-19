@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 import uuid
 
@@ -16,7 +17,7 @@ def db():
 
 
 def test_get_remaining_cards_by_org_returns_remaining_per_association(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org_with_cards = Organization(
         name="Bulk Cards Org",
         slug=f"bulk-cards-{uuid.uuid4().hex[:6]}",
@@ -59,7 +60,7 @@ def test_get_remaining_cards_by_org_returns_remaining_per_association(db):
     remaining = get_remaining_cards_by_org(
         db,
         [org_with_cards.id, org_without_cards.id],
-        now=datetime.utcnow(),
+        now=utcnow_naive(),
     )
 
     assert remaining[org_with_cards.id] == 9

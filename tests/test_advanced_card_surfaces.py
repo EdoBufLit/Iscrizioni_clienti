@@ -1,4 +1,5 @@
 """An issued card's year must agree across actual delivery and display paths."""
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -42,7 +43,7 @@ def issued_cards(client):
             member = Member(org_id=org.id, first_name="Synthetic", last_name="Advanced" if advanced else "Existing",
                 email=f"surface-{advanced}-{suffix}@example.test", password_hash=get_password_hash("SurfaceTest123!"),
                 status="active", membership_type="annual", card_no=allocation.card_no, card_year=allocation.year,
-                batch_id=allocation.batch_id, joined_at=datetime.utcnow(), valid_from=datetime.utcnow(),
+                batch_id=allocation.batch_id, joined_at=utcnow_naive(), valid_from=utcnow_naive(),
                 card_is_paid=True, card_payment_status="manual_completed", payment_status="manual_completed")
             db.add(member)
             db.flush()

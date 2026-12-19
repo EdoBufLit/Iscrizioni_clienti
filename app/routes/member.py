@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from fastapi import APIRouter, Depends, HTTPException, Request, Form, status, UploadFile, File
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.concurrency import run_in_threadpool
@@ -245,7 +246,7 @@ def get_current_member(request: Request, db: Session):
     member = resolve_member_session(request, db)
     if not member:
         return None
-    if not is_member_active(member, now=datetime.utcnow()):
+    if not is_member_active(member, now=utcnow_naive()):
         return None
 
     return member
@@ -664,7 +665,7 @@ def cancel_member_contact_change(
     if not change_request:
         raise HTTPException(status_code=404, detail="Richiesta non trovata")
     change_request.status = "cancelled"
-    change_request.cancelled_at = datetime.utcnow()
+    change_request.cancelled_at = utcnow_naive()
     change_request.new_value_encrypted = encrypt_contact_value("")
     change_request.authorization_token_hash = None
     db.commit()
@@ -680,7 +681,7 @@ def authorize_member_email_change(
     """Authorize an email change from the member's current mailbox."""
 
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
-    now = datetime.utcnow()
+    now = utcnow_naive()
     token_digest = hash_token(payload.token)
     change_request = (
         db.query(MemberContactChange)
@@ -737,7 +738,7 @@ def confirm_member_contact_change(
     db: Session = Depends(get_db),
 ):
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
-    now = datetime.utcnow()
+    now = utcnow_naive()
     token_digest = hash_token(payload.token)
     change_request = (
         db.query(MemberContactChange)
@@ -1141,7 +1142,7 @@ def api_auth_login(request: Request, email: str = Form(...), password: str = For
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
 
     email_norm = email.strip().lower()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     if password:
         lock_member_login_email(db, email_norm)
     matching_members = (
@@ -1198,7 +1199,7 @@ def api_auth_password_reset_request(
     enforce_auth_rate_limit(db, client_ip=get_client_ip(request))
 
     email_norm = email.strip().lower()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     matching_members = (
         db.query(Member)
         .outerjoin(MemberAccount, Member.account_id == MemberAccount.id)
@@ -1234,7 +1235,7 @@ def api_auth_password_reset_confirm(
     if new_password != confirm_password:
         raise HTTPException(status_code=400, detail="Le password non coincidono.")
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member = consume_member_auth_token(
         db, raw_token=token, purpose=TokenType.PASSWORD_RESET, now=now
     )
@@ -1303,7 +1304,7 @@ def api_auth_register(
         .first()
     )
     if existing:
-        now = datetime.utcnow()
+        now = utcnow_naive()
         continuation = _peek_registration_continuation(
             request,
             member_id=existing.id,
@@ -1449,7 +1450,7 @@ def api_auth_me(request: Request, db: Session = Depends(get_db)):
     if member.card_no is not None and member.card_year is None:
         # Preserve the existing selected-card legacy backfill: without the
         # persisted year the public verifier cannot match its generated QR.
-        member.card_year = member.joined_at.year if member.joined_at else datetime.utcnow().year
+        member.card_year = member.joined_at.year if member.joined_at else utcnow_naive().year
         db.commit()
 
     result = _serialize_member_profile(request, member)
@@ -1659,7 +1660,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
 
     if member.card_no is not None and card_year is None:
         # A display fallback must not rewrite historical cards during listing.
-        card_year = member.joined_at.year if member.joined_at else datetime.utcnow().year
+        card_year = member.joined_at.year if member.joined_at else utcnow_naive().year
 
     backend_base = settings.BASE_URL.rstrip("/") if settings.BASE_URL else str(request.base_url).rstrip("/")
     verification_url = None
@@ -1675,7 +1676,7 @@ def _serialize_member_profile(request: Request, member: Member) -> dict:
 
     card_status = (
         "attiva"
-        if org and org.is_active and org.deleted_at is None and is_card_active(member, now=datetime.utcnow())
+        if org and org.is_active and org.deleted_at is None and is_card_active(member, now=utcnow_naive())
         else "non_attiva"
     )
     organization_club_display_name = resolve_club_display_name(org) if org else None

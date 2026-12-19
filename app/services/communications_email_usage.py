@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import html
 from datetime import date, datetime
 from decimal import Decimal
@@ -45,12 +46,12 @@ def _next_month_start(value: datetime) -> datetime:
 
 
 def current_month_bounds(now: datetime | None = None) -> tuple[datetime, datetime]:
-    start = _month_start(now or datetime.utcnow())
+    start = _month_start(now or utcnow_naive())
     return start, _next_month_start(start)
 
 
 def previous_month_bounds(now: datetime | None = None) -> tuple[datetime, datetime]:
-    current_start = _month_start(now or datetime.utcnow())
+    current_start = _month_start(now or utcnow_naive())
     if current_start.month == 1:
         previous_start = datetime(current_start.year - 1, 12, 1)
     else:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 import uuid
@@ -59,7 +60,7 @@ def _login_org_admin(client, db, *, org_id: int, suffix: str) -> AdminUser:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -78,7 +79,7 @@ def _temporary_member(
     suffix: str,
     active: bool = True,
 ) -> Member:
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member = Member(
         org_id=organization.id,
         first_name="Tizio",
@@ -349,7 +350,7 @@ def test_revoked_expired_and_cross_origin_station_credentials_are_rejected(
         .filter_by(id=new_station["station"]["id"])
         .one()
     )
-    new_station_row.pairing_expires_at = datetime.utcnow() - timedelta(seconds=1)
+    new_station_row.pairing_expires_at = utcnow_naive() - timedelta(seconds=1)
     db.commit()
     client.cookies.clear()
     expired = client.get(

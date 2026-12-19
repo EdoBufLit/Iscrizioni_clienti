@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import hashlib
 import hmac
 import os
@@ -224,7 +225,7 @@ def backfill_legacy_accounting_documents(db: Session) -> int:
         key = (legacy_document.id, assignment.association_id)
         if key in existing_pairs:
             continue
-        created_at = legacy_document.created_at or datetime.utcnow()
+        created_at = legacy_document.created_at or utcnow_naive()
         db.add(
             AccountingDocument(
                 org_id=assignment.association_id,
@@ -273,7 +274,7 @@ async def save_accounting_upload_file(upload_file: UploadFile) -> tuple[str, int
         safe_filename = f"document{file_ext or '.bin'}"
 
     sub_directory = os.path.join(
-        "accounting-documents", datetime.utcnow().strftime("%Y/%m")
+        "accounting-documents", utcnow_naive().strftime("%Y/%m")
     )
     target_dir = os.path.join(settings.UPLOAD_DIR, sub_directory)
     os.makedirs(target_dir, exist_ok=True)
@@ -322,7 +323,7 @@ def create_accounting_share_link(
             status_code=403,
             detail="La condivisione non ? abilitata per questo documento.",
         )
-    if expires_at is not None and expires_at <= datetime.utcnow():
+    if expires_at is not None and expires_at <= utcnow_naive():
         raise HTTPException(
             status_code=422,
             detail="La scadenza deve essere futura.",
@@ -390,7 +391,7 @@ def resolve_accounting_share_link(
         raise HTTPException(status_code=404, detail="Link di condivisione non trovato.")
     if link.revoked_at is not None:
         raise HTTPException(status_code=410, detail="Link di condivisione revocato.")
-    if link.expires_at is not None and link.expires_at <= datetime.utcnow():
+    if link.expires_at is not None and link.expires_at <= utcnow_naive():
         raise HTTPException(status_code=410, detail="Link di condivisione scaduto.")
     if not bool(link.document.is_share_enabled):
         raise HTTPException(status_code=410, detail="Condivisione non piè disponibile.")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import re
 import uuid
 from datetime import datetime, timedelta
@@ -60,7 +61,7 @@ def _new_member_document_fixture(db, *, status: MemberStatus):
         fiscal_code="RSSMRA80A01H501U",
         status=status,
         card_no=700000 + int(suffix[:4], 16),
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
     )
     db.add_all([admin, member])
     db.flush()
@@ -85,7 +86,7 @@ def _new_member_document_fixture(db, *, status: MemberStatus):
         sha256="b" * 64,
         status=DocStatus.REJECTED.value,
         rejection_note="Secondo documento",
-        reviewed_at=datetime.utcnow(),
+        reviewed_at=utcnow_naive(),
     )
     db.add_all([document, other_document])
     db.commit()
@@ -98,7 +99,7 @@ def _login_org_admin(client, db, admin: AdminUser) -> None:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -264,7 +265,7 @@ def test_rejection_remains_successful_when_correction_email_queue_fails(
         raise RuntimeError("outbox unavailable")
 
     monkeypatch.setattr(
-        "app.routes.org_admin.enqueue_document_rejection_email",
+        "app.routes.org_admin_documents.enqueue_document_rejection_email",
         fail_enqueue,
     )
     response = client.post(
@@ -299,7 +300,7 @@ def test_two_document_correction_links_do_not_overwrite_each_other(
     )
     first_document.status = DocStatus.REJECTED.value
     first_document.rejection_note = "Prima correzione"
-    first_document.reviewed_at = datetime.utcnow()
+    first_document.reviewed_at = utcnow_naive()
     db.commit()
 
     first_token = create_document_correction_token(first_document)
@@ -339,7 +340,7 @@ def test_existing_active_member_resubmit_flow_remains_available(
     )
     document.status = DocStatus.REJECTED.value
     document.rejection_note = "Da sostituire"
-    document.reviewed_at = datetime.utcnow()
+    document.reviewed_at = utcnow_naive()
     raw_login_token = f"member-doc-{uuid.uuid4().hex}"
     db.add(
         Token(
@@ -347,7 +348,7 @@ def test_existing_active_member_resubmit_flow_remains_available(
             purpose=TokenType.LOGIN_MAGIC_LINK,
             token_hash=hash_token(raw_login_token),
             auth_version=member.auth_version,
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()

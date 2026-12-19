@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import base64
 import hashlib
 import re
@@ -74,7 +75,7 @@ def mask_contact_value(field: str, value: str) -> str:
 def expire_stale_requests(db: Session, *, member_id: int | None = None) -> int:
     query = db.query(MemberContactChange).filter(
         MemberContactChange.status == "pending",
-        MemberContactChange.expires_at <= datetime.utcnow(),
+        MemberContactChange.expires_at <= utcnow_naive(),
     )
     if member_id is not None:
         query = query.filter(MemberContactChange.member_id == member_id)
@@ -127,7 +128,7 @@ def create_contact_change(
         ):
             raise ValueError("Questo indirizzo email è già associato a un account")
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     expire_stale_requests(db, member_id=member.id)
     db.query(MemberContactChange).filter(
         MemberContactChange.member_id == member.id,
@@ -173,9 +174,9 @@ def rotate_contact_change_token(
         hash_token(raw_authorization_token) if raw_authorization_token else None
     )
     request.authorized_at = None
-    request.expires_at = datetime.utcnow() + CONTACT_CHANGE_TTL
+    request.expires_at = utcnow_naive() + CONTACT_CHANGE_TTL
     request.status = "pending"
-    request.updated_at = datetime.utcnow()
+    request.updated_at = utcnow_naive()
     return raw_token, raw_authorization_token
 
 

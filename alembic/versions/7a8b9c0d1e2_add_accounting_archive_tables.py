@@ -7,6 +7,7 @@ Create Date: 2026-03-11 12:20:00.000000
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 from alembic import op
@@ -344,7 +345,7 @@ def _create_tables_if_missing(bind) -> None:
 def _seed_defaults(session: Session) -> tuple[int, int]:
     folders_created = 0
     categories_created = 0
-    now = datetime.utcnow()
+    now = utcnow_naive()
 
     folder = session.execute(
         sa.select(ACCOUNTING_FOLDERS.c.id).where(
@@ -442,7 +443,7 @@ def _backfill_legacy_documents(session: Session) -> int:
     ).all()
 
     created = 0
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for row in legacy_rows:
         key = (row.id, row.association_id)
         if key in existing_pairs:

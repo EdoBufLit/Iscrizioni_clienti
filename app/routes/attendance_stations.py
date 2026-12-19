@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -165,7 +166,7 @@ def _resolve_station(
     if not raw_credential:
         return None
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     station = (
         db.query(AttendanceStation)
         .join(Organization, Organization.id == AttendanceStation.org_id)
@@ -223,7 +224,7 @@ def create_attendance_station(
             detail="Inserisci un nome per la postazione",
         )
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     station = AttendanceStation(
         org_id=admin.org_id,
         name=name,
@@ -284,7 +285,7 @@ def renew_attendance_station_pairing(
             detail="La postazione è stata revocata",
         )
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     station.credential_hash = None
     station.paired_at = None
     station.last_used_at = None
@@ -338,7 +339,7 @@ def revoke_attendance_station(
         org_id=admin.org_id,
     )
     if station.revoked_at is None:
-        station.revoked_at = datetime.utcnow()
+        station.revoked_at = utcnow_naive()
         station.credential_hash = None
         station.pairing_token_hash = None
         station.pairing_expires_at = None
@@ -376,7 +377,7 @@ def pair_attendance_station(
         window_seconds=600,
         max_requests=30,
     )
-    now = datetime.utcnow()
+    now = utcnow_naive()
     station = (
         db.query(AttendanceStation)
         .join(Organization, Organization.id == AttendanceStation.org_id)
@@ -485,7 +486,7 @@ def check_in_from_attendance_station(
         source="qr_station",
         scanner_station_id=station.id,
     )
-    station.last_used_at = datetime.utcnow()
+    station.last_used_at = utcnow_naive()
     db.commit()
 
     if result.created:

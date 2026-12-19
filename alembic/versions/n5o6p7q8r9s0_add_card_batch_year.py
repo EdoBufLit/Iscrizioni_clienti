@@ -5,6 +5,7 @@ Revises: m4n5o6p7q8r9
 Create Date: 2026-02-21 10:30:00.000000
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from typing import Sequence, Union
 
@@ -48,7 +49,7 @@ def upgrade() -> None:
         with op.batch_alter_table(_TABLE) as batch_op:
             batch_op.add_column(sa.Column(_YEAR_COLUMN, sa.Integer(), nullable=True))
 
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     bind = op.get_bind()
     bind.execute(
         sa.text(

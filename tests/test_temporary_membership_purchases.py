@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta, timezone, date
 from decimal import Decimal
 from unittest.mock import patch
@@ -100,17 +101,17 @@ def test_second_temporary_uses_new_number_and_old_qr_remains_expired(memory_db):
     db = memory_db
     org, member, admin, batch = setup(db)
     first = create_or_resume(db, member=member, method="bonifico", request=request())
-    confirm_manual(db, purchase=first, admin_id=admin.id, paid_at=datetime.utcnow(), notes=None)
+    confirm_manual(db, purchase=first, admin_id=admin.id, paid_at=utcnow_naive(), notes=None)
     db.commit()
     token = build_card_verification_token(member.id, org.id, first.card_no, first.card_year)
-    first.valid_until = member.valid_until = datetime.utcnow() - timedelta(hours=1)
+    first.valid_until = member.valid_until = utcnow_naive() - timedelta(hours=1)
     db.commit()
     second = create_or_resume(db, member=member, method="contanti", request=request())
-    confirm_manual(db, purchase=second, admin_id=admin.id, paid_at=datetime.utcnow(), notes=None)
+    confirm_manual(db, purchase=second, admin_id=admin.id, paid_at=utcnow_naive(), notes=None)
     db.commit()
     assert second.card_no == 101
     assert db.query(Member).count() == 1
-    _, snapshot, reason = resolve_card_verification_membership(db, payload=parse_card_verification_token(token), checked_at=datetime.utcnow())
+    _, snapshot, reason = resolve_card_verification_membership(db, payload=parse_card_verification_token(token), checked_at=utcnow_naive())
     assert snapshot.id == first.id
     assert reason == "expired"
     assert card_batch_availability(db, [batch])[batch.id].assigned == 2
@@ -122,12 +123,12 @@ def test_eligibility_blocks_active_pending_and_cross_annual_purchase(memory_db):
     member.status = MemberStatus.PENDING_DOCS
     assert not offer(db, member)["eligible"]
     member.status = MemberStatus.ACTIVE
-    member.card_year = datetime.utcnow().year
+    member.card_year = utcnow_naive().year
     assert not offer(db, member)["eligible"]
     member.status = MemberStatus.EXPIRED
     member.card_year -= 1
     db.add(AnnualMembershipTerm(member_id=member.id, org_id=org.id, membership_year=member.card_year + 1,
-                               starts_on=date.today(), valid_through=date(datetime.utcnow().year + 1, 1, 1),
+                               starts_on=date.today(), valid_through=date(utcnow_naive().year + 1, 1, 1),
                                status="payment_pending", source="renewal"))
     db.flush()
     assert not offer(db, member)["eligible"]
@@ -201,7 +202,7 @@ def test_manual_create_queues_onboarding_then_defers_activation_and_deduplicates
     org, existing, admin, batch = setup(db)
     body = CreateMemberBody(first_name="Nuovo", last_name="Socio", email="new@example.com",
                             membership_type="temporary", send_access_email=True)
-    with patch("app.routes.org_admin._get_current_org_admin", return_value=admin):
+    with patch("app.routes.org_admin_members._get_current_org_admin", return_value=admin):
         response = create_org_member(request(), body, db)
         assert response["email_status"] == response["registration_email_status"] == "queued"
         new = db.get(Member, response["id"])
@@ -210,7 +211,7 @@ def test_manual_create_queues_onboarding_then_defers_activation_and_deduplicates
         db.refresh(new)
         assert not new.access_email_requested
         assert new.valid_until - new.valid_from == timedelta(hours=4)
-        assert new.valid_from > datetime.utcnow() - timedelta(seconds=15)
+        assert new.valid_from > utcnow_naive() - timedelta(seconds=15)
         member_decision(request(), new.id, MemberDecisionBody(decision="approve"), db)
     assert db.query(EmailOutbox).filter(EmailOutbox.to_email == "new@example.com").count() == 2
     assert db.query(EmailOutbox).filter(EmailOutbox.email_type == "member_card_ready").count() == 1
@@ -219,11 +220,11 @@ def test_manual_create_queues_onboarding_then_defers_activation_and_deduplicates
 def test_manual_initial_payment_date_and_retry_keep_ledgers_equal(memory_db):
     db = memory_db
     org, member, admin, batch = setup(db)
-    member.card_year = datetime.utcnow().year
+    member.card_year = utcnow_naive().year
     member.status = MemberStatus.ACTIVE
     db.commit()
     body = ManualPaymentBody(amount=35, method="contanti", paid_at=date(2026, 1, 5))
-    with patch("app.routes.org_admin._get_current_org_admin", return_value=admin):
+    with patch("app.routes.org_admin_members._get_current_org_admin", return_value=admin):
         first = create_manual_payment(request(), member.id, body, db)
         second = create_manual_payment(request(), member.id, body, db)
     assert first["payment"]["id"] == second["payment"]["id"]
@@ -261,7 +262,7 @@ def test_online_cancel_requires_authoritative_unpayable_checkout(memory_db, monk
     db.commit()
     monkeypatch.setattr("app.services.membership_payments.create_sumup_hosted_checkout",
                         lambda **kw: {"id": "cancel-checkout", "hosted_checkout_url": "https://example.test/checkout"})
-    monkeypatch.setattr("app.services.membership_payments.verify_sumup_checkout",
+    monkeypatch.setattr("app.services.sumup_gateway.verify_sumup_checkout",
                         lambda *args: {"id": "cancel-checkout", "status": "PENDING"})
     order = create_or_resume(db, member=member, method="sumup", request=request())
     db.commit()
@@ -270,7 +271,7 @@ def test_online_cancel_requires_authoritative_unpayable_checkout(memory_db, monk
     assert failure.value.status_code == 409
     db.rollback()
     assert order.status == "payment_pending"
-    monkeypatch.setattr("app.services.membership_payments.verify_sumup_checkout",
+    monkeypatch.setattr("app.services.sumup_gateway.verify_sumup_checkout",
                         lambda *args: {"id": "cancel-checkout", "status": "EXPIRED", "transactions": []})
     payment = db.query(MembershipPayment).one()
     payment.reservation_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
@@ -291,14 +292,14 @@ def test_api_account_expiry_and_owner_scoping(memory_db, monkeypatch):
     db = memory_db
     org, member, admin, batch = setup(db)
     member.membership_type = "temporary"
-    member.valid_until = datetime.utcnow() - timedelta(days=1)
+    member.valid_until = utcnow_naive() - timedelta(days=1)
     member.password_hash = get_password_hash("Synthetic123!")
     other_org = Organization(name="Other club", slug="other-purchase-club", is_active=True)
     db.add(other_org)
     db.flush()
     other = Member(org_id=other_org.id, email="other@example.com", first_name="Other", last_name="Member",
                    status=MemberStatus.EXPIRED, membership_type="temporary", card_no=2,
-                   card_year=datetime.utcnow().year, valid_until=datetime.utcnow() - timedelta(days=1),
+                   card_year=utcnow_naive().year, valid_until=utcnow_naive() - timedelta(days=1),
                    password_hash=get_password_hash("Synthetic123!"))
     db.add(other)
     db.commit()
@@ -333,7 +334,7 @@ def test_deferred_access_outbox_drains_once_to_requested_recipient(memory_db, mo
     from app.services import email_outbox
     db = memory_db
     org, member, admin, batch = setup(db)
-    with patch("app.routes.org_admin._get_current_org_admin", return_value=admin):
+    with patch("app.routes.org_admin_members._get_current_org_admin", return_value=admin):
         result = create_org_member(request(), CreateMemberBody(first_name="Deferred", last_name="Access",
                                   email="deferred@example.com", send_access_email=True), db)
         member_decision(request(), result["id"], MemberDecisionBody(decision="approve"), db)

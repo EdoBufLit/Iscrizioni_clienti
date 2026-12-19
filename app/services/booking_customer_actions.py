@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import html
 import secrets
 from datetime import datetime, timedelta
@@ -38,7 +39,7 @@ def create_booking_action_links(db: Session, *, booking: Booking) -> dict[str, s
     if not base:
         base = ""
     result: dict[str, str] = {}
-    expires_at = datetime.utcnow() + timedelta(hours=BOOKING_ACTION_TOKEN_HOURS)
+    expires_at = utcnow_naive() + timedelta(hours=BOOKING_ACTION_TOKEN_HOURS)
     for action in (BOOKING_ACTION_CONFIRM, BOOKING_ACTION_CANCEL, BOOKING_ACTION_NOTE):
         raw_token = secrets.token_urlsafe(16)
         db.add(
@@ -120,7 +121,7 @@ def consume_booking_action_token(
     normalized_token = (raw_token or "").strip()
     if not normalized_token:
         raise HTTPException(status_code=404, detail="Link prenotazione non valido.")
-    request_started_at = datetime.utcnow()
+    request_started_at = utcnow_naive()
     now = request_started_at
     has_note = bool((note or "").strip())
     token = get_booking_action_token(db, raw_token=normalized_token)
@@ -146,7 +147,7 @@ def consume_booking_action_token(
         )
         booking = token.booking
         action = token.action
-        now = datetime.utcnow()
+        now = utcnow_naive()
         opposing_action = (
             BOOKING_ACTION_CANCEL
             if action == BOOKING_ACTION_CONFIRM
@@ -291,7 +292,7 @@ def submit_booking_customer_note(
     if not normalized_note:
         raise HTTPException(status_code=422, detail="Inserisci una nota per la prenotazione.")
     booking.customer_note = normalized_note[:4000]
-    booking.customer_note_submitted_at = datetime.utcnow()
+    booking.customer_note_submitted_at = utcnow_naive()
     booking.customer_note_reviewed_at = None
     _record_booking_event(
         db,
@@ -365,7 +366,7 @@ def mark_booking_customer_note_reviewed(
     booking: Booking,
     admin_id: int,
 ) -> Booking:
-    booking.customer_note_reviewed_at = datetime.utcnow()
+    booking.customer_note_reviewed_at = utcnow_naive()
     _record_booking_event(
         db,
         booking=booking,
@@ -386,7 +387,7 @@ def render_booking_action_page(*, token: BookingActionToken, error: str | None =
         BOOKING_ACTION_NOTE: "Modifica o note",
     }.get(action, "Prenotazione")
     used = token.used_at is not None
-    expired = token.expires_at <= datetime.utcnow()
+    expired = token.expires_at <= utcnow_naive()
     disabled = used or expired
     summary = _booking_summary_lines(booking)
     if action == BOOKING_ACTION_NOTE and not disabled:
@@ -432,7 +433,7 @@ def render_booking_action_auto_submit_page(*, token: BookingActionToken) -> str:
                 "<p class='muted'>Questa risposta e' gia' stata registrata.</p>"
             ),
         )
-    if token.expires_at <= datetime.utcnow():
+    if token.expires_at <= utcnow_naive():
         return _page_shell(
             title=action_label,
             body=(
@@ -547,7 +548,7 @@ def _notify_admins(
                     },
                 ),
                 priority=3,
-                dedupe_key=f"{notification_type}:{booking.id}:{admin.id}:{datetime.utcnow().date().isoformat()}",
+                dedupe_key=f"{notification_type}:{booking.id}:{admin.id}:{utcnow_naive().date().isoformat()}",
             )
 
 

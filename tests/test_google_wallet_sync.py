@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -20,8 +21,8 @@ def wallet_member(monkeypatch):
         db.add(org)
         db.flush()
         member = Member(org_id=org.id, first_name="Mario", last_name="Prova", email=f"{uuid.uuid4().hex}@example.test",
-                        status=MemberStatus.ACTIVE, card_no=987000 + org.id, card_year=datetime.utcnow().year,
-                        membership_type="annual", valid_from=datetime.utcnow(), valid_until=datetime.utcnow() + timedelta(days=2))
+                        status=MemberStatus.ACTIVE, card_no=987000 + org.id, card_year=utcnow_naive().year,
+                        membership_type="annual", valid_from=utcnow_naive(), valid_until=utcnow_naive() + timedelta(days=2))
         db.add(member)
         db.flush()
         class_id, object_id = sync_service.wallet_identity(member)
@@ -81,7 +82,7 @@ def test_rolling_expiry_change_refreshes_the_existing_wallet_pass(wallet_member)
         db.commit()
     sync_service.process_wallet_sync_once(sync=lambda **_: None)
 
-    expiry_date = datetime.utcnow().date() + timedelta(days=360)
+    expiry_date = utcnow_naive().date() + timedelta(days=360)
     with SessionLocal() as db:
         member = db.get(Member, member_id)
         member.annual_rolling_valid_through = expiry_date
@@ -113,7 +114,7 @@ def test_periodic_refresh_shortens_the_existing_annual_pass_url(wallet_member, m
         legacy.setattr(google_wallet, "_build_member_verify_url", lambda *_: legacy_url)
         sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
     with SessionLocal() as db:
-        db.get(GoogleWalletPass, pass_id).next_check_at = datetime.utcnow()
+        db.get(GoogleWalletPass, pass_id).next_check_at = utcnow_naive()
         db.commit()
     sync_service.process_wallet_sync_once(sync=lambda **values: deliveries.append(values))
 
@@ -161,8 +162,8 @@ def test_expiry_is_delivered_without_member_login(wallet_member):
     sync_service.process_wallet_sync_once(sync=lambda **_: None)
     with SessionLocal() as db:
         # Simulate a bulk maintenance update that bypasses ORM change tracking.
-        db.query(Member).filter_by(id=member_id).update({Member.valid_until: datetime.utcnow() - timedelta(seconds=1)})
-        db.get(GoogleWalletPass, pass_id).next_check_at = datetime.utcnow() - timedelta(seconds=1)
+        db.query(Member).filter_by(id=member_id).update({Member.valid_until: utcnow_naive() - timedelta(seconds=1)})
+        db.get(GoogleWalletPass, pass_id).next_check_at = utcnow_naive() - timedelta(seconds=1)
         db.commit()
     calls = []
     sync_service.process_wallet_sync_once(sync=lambda **values: calls.append(values))
@@ -178,9 +179,9 @@ def test_provider_failure_retries_latest_state_without_losing_card(wallet_member
     with SessionLocal() as db:
         job = db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one()
         assert job.last_error == "TimeoutError"
-        assert job.available_at > datetime.utcnow()
+        assert job.available_at > utcnow_naive()
         assert db.get(Member, member_id).card_no is not None
-        job.available_at = datetime.utcnow() - timedelta(seconds=1)
+        job.available_at = utcnow_naive() - timedelta(seconds=1)
         db.get(Member, member_id).last_name = "Aggiornato"
         db.commit()
     calls = []
@@ -209,7 +210,7 @@ def test_expired_lease_is_recovered_and_old_ack_cannot_complete_new_job(wallet_m
     _, pass_id, _ = wallet_member
     first = sync_service.claim_wallet_job()
     with SessionLocal() as db:
-        db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).update({GoogleWalletSyncJob.lease_expires_at: datetime.utcnow() - timedelta(seconds=1)})
+        db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).update({GoogleWalletSyncJob.lease_expires_at: utcnow_naive() - timedelta(seconds=1)})
         db.commit()
     second = sync_service.claim_wallet_job()
     assert second is not None and first.lease_token != second.lease_token
@@ -224,11 +225,11 @@ def test_consecutive_temporary_passes_keep_distinct_identity_and_expired_qr(wall
         member = db.get(Member, member_id)
         member.membership_type = "temporary"
         member.card_no += 2
-        member.valid_until = datetime.utcnow() - timedelta(hours=1)
+        member.valid_until = utcnow_naive() - timedelta(hours=1)
         first = TemporaryMembershipPurchase(member_id=member.id, org_id=member.org_id, method="contanti", status="active",
                  amount=10, currency="EUR", duration_value=4, duration_unit="hours", card_no=member.card_no,
-                 card_year=member.card_year, valid_from=datetime.utcnow() - timedelta(hours=5), valid_until=member.valid_until,
-                 issued_at=datetime.utcnow() - timedelta(hours=5))
+                 card_year=member.card_year, valid_from=utcnow_naive() - timedelta(hours=5), valid_until=member.valid_until,
+                 issued_at=utcnow_naive() - timedelta(hours=5))
         db.add(first); db.flush()
         first_id = sync_service.wallet_identity(member)[1]
         first_record = sync_service.register_wallet_pass(db, member, class_id=member.google_wallet_class_id, object_id=first_id)
@@ -239,10 +240,10 @@ def test_consecutive_temporary_passes_keep_distinct_identity_and_expired_qr(wall
     with SessionLocal() as db:
         member = db.get(Member, member_id)
         member.card_no += 1
-        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        member.valid_until = utcnow_naive() + timedelta(hours=4)
         db.add(TemporaryMembershipPurchase(member_id=member.id, org_id=member.org_id, method="contanti", status="active",
                amount=10, currency="EUR", duration_value=4, duration_unit="hours", card_no=member.card_no, card_year=member.card_year,
-               valid_from=datetime.utcnow(), valid_until=member.valid_until, issued_at=datetime.utcnow()))
+               valid_from=utcnow_naive(), valid_until=member.valid_until, issued_at=utcnow_naive()))
         db.flush()
         second_id = sync_service.wallet_identity(member)[1]
         assert second_id != first_id and ".tmp." in second_id
@@ -262,12 +263,12 @@ def test_rejecting_member_deactivates_issued_temporary_pass(wallet_member):
         member = db.get(Member, member_id)
         member.membership_type = "temporary"
         member.card_no += 10
-        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        member.valid_until = utcnow_naive() + timedelta(hours=4)
         purchase = TemporaryMembershipPurchase(
             member_id=member.id, org_id=member.org_id, method="contanti", status="active",
             amount=10, currency="EUR", duration_value=4, duration_unit="hours",
             card_no=member.card_no, card_year=member.card_year,
-            issued_at=datetime.utcnow(), valid_from=datetime.utcnow(), valid_until=member.valid_until,
+            issued_at=utcnow_naive(), valid_from=utcnow_naive(), valid_until=member.valid_until,
         )
         db.add(purchase)
         db.flush()
@@ -291,7 +292,7 @@ def test_unlinked_legacy_temporary_pass_never_inherits_a_new_card(wallet_member)
         member = db.get(Member, member_id)
         member.membership_type = "temporary"
         member.card_no += 10
-        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        member.valid_until = utcnow_naive() + timedelta(hours=4)
         class_id, object_id = sync_service.wallet_identity(member)
         original_payload = _build_generic_object_payload(member=member, class_id=class_id, object_id=object_id)
         record = sync_service.register_wallet_pass(db, member, class_id=class_id, object_id=object_id,
@@ -301,12 +302,12 @@ def test_unlinked_legacy_temporary_pass_never_inherits_a_new_card(wallet_member)
     with SessionLocal() as db:
         member = db.get(Member, member_id)
         member.card_no += 1
-        member.valid_until = datetime.utcnow() + timedelta(hours=6)
+        member.valid_until = utcnow_naive() + timedelta(hours=6)
         db.add(TemporaryMembershipPurchase(
             member_id=member.id, org_id=member.org_id, method="contanti", status="active",
             amount=10, currency="EUR", duration_value=6, duration_unit="hours",
             card_no=member.card_no, card_year=member.card_year,
-            issued_at=datetime.utcnow(), valid_from=datetime.utcnow(), valid_until=member.valid_until,
+            issued_at=utcnow_naive(), valid_from=utcnow_naive(), valid_until=member.valid_until,
         ))
         db.commit()
     delivered = []
@@ -329,7 +330,7 @@ def test_active_unlinked_temporary_pass_requires_its_exact_proof_to_shorten(wall
         member = db.get(Member, member_id)
         member.membership_type = "temporary"
         member.card_no += 10
-        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        member.valid_until = utcnow_naive() + timedelta(hours=4)
         other_member_id = member_id if matches_member else member_id + 1
         legacy_token = build_card_verification_token(
             other_member_id, member.org_id, member.card_no, member.card_year,
@@ -363,7 +364,7 @@ def test_inactive_organization_disables_matching_legacy_temporary_pass(wallet_me
         member = db.get(Member, member_id)
         member.membership_type = "temporary"
         member.card_no += 10
-        member.valid_until = datetime.utcnow() + timedelta(hours=4)
+        member.valid_until = utcnow_naive() + timedelta(hours=4)
         class_id, object_id = sync_service.wallet_identity(member)
         payload = _build_generic_object_payload(member=member, class_id=class_id, object_id=object_id)
         sync_service.register_wallet_pass(db, member, class_id=class_id, object_id=object_id, payload=payload)
@@ -391,7 +392,7 @@ def test_first_save_concurrent_hard_delete_keeps_revocation_tombstone(client, wa
             org_id=original.org_id, first_name="Race", last_name="Save",
             status=MemberStatus.ACTIVE, card_no=original.card_no + 30,
             card_year=original.card_year, membership_type="annual",
-            valid_from=datetime.utcnow(), valid_until=datetime.utcnow() + timedelta(days=3),
+            valid_from=utcnow_naive(), valid_until=utcnow_naive() + timedelta(days=3),
         )
         db.add(member)
         db.commit()
@@ -438,7 +439,7 @@ def test_provisioning_not_found_retries_until_remote_creation_is_visible(wallet_
     with SessionLocal() as db:
         job = db.query(GoogleWalletSyncJob).filter_by(pass_id=pass_id).one()
         assert job.status == "failed"
-        job.available_at = datetime.utcnow() - timedelta(seconds=1)
+        job.available_at = utcnow_naive() - timedelta(seconds=1)
         db.commit()
     calls = []
     assert sync_service.process_wallet_sync_once(sync=lambda **data: calls.append(data) or True)["synced"] == 1
@@ -469,7 +470,7 @@ def test_bulk_hard_purge_queues_revocation_and_drops_personal_snapshot(wallet_me
     with SessionLocal() as db:
         member = db.get(Member, member_id)
         org_id = member.org_id
-        member.deleted_at = datetime.utcnow()
+        member.deleted_at = utcnow_naive()
         db.commit()
         assert purge_deleted_members_permanently(db, org_id=org_id) == 1
         db.commit()

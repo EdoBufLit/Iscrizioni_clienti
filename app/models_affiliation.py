@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import enum
-from datetime import datetime
+from app.time_utils import utcnow_naive
 
 import sqlalchemy as sa
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
@@ -166,11 +166,11 @@ else:
             Integer, ForeignKey("admin_users.id", name="fk_affiliations_pending_org_admin"), nullable=True
         )
 
-        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        created_at = Column(DateTime, default=utcnow_naive, nullable=False)
         updated_at = Column(
             DateTime,
-            default=datetime.utcnow,
-            onupdate=datetime.utcnow,
+            default=utcnow_naive,
+            onupdate=utcnow_naive,
             nullable=False,
         )
 
@@ -222,7 +222,7 @@ else:
             server_default=ReferralStatus.PENDING.value,
             index=True,
         )
-        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        created_at = Column(DateTime, default=utcnow_naive, nullable=False)
         approved_at = Column(DateTime, nullable=True)
         rewarded_at = Column(DateTime, nullable=True)
         reward_code = Column(String, nullable=True)
@@ -259,11 +259,11 @@ else:
         email = Column(String, nullable=True)
         phone = Column(String, nullable=True)
         fiscal_code = Column(String, nullable=True)
-        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        created_at = Column(DateTime, default=utcnow_naive, nullable=False)
         updated_at = Column(
             DateTime,
-            default=datetime.utcnow,
-            onupdate=datetime.utcnow,
+            default=utcnow_naive,
+            onupdate=utcnow_naive,
             nullable=False,
         )
 
@@ -295,7 +295,7 @@ else:
         reviewed_at = Column(DateTime, nullable=True)
         reviewed_by_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
         replaces_document_id = Column(Integer, ForeignKey("affiliation_documents.id"), nullable=True)
-        uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        uploaded_at = Column(DateTime, default=utcnow_naive, nullable=False)
 
         application = relationship("AffiliationApplication", back_populates="documents")
 
@@ -311,7 +311,7 @@ else:
         actor_type = Column(String, nullable=False, default="system", server_default="system")
         actor_admin_id = Column(Integer, ForeignKey("admin_users.id"), nullable=True)
         payload_json = Column(GENERIC_JSON_TYPE, nullable=False, default=dict)
-        created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+        created_at = Column(DateTime, default=utcnow_naive, nullable=False, index=True)
 
         application = relationship("AffiliationApplication", back_populates="events")
 
@@ -341,10 +341,10 @@ else:
         output_rel_path = Column(String, nullable=True)
         error_text = Column(Text, nullable=True)
         payload_json = Column(GENERIC_JSON_TYPE, nullable=False, default=dict)
-        requested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        requested_at = Column(DateTime, default=utcnow_naive, nullable=False)
         started_at = Column(DateTime, nullable=True)
         finished_at = Column(DateTime, nullable=True)
-        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        created_at = Column(DateTime, default=utcnow_naive, nullable=False)
 
         application = relationship("AffiliationApplication", back_populates="video_jobs")
 

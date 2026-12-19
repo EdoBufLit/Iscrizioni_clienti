@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 import uuid
@@ -31,14 +32,14 @@ def _org(db, scope_id=None):
 
 
 def _batch(db, org, start=1000, end=1099, **kwargs):
-    batch = CardBatch(org_id=org.id, numbering_scope_id=org.numbering_scope_id, year=datetime.utcnow().year, start_no=start, end_no=end, next_no=end + 1, **kwargs)
+    batch = CardBatch(org_id=org.id, numbering_scope_id=org.numbering_scope_id, year=utcnow_naive().year, start_no=start, end_no=end, next_no=end + 1, **kwargs)
     db.add(batch)
     db.flush()
     return batch
 
 
 def _member(db, org, number=None, year=None, batch=None):
-    member = Member(org_id=org.id, card_no=number, card_year=year or datetime.utcnow().year, batch_id=batch.id if batch else None, email=f"available-{uuid.uuid4().hex}@example.com", status="active")
+    member = Member(org_id=org.id, card_no=number, card_year=year or utcnow_naive().year, batch_id=batch.id if batch else None, email=f"available-{uuid.uuid4().hex}@example.com", status="active")
     db.add(member)
     db.flush()
     return member
@@ -52,7 +53,7 @@ def _term(db, member, batch, number, status):
 
 
 def _hold(db, org, batch, number):
-    payment = MembershipPayment(org_id=org.id, amount=Decimal("10"), currency="EUR", status="pending", source="sumup", reserved_card_no=number, reserved_card_year=batch.year, reserved_batch_id=batch.id, reserved_numbering_scope_id=batch.numbering_scope_id, reservation_state="held", reservation_expires_at=datetime.utcnow() - timedelta(days=1))
+    payment = MembershipPayment(org_id=org.id, amount=Decimal("10"), currency="EUR", status="pending", source="sumup", reserved_card_no=number, reserved_card_year=batch.year, reserved_batch_id=batch.id, reserved_numbering_scope_id=batch.numbering_scope_id, reservation_state="held", reservation_expires_at=utcnow_naive() - timedelta(days=1))
     db.add(payment)
     db.flush()
     return payment
@@ -90,7 +91,7 @@ def test_legacy_old_member_scheduled_term_and_expired_local_hold_still_occupy(db
     org = _org(db)
     batch = _batch(db, org, 100, 104)
     old_member = _member(db, org, 100, year=batch.year - 1)
-    old_member.deleted_at = datetime.utcnow()
+    old_member.deleted_at = utcnow_naive()
     scheduled = _member(db, org, 500, year=batch.year - 1)
     _term(db, scheduled, batch, 101, "scheduled")
     cancelled = _member(db, org)
@@ -143,7 +144,7 @@ def test_stock_excludes_ineligible_batches_and_keeps_scope_fallback_rule(db):
     legacy = _batch(db, org, 200, 209)
     legacy.numbering_scope_id = None
     _batch(db, org, 300, 309, is_enabled=False)
-    _batch(db, org, 400, 409, released_at=datetime.utcnow())
+    _batch(db, org, 400, 409, released_at=utcnow_naive())
     _member(db, org, 100, batch=scoped)
     db.commit()
 

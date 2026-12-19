@@ -1,17 +1,21 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createFieldFromPaletteItem, type BuilderField } from "../../components/forms/builder/utils";
 import { ToastProvider } from "../../components/ui/ToastProvider";
 import type { AssociationFormSummary } from "../../lib/api";
 import { OrgAdminFormsWorkspace } from "./OrgAdminForms";
 
 const mocks = vi.hoisted(() => ({
   summaries: vi.fn(), duplicate: vi.fn(), active: vi.fn(), remove: vi.fn(),
-  detail: vi.fn(), update: vi.fn(), create: vi.fn(), createField: vi.fn(), clipboard: vi.fn(),
+  responses: vi.fn(), submission: vi.fn(), updateField: vi.fn(), detail: vi.fn(), update: vi.fn(), create: vi.fn(), createField: vi.fn(), clipboard: vi.fn(),
   admin: { id: 1, organization: { slug: "club-collaudo", name: "Club Collaudo" } },
 }));
 vi.mock("../../lib/api", async original => ({
   ...await original<typeof import("../../lib/api")>(),
+  fetchOrgAdminFormSubmissions: (...args: unknown[]) => mocks.responses(...args),
+  fetchOrgAdminFormSubmission: (...args: unknown[]) => mocks.submission(...args),
+  updateOrgAdminFormField: (...args: unknown[]) => mocks.updateField(...args),
   fetchOrgAdminFormSummaries: (...args: unknown[]) => mocks.summaries(...args),
   duplicateOrgAdminForm: (...args: unknown[]) => mocks.duplicate(...args),
   setOrgAdminFormActive: (...args: unknown[]) => mocks.active(...args),
@@ -25,7 +29,15 @@ vi.mock("../../lib/api", async original => ({
 vi.mock("./OrgAdminLayout", () => ({ useOrgAdmin: () => ({ admin: mocks.admin, loading: false }) }));
 vi.mock("../../hooks/useMediaQuery", () => ({ useMediaQuery: () => false }));
 vi.mock("../../components/ui/UnsavedChangesProvider", () => ({ useUnsavedChangesGuard: () => undefined }));
-vi.mock("../../components/forms/builder/FormBuilder", () => ({ FormBuilder: () => <div>Builder</div> }));
+vi.mock("../../components/forms/builder/FormBuilder", () => ({ FormBuilder: ({ fields, onChange, onSaveField }: {
+  fields: BuilderField[];
+  onChange: (fields: BuilderField[]) => void;
+  onSaveField: (field: BuilderField, fields: BuilderField[]) => Promise<void>;
+}) => <button onClick={() => {
+  const field = fields[0] ?? createFieldFromPaletteItem("short_text", "Socio");
+  onChange([field]);
+  void onSaveField(field, [field]);
+}}>Salva campo {fields[0]?.id}</button> }));
 vi.mock("../../components/forms/FormPublicCanvas", () => ({ FormPublicCanvas: () => <div>Anteprima</div> }));
 vi.mock("../../components/forms/builder/ImageUpload", () => ({ ImageUpload: () => null }));
 
@@ -230,4 +242,46 @@ it("pubblica nell’area socio solo dopo scelta esplicita e richiede la data per
   fireEvent.change(screen.getByLabelText(/Ultimo giorno visibile/), { target: { value: "2027-01-31" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(10, expect.objectContaining({ member_booking_visibility: "until", member_booking_visible_until: "2027-01-31" })));
+});
+
+it("il builder usa l'identificativo persistito al secondo salvataggio del campo", async () => {
+  const form = { ...first, fields: [] };
+  mocks.detail.mockResolvedValue({ form });
+  mocks.createField.mockImplementation(async (_id, payload) => ({ field: { ...payload, id: 81 } }));
+  mocks.updateField.mockImplementation(async (_formId, id, payload) => ({ field: { ...payload, id } }));
+  showPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: "Modifica" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Salva campo" }));
+  const savedButton = await screen.findByRole("button", { name: "Salva campo 81" });
+  await act(async () => { fireEvent.click(savedButton); });
+  expect(mocks.createField).toHaveBeenCalledOnce();
+  expect(mocks.updateField).toHaveBeenCalledWith(first.id, 81, expect.objectContaining({ label: "Socio", sort_order: 10 }));
+});
+
+it("apre il dettaglio risposta e richiede la pagina successiva del modulo corrente", async () => {
+  const form = { ...first, fields: [] };
+  const submission = { id: 77, status: "pending", submitted_by: { name: "Ada" }, available_actions: { confirm: true, reject: true }, values: {}, submitted_at: null };
+  mocks.detail.mockResolvedValue({ form });
+  mocks.responses.mockResolvedValue({ form, items: [submission], total: 26, summary: first.submission_status_counts });
+  mocks.submission.mockResolvedValue({ submission });
+  showPage();
+  fireEvent.click((await screen.findAllByRole("button", { name: "Risposte" }))[0]);
+  await waitFor(() => expect(mocks.submission).toHaveBeenCalledWith(first.id, 77));
+  fireEvent.click(await screen.findByRole("button", { name: "Successiva" }));
+  await waitFor(() => expect(mocks.responses).toHaveBeenLastCalledWith(first.id, expect.objectContaining({ limit: 25, offset: 25 })));
+});
+
+it("ignores the first editor request after another form is selected", async () => {
+  let resolveFirst!: (result: unknown) => void;
+  mocks.detail.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
+    .mockResolvedValueOnce({ form: { ...second, fields: [] } });
+  showPage();
+  const edit = await screen.findAllByRole("button", { name: "Modifica" });
+  fireEvent.click(edit[0]);
+  fireEvent.click(edit[1]);
+  expect(await screen.findByRole("heading", { level: 2, name: second.title })).toBeVisible();
+  expect(mocks.detail.mock.calls[0][1].aborted).toBe(true);
+  await act(async () => { resolveFirst({ form: { ...first, fields: [] } }); });
+  expect(screen.getByRole("heading", { level: 2, name: second.title })).toBeVisible();
+  expect(mocks.detail).toHaveBeenCalledTimes(2);
 });

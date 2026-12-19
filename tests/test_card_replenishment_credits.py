@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -78,7 +79,7 @@ def _login_org_admin(client, db, admin: AdminUser) -> None:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -126,7 +127,7 @@ def test_inactive_association_cannot_order_or_allocate_cards(client, db):
     org = _create_org(db, shared=True)
     admin = _create_org_admin(db, org)
     _login_org_admin(client, db, admin)
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     historical_order = RechargeRequest(
         association_id=org.id,
         association_name=org.name,
@@ -171,7 +172,7 @@ def test_portal_replenishment_creates_complete_lot_debt_and_notification(client,
 
     assert payload["created"] is True
     assert item["requested_cards"] == 125
-    assert item["requested_year"] == datetime.utcnow().year
+    assert item["requested_year"] == utcnow_naive().year
     assert item["unit_price_cents"] == 100
     assert item["amount_due_cents"] == 12_500
     assert item["currency"] == "EUR"
@@ -198,15 +199,15 @@ def test_portal_replenishment_creates_complete_lot_debt_and_notification(client,
     assert matching["billing_status"] == "unpaid"
     assert listing.json()["summary"]["outstanding_cents"] >= 12_500
     assert listing.json()["capability"]["can_auto_allocate"] is True
-    assert listing.json()["capability"]["default_year"] == datetime.utcnow().year
+    assert listing.json()["capability"]["default_year"] == utcnow_naive().year
     assert listing.json()["capability"]["allowed_years"] == [
-        datetime.utcnow().year,
-        datetime.utcnow().year + 1,
+        utcnow_naive().year,
+        utcnow_naive().year + 1,
     ]
 
 
 def test_portal_replenishment_can_snapshot_and_allocate_next_year_lot(client, db):
-    next_year = datetime.utcnow().year + 1
+    next_year = utcnow_naive().year + 1
     org, _admin, _key, payload = _create_portal_request(
         client,
         db,
@@ -237,7 +238,7 @@ def test_portal_replenishment_rejects_year_outside_current_or_next(client, db):
         headers={"Idempotency-Key": f"invalid-year-{uuid.uuid4().hex}"},
         json={
             "requested_cards": 25,
-            "requested_year": datetime.utcnow().year + 2,
+            "requested_year": utcnow_naive().year + 2,
         },
     )
 
@@ -261,7 +262,7 @@ def test_portal_replenishment_is_idempotent_and_does_not_duplicate_lot_or_debt(c
         headers={"Idempotency-Key": key},
         json={
             "requested_cards": 77,
-            "requested_year": datetime.utcnow().year + 1,
+            "requested_year": utcnow_naive().year + 1,
             "notes": "Ritrasmissione client",
         },
     )
@@ -269,7 +270,7 @@ def test_portal_replenishment_is_idempotent_and_does_not_duplicate_lot_or_debt(c
     assert retry.json()["created"] is False
     assert retry.json()["item"]["id"] == first_id
     assert retry.json()["item"]["card_batch_id"] == first_batch_id
-    assert retry.json()["item"]["requested_year"] == datetime.utcnow().year
+    assert retry.json()["item"]["requested_year"] == utcnow_naive().year
     assert (
         db.query(RechargeRequest)
         .filter(
@@ -489,7 +490,7 @@ def test_org_card_totals_include_whatsapp_accounting_without_duplicate_lots(clie
         requester_whatsapp="whatsapp:+393331234568",
         requested_cards=25,
         billing_status="paid",
-        paid_at=datetime.utcnow(),
+        paid_at=utcnow_naive(),
     )
     other = RechargeRequest(
         association_id=other_org.id,
@@ -682,7 +683,7 @@ def test_super_admin_credit_summary_matches_all_filters_before_pagination(client
             requested_cards=quantity,
             source=source,
             billing_status=billing_status,
-            paid_at=datetime.utcnow() if billing_status == "paid" else None,
+            paid_at=utcnow_naive() if billing_status == "paid" else None,
             status="new",
         ))
     db.add_all(rows)

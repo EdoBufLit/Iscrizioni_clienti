@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import io
 import uuid
@@ -45,7 +46,7 @@ def _login_org_admin(client, db, admin_id: int) -> None:
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -493,7 +494,7 @@ def test_public_form_is_locked_when_communications_disabled(client, db):
     form_token = OrgAdminToken(
         admin_id=admin.id,
         token_hash=hash_token(f"org-forms-public-{admin.id}"),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(form_token)
     db.commit()
@@ -2177,8 +2178,8 @@ def test_booking_form_links_existing_member_and_member_area_can_send_note(client
         email="giulia.socio@example.com",
         status=MemberStatus.ACTIVE,
         card_no=501,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -2265,7 +2266,7 @@ def test_booking_form_links_existing_member_and_member_area_can_send_note(client
             purpose=TokenType.LOGIN_MAGIC_LINK,
             auth_version=member.auth_version,
             token_hash=hash_token(token_str),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -2921,7 +2922,7 @@ def test_member_quick_booking_lists_only_current_tenant_available_forms(client, 
     from zoneinfo import ZoneInfo
     org, _ = _create_org_admin(db)
     other_org, _ = _create_org_admin(db)
-    member = Member(org_id=org.id, first_name="Quick", last_name="Booking", email=f"quick-{uuid.uuid4().hex}@example.test", status=MemberStatus.ACTIVE, card_no=99001, card_year=datetime.utcnow().year, joined_at=datetime.utcnow())
+    member = Member(org_id=org.id, first_name="Quick", last_name="Booking", email=f"quick-{uuid.uuid4().hex}@example.test", status=MemberStatus.ACTIVE, card_no=99001, card_year=utcnow_naive().year, joined_at=utcnow_naive())
     db.add(member)
     db.flush()
     today = datetime.now(ZoneInfo("Europe/Rome")).date()
@@ -2942,7 +2943,7 @@ def test_member_quick_booking_lists_only_current_tenant_available_forms(client, 
     form("Altro circolo", association_id=other_org.id)
     additional = [form(f"Serata selezionata {index}") for index in range(12)]
     token_str = f"quick-member-{uuid.uuid4().hex}"
-    db.add(Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, auth_version=member.auth_version, token_hash=hash_token(token_str), expires_at=datetime.utcnow() + timedelta(minutes=15)))
+    db.add(Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, auth_version=member.auth_version, token_hash=hash_token(token_str), expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     client.get(f"/member/auth?token={token_str}", follow_redirects=False)
     response = client.get("/api/member/bookings")
@@ -2953,7 +2954,7 @@ def test_member_quick_booking_lists_only_current_tenant_available_forms(client, 
     db.commit()
     assert client.get("/api/member/bookings").json()["available_forms"] == []
     org.communications_enabled = True
-    org.deleted_at = datetime.utcnow()
+    org.deleted_at = utcnow_naive()
     db.commit()
     assert client.get("/api/member/bookings").json()["available_forms"] == []
 
@@ -2996,14 +2997,14 @@ def test_member_booking_visibility_expires_at_italian_midnight_preserving_histor
     from datetime import date, timezone
     import app.routes.member as route
     org, _ = _create_org_admin(db)
-    member = Member(org_id=org.id, first_name="Date", last_name="QA", email=f"date-{uuid.uuid4().hex}@example.test", status=MemberStatus.ACTIVE, card_no=99123, card_year=datetime.utcnow().year)
+    member = Member(org_id=org.id, first_name="Date", last_name="QA", email=f"date-{uuid.uuid4().hex}@example.test", status=MemberStatus.ACTIVE, card_no=99123, card_year=utcnow_naive().year)
     db.add(member); db.flush()
     form = Form(association_id=org.id, title="Visible until", public_slug=f"date-{uuid.uuid4().hex}", is_active=True, booking_enabled=True, member_booking_visibility="until", member_booking_visible_until=date.fromisoformat(last_day))
     db.add(form); db.flush()
     booking = Booking(association_id=org.id, form_id=form.id, member_id=member.id, customer_name="Date QA", status="completed", booking_date=date(2026, 10, 1))
     db.add(booking)
     raw = f"date-token-{uuid.uuid4().hex}"
-    db.add(Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, auth_version=member.auth_version, token_hash=hash_token(raw), expires_at=datetime.utcnow()+timedelta(minutes=15)))
+    db.add(Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, auth_version=member.auth_version, token_hash=hash_token(raw), expires_at=utcnow_naive()+timedelta(minutes=15)))
     db.commit()
     client.get(f"/member/auth?token={raw}", follow_redirects=False)
     class Clock(datetime):

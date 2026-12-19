@@ -37,7 +37,7 @@ def _column_exists(table_name: str, column_name: str) -> bool:
 def upgrade() -> None:
     with op.batch_alter_table(_TABLE) as batch_op:
         if not _column_exists(_TABLE, _IS_ENABLED):
-            batch_op.add_column(sa.Column(_IS_ENABLED, sa.Boolean(), nullable=True, server_default=sa.text("1")))
+            batch_op.add_column(sa.Column(_IS_ENABLED, sa.Boolean(), nullable=True, server_default=sa.true()))
         if not _column_exists(_TABLE, _NOTES):
             batch_op.add_column(sa.Column(_NOTES, sa.Text(), nullable=True))
 
@@ -46,7 +46,7 @@ def upgrade() -> None:
         sa.text(
             f"""
             UPDATE {_TABLE}
-               SET {_IS_ENABLED} = 1
+               SET {_IS_ENABLED} = TRUE
              WHERE {_IS_ENABLED} IS NULL
             """
         )
@@ -58,7 +58,7 @@ def upgrade() -> None:
                 _IS_ENABLED,
                 existing_type=sa.Boolean(),
                 nullable=False,
-                server_default=sa.text("1"),
+                server_default=sa.true(),
             )
 
 

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime
 from types import SimpleNamespace
@@ -29,7 +30,7 @@ from app.services.member_activity import (
     member_active_filters,
     member_expired_filters,
 )
-from app.routes import super_admin as super_admin_routes
+from app.routes import super_admin_maintenance as super_admin_routes
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def db():
 
 
 def _create_expired_member(db, *, suffix: str) -> tuple[Organization, Member]:
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     expired_year = current_year - 1
 
     org = Organization(
@@ -77,7 +78,7 @@ def test_expired_annual_card_allows_renewal_login_but_qr_stays_inactive(client, 
     suffix = uuid.uuid4().hex[:8]
     org, member = _create_expired_member(db, suffix=suffix)
 
-    assert is_member_active(member, now=datetime.utcnow()) is False
+    assert is_member_active(member, now=utcnow_naive()) is False
 
     login_res = client.post(
         "/api/auth/login",
@@ -376,7 +377,7 @@ def test_legacy_destructive_endpoint_is_gone_and_preview_is_read_only(client, db
 
 
 def test_annual_deactivation_requires_exact_server_side_confirmation(db, monkeypatch):
-    membership_year = datetime.utcnow().year - 2
+    membership_year = utcnow_naive().year - 2
     preview = build_annual_deactivation_preview(db, membership_year=membership_year)
     monkeypatch.setattr(
         super_admin_routes,

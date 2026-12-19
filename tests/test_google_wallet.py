@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import base64
 import json
 from datetime import datetime, timedelta
@@ -45,7 +46,7 @@ def _create_advanced_initial_wallet_member(db):
     member = Member(org_id=org.id, first_name="Annualita", last_name="Anticipata",
                     email=f"wallet-advanced-{suffix}@example.test", status=MemberStatus.ACTIVE,
                     card_no=allocation.card_no, card_year=allocation.year, batch_id=allocation.batch_id,
-                    numbering_scope_id=allocation.numbering_scope_id, joined_at=datetime.utcnow())
+                    numbering_scope_id=allocation.numbering_scope_id, joined_at=utcnow_naive())
     apply_membership_defaults(member=member, org=org, membership_type="annual", reference_time=member.joined_at)
     db.add(member)
     db.flush()
@@ -98,8 +99,8 @@ def _create_active_member(db, *, slug_prefix: str = "wallet-test") -> Member:
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=8100 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -286,8 +287,8 @@ def test_email_handoff_only_signs_locally_when_provider_pass_is_current(client, 
     payload = _build_generic_object_payload(member=snapshot, class_id=class_id, object_id=object_id)
     record = GoogleWalletPass(
         member_id=member.id, org_id=member.org_id, class_id=class_id, object_id=object_id,
-        desired_revision=2, synced_revision=2, payload_json=payload, last_synced_at=datetime.utcnow(),
-        next_check_at=datetime.utcnow() + timedelta(days=1),
+        desired_revision=2, synced_revision=2, payload_json=payload, last_synced_at=utcnow_naive(),
+        next_check_at=utcnow_naive() + timedelta(days=1),
     )
     db.add(record)
     db.commit()
@@ -501,7 +502,7 @@ def test_wallet_admin_preview_and_google_asset_reset_use_the_inherited_design(cl
     token = uuid.uuid4().hex
     db.add(OrgAdminToken(
         admin_id=admin.id, token_hash=hash_token(token),
-        expires_at=datetime.utcnow() + timedelta(minutes=5),
+        expires_at=utcnow_naive() + timedelta(minutes=5),
     ))
     db.commit()
     response = client.get("/api/org-admin/auth/verify", params={"token": token}, follow_redirects=False)

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from sqlalchemy import MetaData, Table, and_, select, update
-from app.services.system_email_layout import build_system_email_html
+from app.services.system_email_layout import build_system_email_html, plain_text_to_html
 
 MANAGED_RENEWAL_MARKER = "<!-- assonam:managed-renewal-email:v1 -->"
 LEGACY_RENEWAL_PRESETS = (
@@ -25,7 +25,6 @@ def canonical_renewal_preset_html(subject: str, body_text: str) -> str:
 
 
 def refresh_untouched_system_renewal_templates(connection) -> int:
-    from app.services.email_templates import plain_text_to_html
     table = Table("email_templates", MetaData(), autoload_with=connection)
     changed = 0
     for name, subject, body_text in LEGACY_RENEWAL_PRESETS:

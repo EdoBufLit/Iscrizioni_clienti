@@ -1,5 +1,6 @@
 """Issue a Google Wallet link for a current member or their signed card email."""
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta, timezone
 import hashlib
 import logging
@@ -208,7 +209,7 @@ def prepare_google_wallet_link(
     ):
         db.commit()
         raise HTTPException(status_code=409, detail="La tessera è cambiata. Aggiorna la pagina.")
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member.google_wallet_class_id = result.class_id
     member.google_wallet_object_id = result.object_id
     member.google_wallet_last_error = None

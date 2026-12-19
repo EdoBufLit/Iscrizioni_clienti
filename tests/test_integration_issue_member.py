@@ -178,7 +178,8 @@ def test_dedicated_integration_reuses_rolling_card_across_calendar_years(client,
         def utcnow(cls):
             return cls.value
 
-    monkeypatch.setattr(integration_issuer, "datetime", FrozenDateTime)
+
+    monkeypatch.setattr(integration_issuer, "utcnow_naive", FrozenDateTime.utcnow)
     payload = {
         "org_slug": org.slug,
         "external_customer_id": f"ext-rolling-{uuid.uuid4().hex}",

@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 
 import pytest
@@ -19,7 +20,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -48,7 +49,7 @@ def test_org_admin_member_detail_includes_payment_method(client, db):
 
     _login_org_admin(client, db, admin.id)
 
-    unique_email = f"paolo.payment.{int(datetime.utcnow().timestamp() * 1000)}@example.com"
+    unique_email = f"paolo.payment.{int(utcnow_naive().timestamp() * 1000)}@example.com"
     create_payload = {
         "first_name": "Paolo",
         "last_name": "Bianchi",

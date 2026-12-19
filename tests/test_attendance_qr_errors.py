@@ -1,5 +1,6 @@
 """Both scanner endpoints explain rejected cards without exposing other tenants."""
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 import uuid
@@ -27,7 +28,7 @@ def scanner_case(client, request):
     db.add(admin)
     db.flush()
     raw_token = f"scanner-{suffix}"
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw_token), expires_at=datetime.utcnow() + timedelta(minutes=15)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(raw_token), expires_at=utcnow_naive() + timedelta(minutes=15)))
     db.commit()
     assert client.get(f"/api/org-admin/auth/verify?token={raw_token}", follow_redirects=False).status_code == 302
     endpoint = "/api/org-admin/attendances/check-in"
@@ -57,7 +58,7 @@ def scanner_case(client, request):
 ])
 def test_scanner_rejections_have_distinct_safe_messages(scanner_case, scenario, expected_status, expected_message):
     client, db, org, foreign_org, endpoint = scanner_case
-    now = datetime.utcnow()
+    now = utcnow_naive()
     member = Member(
         org_id=foreign_org.id if scenario == "foreign" else org.id,
         first_name="Private", last_name="Member", email=f"private-member-{org.id}@example.test",
@@ -101,7 +102,7 @@ def test_legacy_and_wallet_qr_reject_cards_while_their_association_is_inactive(c
         db.add(org)
         db.flush()
         admin = AdminUser(email=f"qr-{suffix}@example.test", role=AdminRole.ORG_ADMIN, org_id=org.id, is_active=True)
-        now = datetime.utcnow()
+        now = utcnow_naive()
         member = Member(
             org_id=org.id, first_name="Socio", last_name="QR", email=f"member-{suffix}@example.test",
             status=MemberStatus.ACTIVE, card_no=900_000_000 + org.id, card_year=now.year,

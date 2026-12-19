@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from decimal import Decimal
 import uuid
@@ -160,7 +161,7 @@ def test_paid_reservation_waits_for_approval_without_consuming(client, db, monke
     assert payment.status == "completed"
     assert payment.reservation_state == "held"
     assert payment.member.card_no is None
-    payment.member.decision_at = datetime.utcnow()
+    payment.member.decision_at = utcnow_naive()
     result = maybe_fulfill_member_card(db=db, member=payment.member, org=org)
     db.commit()
     assert result.issued_card is True
@@ -233,7 +234,7 @@ def test_renewal_reserves_and_consumes_target_year_without_replacing_current_car
     clock = freeze_renewal_clock(monkeypatch, current=datetime(2027, 12, 1, 12))
     monkeypatch.setattr(sys.modules[__name__], "datetime", clock)
     org = _org(db, cards=0)
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     member, _ = _build_member_and_source(db, org=org, year=year, card_no=88000)
     term, _ = ensure_renewal_term(db, member=member)
     db.add(CardBatch(org_id=org.id, year=year + 1, start_no=95000, end_no=95001, next_no=95000))

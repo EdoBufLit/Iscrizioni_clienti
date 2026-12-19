@@ -7,6 +7,10 @@ import logging
 import os
 import re
 from functools import partial
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PIL import Image, ImageDraw, ImageFont
 
 from app.services.card_connessioni import render_connessioni
 from app.services.card_design import CONNESSIONI_2027, DEDICATED_ASSOCIATION, ORO_DIAGONALE_2027, card_artwork_style
@@ -195,7 +199,7 @@ def _remove_light_background(logo: "Image.Image") -> "Image.Image":
 
     logo = logo.convert("RGBA")
     data = []
-    for r, g, b, a in logo.getdata():
+    for r, g, b, a in logo.get_flattened_data():
         if a and r > 232 and g > 232 and b > 232:
             data.append((r, g, b, 0))
         else:

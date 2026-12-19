@@ -1,4 +1,5 @@
-﻿import uuid
+from app.time_utils import utcnow_naive
+import uuid
 from datetime import datetime, timedelta
 
 import pytest
@@ -93,7 +94,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()

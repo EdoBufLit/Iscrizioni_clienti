@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime, timedelta
 
@@ -169,7 +170,7 @@ def test_suspend_reactivate_and_find_an_association_without_changing_admin_flags
         Organization.slug.startswith(prefix)
     ).order_by(Organization.id).all()
     archived.is_active = False
-    archived.deleted_at = datetime.utcnow()
+    archived.deleted_at = utcnow_naive()
     admins = [
         AdminUser(org_id=organization.id, email=f"{prefix}-{active}@example.com",
                   role=AdminRole.ORG_ADMIN, is_active=active)

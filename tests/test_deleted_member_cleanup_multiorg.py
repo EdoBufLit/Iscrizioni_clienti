@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from datetime import datetime
 
@@ -58,7 +59,7 @@ def _create_legacy_deleted_member(
         card_no=card_no,
         card_year=2026,
         external_customer_id=f"legacy-{uuid.uuid4().hex[:6]}",
-        deleted_at=datetime.utcnow(),
+        deleted_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()

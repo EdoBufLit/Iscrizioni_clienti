@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
@@ -41,7 +42,7 @@ def db():
 
 def _cardholder(db, *, status=MemberStatus.ACTIVE, online=False):
     suffix = uuid.uuid4().hex[:12]
-    year = datetime.utcnow().year
+    year = utcnow_naive().year
     org = Organization(name=f"Rinnovi pubblici {suffix}", slug=f"public-renewal-{suffix}", is_active=True,
                        auto_approve_signup=True, membership_fee_amount=Decimal("25.00") if online else Decimal("0.00"), membership_fee_currency="EUR")
     if online:
@@ -144,7 +145,7 @@ def test_verified_public_renewal_keeps_same_member_and_document_history(client, 
     assert context.json()["membership"]["can_renew"] is True
     response = client.post(f"/api/join/{org.slug}/renewal/confirm")
     assert response.status_code == 200, response.text
-    assert response.json()["term"]["membership_year"] == datetime.utcnow().year
+    assert response.json()["term"]["membership_year"] == utcnow_naive().year
     assert response.json()["term"]["card_no"] is not None
     db.expire_all()
     member = db.get(Member, original[0])
@@ -189,7 +190,7 @@ def test_public_renewal_proof_revalidates_expiry_credentials_and_member_state(cl
     token = query["token"][0]
     proof = db.query(Token).filter_by(member_id=member.id).one()
     if invalid_reason == "expired":
-        proof.expires_at = datetime.utcnow() - timedelta(seconds=1)
+        proof.expires_at = utcnow_naive() - timedelta(seconds=1)
     elif invalid_reason == "revoked_credentials":
         member.auth_version += 1
     else:
@@ -229,7 +230,7 @@ def test_full_wizard_with_existing_password_renews_instead_of_recreating(client,
     response = client.post(f"/api/join/{org.slug}/submit", data=data)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "renewal_requested"
-    assert response.json()["term"]["membership_year"] == datetime.utcnow().year
+    assert response.json()["term"]["membership_year"] == utcnow_naive().year
     db.expire_all()
     assert db.get(Member, member.id).first_name == "Nome originale"
     assert db.query(Member).filter_by(org_id=org.id).count() == 1

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import gc
 import tracemalloc
 import uuid
@@ -27,7 +28,7 @@ from app.models import (
     TemporaryMembershipPurchase,
 )
 from app.models_accounting import AccountingAllocation, AccountingReceipt
-from app.routes import org_admin as org_admin_routes
+from app.routes import org_admin_members as org_admin_routes
 from app.services import member_accounting, member_search
 from app.services.member_filters import build_org_member_query
 from app.utils import hash_token
@@ -84,7 +85,7 @@ def phase3_tenant(client):
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -107,7 +108,7 @@ def _member(org: Organization, index: int, **changes):
         card_no=500000 + org.id * 1000 + index,
         card_year=date.today().year,
         password_hash="hash",
-        joined_at=datetime.utcnow() - timedelta(days=index),
+        joined_at=utcnow_naive() - timedelta(days=index),
     )
     data.update(changes)
     return Member(**data)
@@ -333,7 +334,7 @@ def test_d04_accounting_suggestions_batch_queries_and_preserve_cents(db):
                 member_name="Temp Socio 03",
                 expected_cents=1000,
                 amount_cents=300,
-                reversed_at=datetime.utcnow(),
+                reversed_at=utcnow_naive(),
             ),
             AccountingAllocation(
                 org_id=org.id,
@@ -439,7 +440,7 @@ def test_d05_member_list_single_document_aggregate_and_optional_summary(
 
 def test_d06_metrics_kpi_counts_are_aggregated(client, phase3_tenant):
     db, org, _ = phase3_tenant
-    now = datetime.utcnow()
+    now = utcnow_naive()
     members = []
     for index in range(40):
         if index % 10 == 0:

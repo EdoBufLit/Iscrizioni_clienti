@@ -2,7 +2,9 @@ import os
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import make_url
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker
+
+from app.model_base import Base
 
 _default_db = "sqlite:///./data/app.db"
 if os.path.isdir("/app"):
@@ -70,7 +72,6 @@ def create_app_engine(database_url: str):
 engine = create_app_engine(SQLALCHEMY_DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base = declarative_base()
 
 def init_db() -> None:
     """DEPRECATED: Use Alembic migrations instead.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 from decimal import Decimal
 import re
@@ -86,7 +87,7 @@ def _create_org(
         org.sumup_enabled = True
         org.sumup_api_key_encrypted = encrypt_sumup_api_key("sumup-marketing-test-key")
         org.sumup_api_key_last4 = "-key"
-        org.sumup_api_key_configured_at = datetime.utcnow()
+        org.sumup_api_key_configured_at = utcnow_naive()
     db.add(org)
     db.commit()
     db.refresh(org)
@@ -99,7 +100,7 @@ def _add_available_batch(db, org: Organization) -> None:
     db.add(
         CardBatch(
             org_id=org.id,
-            year=datetime.utcnow().year,
+            year=utcnow_naive().year,
             start_no=start,
             end_no=start + 10,
             next_no=start,
@@ -124,10 +125,10 @@ def _active_member(
         email=email,
         status=MemberStatus.ACTIVE,
         card_no=card_no,
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         marketing_email_consent=consent,
-        marketing_email_consent_at=datetime.utcnow() if consent else None,
+        marketing_email_consent_at=utcnow_naive() if consent else None,
         marketing_email_consent_version=MARKETING_NOTICE_VERSION if consent else None,
     )
     db.add(member)

@@ -38,7 +38,8 @@ def test_existing_and_new_2027_cards_use_the_approved_design_from_launch(client,
         def utcnow(cls):
             return datetime(2027, 1, 6, 12)
 
-    monkeypatch.setattr(integration_issuer, "datetime", IssuanceClock)
+
+    monkeypatch.setattr(integration_issuer, "utcnow_naive", IssuanceClock.utcnow)
     with SessionLocal() as db:
         suffix = uuid4().hex
         organization = Organization(name="Circolo Culturale San Lorenzo", slug=f"standard-card-{suffix}", is_active=True)

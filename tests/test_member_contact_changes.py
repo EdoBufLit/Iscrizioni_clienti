@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import uuid
 from html.parser import HTMLParser
 from datetime import datetime
@@ -35,8 +36,8 @@ def contact_member(client):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=700_000 + int(suffix[:4], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -188,8 +189,8 @@ def test_email_change_rejects_an_address_owned_by_another_member(client, contact
             email=f"owned-{uuid.uuid4().hex[:8]}@example.com",
             status=MemberStatus.ACTIVE,
             card_no=990_000 + int(uuid.uuid4().hex[:3], 16),
-            card_year=datetime.utcnow().year,
-            joined_at=datetime.utcnow(),
+            card_year=utcnow_naive().year,
+            joined_at=utcnow_naive(),
         )
         db.add(other)
         db.commit()
@@ -224,8 +225,8 @@ def test_email_change_allows_same_address_in_another_association(client, contact
                 email=shared_email,
                 status=MemberStatus.ACTIVE,
                 card_no=980_000 + int(uuid.uuid4().hex[:3], 16),
-                card_year=datetime.utcnow().year,
-                joined_at=datetime.utcnow(),
+                card_year=utcnow_naive().year,
+                joined_at=utcnow_naive(),
             )
         )
         db.commit()
@@ -252,8 +253,8 @@ def test_email_change_allows_address_used_in_another_membership_year(client, con
                 email=shared_email,
                 status=MemberStatus.ACTIVE,
                 card_no=970_000 + int(uuid.uuid4().hex[:3], 16),
-                card_year=datetime.utcnow().year - 1,
-                joined_at=datetime.utcnow(),
+                card_year=utcnow_naive().year - 1,
+                joined_at=utcnow_naive(),
             )
         )
         db.commit()

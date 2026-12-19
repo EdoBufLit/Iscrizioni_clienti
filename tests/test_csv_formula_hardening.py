@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import csv
 import io
 import uuid
@@ -45,7 +46,7 @@ def _login_org_admin(client, db, *, org_id: int, suffix: str) -> None:
         OrgAdminToken(
             admin_id=admin.id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -79,7 +80,7 @@ def test_member_csv_neutralizes_formula_cells_without_changing_normal_values(cli
         phone=" @cmd",
         status=MemberStatus.ACTIVE,
         card_no=900_000 + int(suffix[:5], 16),
-        card_year=datetime.utcnow().year,
+        card_year=utcnow_naive().year,
         joined_at=datetime(2026, 7, 15),
     )
     db.add(member)

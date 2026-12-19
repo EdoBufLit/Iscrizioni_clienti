@@ -7,6 +7,7 @@ retry: Twilio message creation has no application idempotency key.
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import json
 import logging
@@ -103,7 +104,7 @@ def recover_stale_central_whatsapp(db: Session, *, now: datetime) -> int:
 
 def claim_next_central_whatsapp(*, now: datetime | None = None) -> str | None:
     """CAS protects SQLite too, where SELECT FOR UPDATE is ignored."""
-    current = now or datetime.utcnow()
+    current = now or utcnow_naive()
     with SessionLocal() as db:
         query = db.query(AffiliateCommunicationWhatsApp.id).filter(
             AffiliateCommunicationWhatsApp.status.in_(("queued", "retry")),
@@ -167,7 +168,7 @@ def _validated_payload(db: Session, job: AffiliateCommunicationWhatsApp) -> tupl
 
 
 def _finish(job_id: str, *, status: str, error: str | None = None, provider_id: str | None = None, retry: bool = False) -> None:
-    now = datetime.utcnow()
+    now = utcnow_naive()
     values = {"status": status, "last_error": error, "updated_at": now}
     if provider_id:
         values["provider_message_id"] = provider_id
@@ -231,7 +232,7 @@ def _deliver(job_id: str) -> str:
 def process_central_whatsapp_outbox_once(limit: int | None = None) -> dict[str, int]:
     stats = {key: 0 for key in ("claimed", "accepted", "retry", "failed", "uncertain", "skipped")}
     with SessionLocal() as db:
-        stats["recovered_uncertain"] = recover_stale_central_whatsapp(db, now=datetime.utcnow())
+        stats["recovered_uncertain"] = recover_stale_central_whatsapp(db, now=utcnow_naive())
         db.commit()
     for _ in range(max(0, min(int(limit if limit is not None else 20), 100))):
         job_id = claim_next_central_whatsapp()

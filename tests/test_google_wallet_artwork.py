@@ -84,7 +84,13 @@ def test_oro_artwork_embosses_the_full_mark_and_keeps_native_field_space():
                         # FreeType antialiasing can vary slightly across runner
                         # platforms; the mark and background must stay identical.
                         assert difference_bounds[1] >= wordmark_start
-                        changed_pixels = sum(pixel != (0, 0, 0) for pixel in difference.getdata())
+                        changed_pixels = sum(
+                            count
+                            for count, pixel in difference.getcolors(
+                                maxcolors=size[0] * size[1]
+                            )
+                            if pixel != (0, 0, 0)
+                        )
                         assert changed_pixels <= round(size[0] * size[1] * 0.01)
             elif layout == "thumbnail":
                 assert image.getpixel((0, 0))[3] == 0

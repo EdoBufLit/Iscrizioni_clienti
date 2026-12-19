@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import html
 import logging
 import os
@@ -612,7 +613,7 @@ def get_public_booking_response_json(token: str, db: Session = Depends(get_db)):
     return {
         "ok": True,
         "action": action_token.action,
-        "expired": action_token.expires_at <= datetime.utcnow(),
+        "expired": action_token.expires_at <= utcnow_naive(),
         "used": action_token.used_at is not None,
         "booking": {
             "customer_name": booking.customer_name,
@@ -1411,7 +1412,7 @@ def _render_card_download_html(
 def verify_member_card(request: Request, token: str, db: Session = Depends(get_db)):
     _enforce_public_card_rate_limit(db, request, bucket="verify")
     prefers_json = _prefers_json_response(request)
-    checked_at = datetime.utcnow()
+    checked_at = utcnow_naive()
     payload = parse_card_verification_token(token)
     if not payload:
         if prefers_json:
@@ -1579,7 +1580,7 @@ def member_card_verification_qr_png(
 @router.get("/api/cards/{token}/download")
 def download_member_card(token: str, request: Request, db: Session = Depends(get_db)):
     _enforce_public_card_rate_limit(db, request, bucket="download_html")
-    checked_at = datetime.utcnow()
+    checked_at = utcnow_naive()
     requested_format = (request.query_params.get("format") or "").strip().lower()
     wants_pdf = requested_format == "pdf"
 
@@ -1725,7 +1726,7 @@ def _resolve_assonam_disk_path() -> str | None:
 def download_card_pdf(token: str, request: Request, db: Session = Depends(get_db)):
     """Return a 2-page PDF (front + back) as a direct download — no print dialog."""
     _enforce_public_card_rate_limit(db, request, bucket="download_pdf")
-    checked_at = datetime.utcnow()
+    checked_at = utcnow_naive()
     payload = parse_card_verification_token(token)
     if not payload:
         raise HTTPException(status_code=404, detail="Tessera non valida")
@@ -1800,7 +1801,7 @@ def download_card_pdf(token: str, request: Request, db: Session = Depends(get_db
 def card_image_png(token: str, request: Request, db: Session = Depends(get_db)):
     """Return the card front using a lighter PNG for email previews."""
     _enforce_public_card_rate_limit(db, request, bucket="image_png")
-    checked_at = datetime.utcnow()
+    checked_at = utcnow_naive()
     payload = parse_card_verification_token(token)
     if not payload:
         raise HTTPException(status_code=404, detail="Tessera non valida")

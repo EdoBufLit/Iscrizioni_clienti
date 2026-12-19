@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import os
 import uuid
 from datetime import datetime, timedelta
@@ -33,7 +34,7 @@ def _login_org_admin(client, db, admin_id: int) -> None:
         OrgAdminToken(
             admin_id=admin_id,
             token_hash=hash_token(raw_token),
-            expires_at=datetime.utcnow() + timedelta(minutes=15),
+            expires_at=utcnow_naive() + timedelta(minutes=15),
         )
     )
     db.commit()
@@ -217,14 +218,14 @@ def test_legacy_plaintext_link_keeps_working_with_expiry_and_revocation(client, 
         )
         assert listed_link["url"].endswith(f"/{raw_token}")
 
-        legacy.expires_at = datetime.utcnow() - timedelta(seconds=1)
+        legacy.expires_at = utcnow_naive() - timedelta(seconds=1)
         db.add(legacy)
         db.commit()
         assert client.get(
             f"/api/public/accounting-share/{raw_token}"
         ).status_code == 410
 
-        legacy.expires_at = datetime.utcnow() + timedelta(days=1)
+        legacy.expires_at = utcnow_naive() + timedelta(days=1)
         db.add(legacy)
         db.commit()
         revoked = client.post(

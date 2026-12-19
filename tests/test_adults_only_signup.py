@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime
 from decimal import Decimal
 import uuid
@@ -93,7 +94,7 @@ def test_membership_checkout_rejects_underage_when_adults_only_flag_enabled(clie
     org.sumup_enabled = True
     org.sumup_api_key_encrypted = encrypt_sumup_api_key("sumup-db-key-1234")
     org.sumup_api_key_last4 = "1234"
-    org.sumup_api_key_configured_at = datetime.utcnow()
+    org.sumup_api_key_configured_at = utcnow_naive()
     db.commit()
     db.refresh(org)
 

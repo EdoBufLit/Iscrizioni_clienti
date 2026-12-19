@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime, timedelta
 import uuid
@@ -32,7 +33,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -46,7 +47,7 @@ def _login_member(client, db, member_id: int):
         purpose=TokenType.LOGIN_MAGIC_LINK,
         auth_version=db.get(Member, member_id).auth_version,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -110,8 +111,8 @@ def test_member_resubmit_only_when_rejected(client, db):
         email=f"resub-{suffix}@example.com",
         status="active",
         card_no=9000 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
     )
     db.add(member)
     db.commit()
@@ -220,8 +221,8 @@ def test_document_approval_sends_card_email_once_for_active_member(client, db, d
         email=f"docflow-mail-member-{suffix}@example.com",
         status=MemberStatus.ACTIVE,
         card_no=9500 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )

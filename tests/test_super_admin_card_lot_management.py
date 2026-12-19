@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta
 import uuid
 
@@ -74,7 +75,7 @@ def _create_assigned_member(db, org_id: int, batch: CardBatch) -> Member:
         last_name="Rossi",
         email=f"lot-member-{suffix}@example.com",
         status=MemberStatus.PENDING_DOCS,
-        joined_at=datetime.utcnow(),
+        joined_at=utcnow_naive(),
         card_no=batch.start_no,
         card_year=batch.year,
         batch_id=batch.id,
@@ -226,7 +227,7 @@ def test_live_checkout_hold_blocks_lot_release_resize_year_change_and_disable(cl
         org_id=org.id, amount=10, currency="EUR", status="pending", source="sumup",
         reserved_card_no=start_no, reserved_batch_id=batch.id,
         reserved_card_year=batch.year, reservation_state="held",
-        reservation_expires_at=datetime.utcnow() - timedelta(days=1),
+        reservation_expires_at=utcnow_naive() - timedelta(days=1),
     )
     db.add(payment)
     db.commit()

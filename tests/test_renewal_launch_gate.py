@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import uuid
@@ -80,7 +81,7 @@ def test_public_metadata_and_old_proof_links_are_closed_without_consuming_or_ema
     org = _build_org(db)
     member, _ = _build_member_and_source(db, org=org, year=2025, card_no=910002)
     raw = f"proof-{uuid.uuid4().hex}"
-    token = Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, token_hash=hash_token(raw), auth_version=member.auth_version, expires_at=datetime.utcnow()+timedelta(hours=1))
+    token = Token(member_id=member.id, purpose=TokenType.LOGIN_MAGIC_LINK, token_hash=hash_token(raw), auth_version=member.auth_version, expires_at=utcnow_naive()+timedelta(hours=1))
     db.add(token); db.commit()
     context = client.get(f"/api/join/{org.slug}/renewal")
     assert context.status_code == 200

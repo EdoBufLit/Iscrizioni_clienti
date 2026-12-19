@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -23,7 +24,7 @@ def test_organization_deep_link_serves_spa_only_for_public_clubs(client, monkeyp
     slug = 'deep-link-'+uuid4().hex
     with SessionLocal() as db:
         db.add(Organization(name='Synthetic deep link', slug=slug, is_active=active,
-                            deleted_at=datetime.utcnow() if deleted else None))
+                            deleted_at=utcnow_naive() if deleted else None))
         db.commit()
     response = client.get('/associazioni/'+slug, follow_redirects=False)
     if active and not deleted:

@@ -4,6 +4,7 @@ Only APP_ENV=test and the explicitly named stock_tests database are accepted.
 Each test creates and removes its own UUID schema, without app startup.
 """
 
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import os
@@ -55,7 +56,7 @@ def personal_accounts_db():
                 member = Member(org_id=org.id, email=f"member-{index}@example.test", status=MemberStatus.ACTIVE,
                                 account_id=account_a.id if index < 2 else None,
                                 password_hash="initial-a" if index < 2 else "target",
-                                card_no=99200 + index, card_year=datetime.utcnow().year)
+                                card_no=99200 + index, card_year=utcnow_naive().year)
                 db.add(member)
                 db.flush()
                 members.append(member.id)
@@ -180,7 +181,7 @@ def test_public_renewal_reissuing_a_session_does_not_invert_account_member_lock_
         member = db.get(Member, member_id)
         member.status = MemberStatus.EXPIRED
         member.membership_type = "annual"
-        member.card_year = datetime.utcnow().year - 1
+        member.card_year = utcnow_naive().year - 1
         org_id, email = member.org_id, member.email
         db.commit()
 
@@ -189,7 +190,7 @@ def test_public_renewal_reissuing_a_session_does_not_invert_account_member_lock_
         member_locked.set()
         assert account_locked.wait(timeout=10)
         return SimpleNamespace(action="requested", checkout_required=False,
-                               term=SimpleNamespace(id=999998, membership_year=datetime.utcnow().year))
+                               term=SimpleNamespace(id=999998, membership_year=utcnow_naive().year))
 
     monkeypatch.setattr(public_renewals, "require_renewals_open", lambda: None)
     monkeypatch.setattr(public_renewals, "lock_card_allocation", lambda *args, **kwargs: None)

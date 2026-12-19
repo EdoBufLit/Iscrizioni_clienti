@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import threading
@@ -73,7 +74,7 @@ def _create_batch(
 
 
 def test_allocate_falls_back_to_next_available_batch_in_same_year(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-fallback")
     _create_batch(db, org_id=org.id, year=current_year, start_no=100, end_no=101, next_no=100)
     _create_batch(db, org_id=org.id, year=current_year, start_no=200, end_no=205, next_no=200)
@@ -89,7 +90,7 @@ def test_allocate_falls_back_to_next_available_batch_in_same_year(db):
 
 
 def test_exhausted_first_batch_uses_second_without_409(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-no-409")
     _create_batch(db, org_id=org.id, year=current_year, start_no=100, end_no=101, next_no=102)
     _create_batch(db, org_id=org.id, year=current_year, start_no=200, end_no=205, next_no=200)
@@ -103,7 +104,7 @@ def test_exhausted_first_batch_uses_second_without_409(db):
 
 
 def test_released_cards_are_reused_before_advancing_progressive(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-reuse")
     batch = _create_batch(
         db,
@@ -148,7 +149,7 @@ def test_released_cards_are_reused_before_advancing_progressive(db):
 
 
 def test_allocate_returns_409_when_all_batches_exhausted(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-exhausted")
     _create_batch(db, org_id=org.id, year=current_year, start_no=100, end_no=101, next_no=102)
     _create_batch(db, org_id=org.id, year=current_year, start_no=200, end_no=205, next_no=206)
@@ -164,7 +165,7 @@ def test_allocate_returns_409_when_all_batches_exhausted(db):
 
 @pytest.mark.parametrize("fill_holes", [False, True])
 def test_allocate_is_concurrency_safe_for_10_parallel_requests(db, fill_holes):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-concurrency")
     org_id = org.id
     start_no = 30000
@@ -205,7 +206,7 @@ def test_allocate_is_concurrency_safe_for_10_parallel_requests(db, fill_holes):
 
 
 def test_request_guard_serializes_allocation_after_realistic_prequery(db):
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     org = _create_org(db, "card-alloc-prequery-concurrency")
     org_id = org.id
     start_no = 31000

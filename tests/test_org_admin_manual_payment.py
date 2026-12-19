@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime, timedelta
 import uuid
@@ -81,7 +82,7 @@ def _login_org_admin(client, db, admin_id: int):
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -100,7 +101,7 @@ def test_org_admin_manual_payment_sets_paid_and_status(client, db):
     payload = {
         "amount": 50.0,
         "method": "contanti",
-        "paid_at": datetime.utcnow().date().isoformat(),
+        "paid_at": utcnow_naive().date().isoformat(),
         "notes": "Pagamento in sede",
     }
     resp = client.post(f"/api/org-admin/members/{member.id}/payments/manual", json=payload)
@@ -137,7 +138,7 @@ def test_org_admin_manual_payment_does_not_issue_card_if_payment_required_but_wo
     payload = {
         "amount": 35.0,
         "method": "bonifico",
-        "paid_at": datetime.utcnow().date().isoformat(),
+        "paid_at": utcnow_naive().date().isoformat(),
         "notes": "Registrato a mano",
     }
     resp = client.post(f"/api/org-admin/members/{member.id}/payments/manual", json=payload)
@@ -162,7 +163,7 @@ def test_org_admin_cannot_pay_other_org_member(client, db):
     payload = {
         "amount": 30.0,
         "method": "bonifico",
-        "paid_at": datetime.utcnow().date().isoformat(),
+        "paid_at": utcnow_naive().date().isoformat(),
     }
     resp = client.post(f"/api/org-admin/members/{member.id}/payments/manual", json=payload)
     assert resp.status_code == 403
@@ -174,7 +175,7 @@ def test_member_cannot_create_manual_payment(client, db):
     member = _create_member(db, org.id, f"manualpay_member_only_{suffix}@example.com")
     member.status = MemberStatus.ACTIVE
     member.card_no = 7777
-    member.card_year = datetime.utcnow().year
+    member.card_year = utcnow_naive().year
     member.deleted_at = None
     db.commit()
 
@@ -186,7 +187,7 @@ def test_member_cannot_create_manual_payment(client, db):
     payload = {
         "amount": 10.0,
         "method": "altro",
-        "paid_at": datetime.utcnow().date().isoformat(),
+        "paid_at": utcnow_naive().date().isoformat(),
     }
     resp = client.post(f"/api/org-admin/members/{member.id}/payments/manual", json=payload)
     assert resp.status_code == 401

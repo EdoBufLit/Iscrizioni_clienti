@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 from datetime import datetime
 from typing import Literal
@@ -250,7 +251,7 @@ def delete_association_and_release_range(
             ),
         )
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     released_range: dict[str, int] | None = None
 
     try:

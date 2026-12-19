@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 import pytest
@@ -121,7 +122,7 @@ def test_outbox_rechecks_association_before_delivery(monkeypatch):
 
 def test_direct_email_test_and_scheduled_campaign_stop_for_inactive_org(monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_MODE", "test")
-    now = datetime.utcnow()
+    now = utcnow_naive()
     with SessionLocal() as db:
         organization = Organization(
             name="Inactive campaigns",

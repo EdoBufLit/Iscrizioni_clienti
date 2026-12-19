@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import logging
 from types import SimpleNamespace
@@ -41,7 +42,7 @@ def _create_org(
 
 
 def _create_batch(db, *, org_id: int, start_no: int, quantity: int) -> None:
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     batch = CardBatch(
         org_id=org_id,
         year=current_year,
@@ -118,7 +119,7 @@ def test_low_cards_alert_job_sends_twilio_execution_and_respects_cooldown(
         _fake_bulk_remaining,
     )
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     caplog.set_level(logging.INFO)
     first_run = low_cards_alerts_service.run_low_cards_alert_job(
         db=db,
@@ -189,7 +190,7 @@ def test_low_cards_alert_job_skips_orgs_that_never_had_50_cards(
     caplog.set_level(logging.INFO)
     result = low_cards_alerts_service.run_low_cards_alert_job(
         db=db,
-        now=datetime.utcnow(),
+        now=utcnow_naive(),
         force=False,
     )
 
@@ -484,7 +485,7 @@ def test_low_cards_alert_job_skips_unconfigured_execution_without_marking_sent(
     caplog.set_level(logging.INFO)
     result = low_cards_alerts_service.run_low_cards_alert_job(
         db=db,
-        now=datetime.utcnow(),
+        now=utcnow_naive(),
         force=True,
     )
 

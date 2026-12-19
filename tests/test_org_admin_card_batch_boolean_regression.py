@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 import uuid
 
@@ -22,7 +23,7 @@ def _login_org_admin(client, db, admin_id: int) -> None:
     token = OrgAdminToken(
         admin_id=admin_id,
         token_hash=hash_token(token_str),
-        expires_at=datetime.utcnow() + timedelta(minutes=15),
+        expires_at=utcnow_naive() + timedelta(minutes=15),
     )
     db.add(token)
     db.commit()
@@ -53,7 +54,7 @@ def test_org_admin_metrics_and_cards_ignore_disabled_batches(client, db):
     db.commit()
     db.refresh(admin)
 
-    current_year = datetime.utcnow().year
+    current_year = utcnow_naive().year
     enabled_batch = CardBatch(
         org_id=org.id,
         year=current_year,
@@ -73,7 +74,7 @@ def test_org_admin_metrics_and_cards_ignore_disabled_batches(client, db):
     db.add_all([enabled_batch, disabled_batch])
     db.commit()
 
-    stock = _compute_org_card_stock(db, org.id, now=datetime.utcnow())
+    stock = _compute_org_card_stock(db, org.id, now=utcnow_naive())
     assert stock == {"total": 10, "used": 0, "remaining": 10}
 
     _login_org_admin(client, db, admin.id)

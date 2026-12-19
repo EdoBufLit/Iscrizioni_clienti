@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 import uuid
@@ -21,7 +22,7 @@ def tenant(client):
     admin = AdminUser(email=f"mobile-{key}@example.com", org_id=org.id, role=AdminRole.ORG_ADMIN, is_active=True)
     db.add(admin)
     db.flush()
-    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(key), expires_at=datetime.utcnow()+timedelta(minutes=10)))
+    db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(key), expires_at=utcnow_naive()+timedelta(minutes=10)))
     db.commit()
     assert client.get(f"/api/org-admin/auth/verify?token={key}", follow_redirects=False).status_code in (302, 303)
     yield db, org
@@ -31,7 +32,7 @@ def tenant(client):
 def add_member(db, org, **overrides):
     number = 100000 + db.query(Member).filter(Member.org_id == org.id).count()
     values = dict(org_id=org.id, first_name="Socio", status=MemberStatus.ACTIVE, card_no=number,
-                  card_year=datetime.utcnow().year, valid_until=datetime.utcnow()+timedelta(days=60))
+                  card_year=utcnow_naive().year, valid_until=utcnow_naive()+timedelta(days=60))
     values.update(overrides)
     member = Member(**values)
     db.add(member)
@@ -41,14 +42,14 @@ def add_member(db, org, **overrides):
 
 def test_expiring_list_and_global_metric_exclude_expired_deleted_and_other_tenants(client, tenant):
     db, org = tenant
-    due = add_member(db, org, valid_until=datetime.utcnow()+timedelta(days=10))
+    due = add_member(db, org, valid_until=utcnow_naive()+timedelta(days=10))
     # Keep the long-running control outside the annual expiry window in December.
     add_member(db, org, membership_type="temporary")
-    add_member(db, org, status=MemberStatus.EXPIRED, valid_until=datetime.utcnow()-timedelta(days=2))
-    add_member(db, org, deleted_at=datetime.utcnow(), valid_until=datetime.utcnow()+timedelta(days=1))
+    add_member(db, org, status=MemberStatus.EXPIRED, valid_until=utcnow_naive()-timedelta(days=2))
+    add_member(db, org, deleted_at=utcnow_naive(), valid_until=utcnow_naive()+timedelta(days=1))
     other = Organization(name="Other", slug=f"other-{uuid.uuid4().hex}", is_active=True)
     db.add(other); db.flush()
-    add_member(db, other, valid_until=datetime.utcnow()+timedelta(days=1))
+    add_member(db, other, valid_until=utcnow_naive()+timedelta(days=1))
     db.commit()
     result = client.get("/api/org-admin/members?status=expiring").json()
     assert result["total"] == 1
@@ -60,7 +61,7 @@ def test_review_counts_members_once_and_bulk_uses_the_same_filter(client, tenant
     db, org = tenant
     pending = add_member(db, org, status=MemberStatus.PENDING_VERIFICATION, card_no=None)
     docs = add_member(db, org)
-    deleted = add_member(db, org, deleted_at=datetime.utcnow())
+    deleted = add_member(db, org, deleted_at=utcnow_naive())
     rejected = add_member(db, org, status=MemberStatus.REJECTED)
     expired = add_member(db, org, status=MemberStatus.EXPIRED)
     other = Organization(name="Other review", slug=f"review-{uuid.uuid4().hex}", is_active=True)
@@ -108,7 +109,7 @@ def test_pending_documents_metric_matches_filtered_members_not_document_count(cl
     excluded = [
         add_member(db, org, status=MemberStatus.EXPIRED),
         add_member(db, org, status=MemberStatus.REJECTED),
-        add_member(db, org, deleted_at=datetime.utcnow()),
+        add_member(db, org, deleted_at=utcnow_naive()),
     ]
     other = Organization(name="Other documents", slug=f"other-docs-{uuid.uuid4().hex}", is_active=True)
     db.add(other); db.flush()
@@ -167,7 +168,7 @@ def test_single_member_xlsx_contains_only_requested_member_and_global_export_is_
 def test_single_member_xlsx_rejects_missing_foreign_deleted_and_unauthenticated_requests(client, tenant):
     db, org = tenant
     own = add_member(db, org)
-    deleted = add_member(db, org, deleted_at=datetime.utcnow())
+    deleted = add_member(db, org, deleted_at=utcnow_naive())
     other = Organization(name="Foreign export", slug=f"foreign-export-{uuid.uuid4().hex}", is_active=True)
     db.add(other); db.flush()
     foreign = add_member(db, other)

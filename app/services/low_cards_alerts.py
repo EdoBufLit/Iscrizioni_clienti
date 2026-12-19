@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 from datetime import datetime
 
@@ -27,7 +28,7 @@ def run_low_cards_alert_job(
     now: datetime | None = None,
     force: bool = False,
 ) -> dict[str, int | bool | str]:
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     stats: dict[str, int | bool | str] = {
         "ok": True,
         "ran": True,

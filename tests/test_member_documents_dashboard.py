@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 import pytest
 from datetime import datetime
 import uuid
@@ -33,8 +34,8 @@ def test_member_document_reject_and_resubmit(client, db):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=8000 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -52,7 +53,7 @@ def test_member_document_reject_and_resubmit(client, db):
         sha256="deadbeef",
         status=DocStatus.REJECTED.value,
         rejection_note="Documento illeggibile",
-        uploaded_at=datetime.utcnow(),
+        uploaded_at=utcnow_naive(),
     )
     db.add(doc)
     db.commit()
@@ -109,8 +110,8 @@ def test_member_can_fetch_and_download_organization_statute(client, db):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=7000 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -174,8 +175,8 @@ def test_member_statute_endpoint_is_scoped_to_logged_member_org(client, db):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=6000 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )
@@ -187,8 +188,8 @@ def test_member_statute_endpoint_is_scoped_to_logged_member_org(client, db):
         password_hash=get_password_hash("TestPass123!"),
         status=MemberStatus.ACTIVE,
         card_no=6100 + int(suffix[:2], 16),
-        card_year=datetime.utcnow().year,
-        joined_at=datetime.utcnow(),
+        card_year=utcnow_naive().year,
+        joined_at=utcnow_naive(),
         signup_ip="127.0.0.1",
         signup_user_agent="pytest",
     )

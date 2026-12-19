@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import hashlib
 import json
 from datetime import datetime
@@ -224,7 +225,7 @@ def record_communication_read(
         return
     try:
         with db.begin_nested():
-            db.add(AffiliateCommunicationRead(**key, read_at=now or datetime.utcnow()))
+            db.add(AffiliateCommunicationRead(**key, read_at=now or utcnow_naive()))
             db.flush()
     except IntegrityError:
         # Concurrent read/read-all is harmless; preserve the first read timestamp.

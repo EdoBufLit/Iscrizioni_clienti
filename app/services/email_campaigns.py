@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import html
@@ -15,6 +16,22 @@ from app.models import EmailCampaign, EmailCampaignRecipient, EmailTemplate, For
 from app.services.annual_memberships import as_rome_datetime
 from app.services.brand_palette import LOGO_BLUE
 from app.services.email_outbox import build_email_payload, enqueue_email
+from app.services.email_campaign_status import (
+    CAMPAIGN_STATUS_DRAFT,
+    CAMPAIGN_STATUS_FAILED,
+    CAMPAIGN_STATUS_PARTIAL_FAILED,
+    CAMPAIGN_STATUS_SCHEDULED,
+    CAMPAIGN_STATUS_SENDING,
+    CAMPAIGN_STATUS_SENT,
+    RECIPIENT_STATUS_FAILED,
+    RECIPIENT_STATUS_PROCESSING,
+    RECIPIENT_STATUS_QUEUED,
+    RECIPIENT_STATUS_SENT,
+    mark_campaign_recipient_failed,
+    mark_campaign_recipient_processing,
+    mark_campaign_recipient_sent,
+    refresh_campaign_status,
+)
 from app.services.email_sender import build_sender_payload
 from app.services.email_templates import (
     EMAIL_TEMPLATE_TYPE_EVENT,
@@ -49,17 +66,7 @@ ALLOWED_RECIPIENT_MODES = {
     RECIPIENT_MODE_SELECTED_MEMBERS,
 }
 
-CAMPAIGN_STATUS_DRAFT = "draft"
-CAMPAIGN_STATUS_SCHEDULED = "scheduled"
-CAMPAIGN_STATUS_SENDING = "sending"
-CAMPAIGN_STATUS_SENT = "sent"
-CAMPAIGN_STATUS_FAILED = "failed"
-CAMPAIGN_STATUS_PARTIAL_FAILED = "partial_failed"
 
-RECIPIENT_STATUS_QUEUED = "queued"
-RECIPIENT_STATUS_PROCESSING = "processing"
-RECIPIENT_STATUS_SENT = "sent"
-RECIPIENT_STATUS_FAILED = "failed"
 
 COMMUNICATION_PURPOSE_PROMOTIONAL = "promotional"
 COMMUNICATION_PURPOSE_SERVICE = "service"
@@ -334,7 +341,7 @@ def resolve_audience_recipients(
     if normalized_audience not in ALLOWED_AUDIENCE_TYPES:
         raise HTTPException(status_code=422, detail="Audience non valida.")
 
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     query = db.query(Member).filter(
         Member.org_id == association_id,
         Member.deleted_at.is_(None),
@@ -517,7 +524,7 @@ def create_campaign_draft(
         source_template_id=source_template_id,
         requested_template_type=template_type,
     )
-    now = datetime.utcnow()
+    now = utcnow_naive()
     campaign = EmailCampaign(
         association_id=organization.id,
         name=_normalize_text(name),
@@ -612,7 +619,7 @@ def update_campaign_draft(
         source_template_id=source_template_id,
         requested_template_type=template_type,
     )
-    now = datetime.utcnow()
+    now = utcnow_naive()
 
     campaign.name = _normalize_text(name)
     campaign.source_template_id = source_template_id
@@ -697,7 +704,7 @@ def send_campaign(
             detail="Nessun destinatario disponibile per l'audience selezionata.",
         )
 
-    now = datetime.utcnow()
+    now = utcnow_naive()
     communication_purpose = campaign_communication_purpose(campaign)
     normalized_template_type = campaign_template_type(campaign)
     campaign.status = CAMPAIGN_STATUS_SENDING
@@ -768,92 +775,12 @@ def send_campaign(
     return campaign, len(recipients)
 
 
-def refresh_campaign_status(db: Session, campaign_id: int) -> str | None:
-    campaign = db.query(EmailCampaign).filter(EmailCampaign.id == campaign_id).first()
-    if campaign is None:
-        return None
-
-    recipients = (
-        db.query(EmailCampaignRecipient)
-        .filter(EmailCampaignRecipient.campaign_id == campaign_id)
-        .all()
-    )
-    if not recipients:
-        campaign.status = CAMPAIGN_STATUS_DRAFT
-        db.flush()
-        return campaign.status
-
-    statuses = {(recipient.delivery_status or "").strip().lower() for recipient in recipients}
-    statuses.discard("")
-    if statuses == {RECIPIENT_STATUS_SENT}:
-        campaign.status = CAMPAIGN_STATUS_SENT
-    elif statuses and statuses.issubset({RECIPIENT_STATUS_FAILED}):
-        campaign.status = CAMPAIGN_STATUS_FAILED
-    elif RECIPIENT_STATUS_FAILED in statuses and RECIPIENT_STATUS_SENT in statuses:
-        campaign.status = CAMPAIGN_STATUS_PARTIAL_FAILED
-    else:
-        campaign.status = CAMPAIGN_STATUS_SENDING
-    db.flush()
-    return campaign.status
 
 
-def mark_campaign_recipient_sent(
-    db: Session,
-    *,
-    recipient_id: int,
-    provider_message_id: str | None,
-    sent_at: datetime,
-) -> None:
-    recipient = (
-        db.query(EmailCampaignRecipient)
-        .filter(EmailCampaignRecipient.id == recipient_id)
-        .first()
-    )
-    if recipient is None:
-        return
-    recipient.delivery_status = RECIPIENT_STATUS_SENT
-    recipient.provider_message_id = provider_message_id
-    recipient.error_message = None
-    recipient.sent_at = sent_at
-    db.flush()
-    refresh_campaign_status(db, recipient.campaign_id)
 
 
-def mark_campaign_recipient_processing(
-    db: Session,
-    *,
-    recipient_id: int,
-) -> None:
-    recipient = (
-        db.query(EmailCampaignRecipient)
-        .filter(EmailCampaignRecipient.id == recipient_id)
-        .first()
-    )
-    if recipient is None:
-        return
-    recipient.delivery_status = RECIPIENT_STATUS_PROCESSING
-    recipient.error_message = None
-    db.flush()
-    refresh_campaign_status(db, recipient.campaign_id)
 
 
-def mark_campaign_recipient_failed(
-    db: Session,
-    *,
-    recipient_id: int,
-    error_message: str,
-) -> None:
-    recipient = (
-        db.query(EmailCampaignRecipient)
-        .filter(EmailCampaignRecipient.id == recipient_id)
-        .first()
-    )
-    if recipient is None:
-        return
-    recipient.delivery_status = RECIPIENT_STATUS_FAILED
-    recipient.error_message = _normalize_text(error_message) or "smtp_delivery_failed"
-    db.flush()
-    refresh_campaign_status(db, recipient.campaign_id)
 
 
 def campaign_status_counts(recipients: Iterable[EmailCampaignRecipient]) -> dict[str, int]:
@@ -875,7 +802,7 @@ def process_scheduled_campaigns(
     *,
     now: datetime | None = None,
 ) -> dict[str, int]:
-    current_time = now or datetime.utcnow()
+    current_time = now or utcnow_naive()
     due_campaigns = (
         db.query(EmailCampaign)
         .filter(

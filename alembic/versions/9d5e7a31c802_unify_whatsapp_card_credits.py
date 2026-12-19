@@ -5,6 +5,7 @@ Revises: 8c4d9e21f603
 Create Date: 2026-09-12
 """
 
+from app.time_utils import utcnow_naive
 from datetime import datetime
 
 from alembic import op
@@ -50,7 +51,7 @@ def upgrade() -> None:
         .order_by(requests.c.id)
         .with_for_update()
     ).mappings().all()
-    now = datetime.utcnow()
+    now = utcnow_naive()
     for row in rows:
         before = {
             "billing_status": row["billing_status"],

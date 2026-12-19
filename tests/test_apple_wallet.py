@@ -320,7 +320,7 @@ def test_connessioni_uses_native_poster_and_generic_with_clean_artwork(signing_c
                     assert 0 < left < right < logo.width
                     assert 0 < top < bottom < logo.height
                     assert (right - left) / (bottom - top) == pytest.approx(5, rel=0.1)
-                    colors = set(logo.getdata())
+                    colors = set(logo.get_flattened_data())
                     # Preserve detail at both sides of the very wide club logo.
                     assert (218, 49, 32, 255) in colors
                     assert (224, 162, 17, 255) in colors
@@ -458,8 +458,8 @@ def test_wallet_logo_lockups_preserve_tall_issuer_and_wide_club_edges(signing_co
             ("primaryLogo@3x.png", (0, 0, 48, 30), (48, 0, 126, 30)),
         ):
             with Image.open(io.BytesIO(archive.read(filename))) as image:
-                issuer_pixels = set(image.crop(tuple(3 * v for v in issuer_region)).getdata())
-                club_pixels = set(image.crop(tuple(3 * v for v in club_region)).getdata())
+                issuer_pixels = set(image.crop(tuple(3 * v for v in issuer_region)).get_flattened_data())
+                club_pixels = set(image.crop(tuple(3 * v for v in club_region)).get_flattened_data())
                 assert {(72, 177, 74, 255), (218, 78, 25, 255)} <= issuer_pixels
                 assert {(232, 167, 108, 255), (173, 36, 72, 255)} <= club_pixels
 

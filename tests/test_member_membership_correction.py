@@ -1,3 +1,4 @@
+from app.time_utils import utcnow_naive
 from datetime import datetime, timedelta
 from decimal import Decimal
 import uuid
@@ -13,7 +14,7 @@ from app.utils import hash_token
 def data():
     with SessionLocal() as db:
         suffix = uuid.uuid4().hex[:10]
-        now = datetime.utcnow()
+        now = utcnow_naive()
         org = Organization(name='Correction '+suffix, slug='correction-'+suffix, is_active=True, custom_membership_types_enabled=False)
         db.add(org)
         db.flush()
@@ -45,7 +46,7 @@ def login(client, db, admin, scope):
         assert response.status_code == 200, response.text
     else:
         token = uuid.uuid4().hex
-        db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=datetime.utcnow()+timedelta(minutes=15)))
+        db.add(OrgAdminToken(admin_id=admin.id, token_hash=hash_token(token), expires_at=utcnow_naive()+timedelta(minutes=15)))
         db.commit()
         assert client.get('/api/org-admin/auth/verify', params={'token':token}, follow_redirects=False).status_code == 302
 
@@ -100,7 +101,7 @@ def test_pending_correction_never_approves_or_issues(client, data, scope, status
 @pytest.mark.parametrize('year_offset,expected_active', [(0, True),(-1,False),(1,False)])
 def test_persisted_expiry_reactivation_respects_same_issued_year(client, data, year_offset, expected_active):
     db, _, admin, member, *_ = data
-    member.status, member.expired_at = MemberStatus.EXPIRED, datetime.utcnow()-timedelta(days=1)
+    member.status, member.expired_at = MemberStatus.EXPIRED, utcnow_naive()-timedelta(days=1)
     member.card_year += year_offset
     db.commit()
     login(client, db, admin, 'org-admin')
@@ -145,7 +146,7 @@ def test_open_financial_flows_and_conflicting_history_block_correction(client, d
         db.add(TemporaryMembershipPurchase(org_id=org.id, member_id=member.id, status='manual_pending', method='contanti', amount=12.5))
     elif kind in ('renewal','conflicting_term'):
         db.add(AnnualMembershipTerm(org_id=org.id, member_id=member.id, membership_year=member.card_year,
-            starts_on=datetime.utcnow().date(), valid_through=datetime(member.card_year+1,1,1).date(),
+            starts_on=utcnow_naive().date(), valid_through=datetime(member.card_year+1,1,1).date(),
             status='due' if kind=='renewal' else 'cancelled', card_no=None if kind=='renewal' else member.card_no+1,
             card_year=member.card_year, card_namespace='paper_exception'))
     else:
@@ -178,7 +179,7 @@ def test_terminal_failed_attempt_does_not_block_and_prior_history_stays_unchange
 def test_rejected_and_deleted_never_reactivate(client, data, scope, blocked):
     db, _, admin, member, *_ = data
     if blocked == 'rejected': member.status = MemberStatus.REJECTED
-    else: member.deleted_at = datetime.utcnow()
+    else: member.deleted_at = utcnow_naive()
     db.commit()
     login(client, db, admin, scope)
     response = correct(client, scope, member)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.time_utils import utcnow_naive
 import logging
 from datetime import datetime
 from typing import Any
@@ -536,7 +537,7 @@ def _record_processed_event(
         event_id=event_id,
         event_type=event_type,
         livemode=livemode,
-        processed_at=datetime.utcnow(),
+        processed_at=utcnow_naive(),
     )
     db.add(row)
     try:

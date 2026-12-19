@@ -4,6 +4,7 @@ Only APP_ENV=test and the explicitly named stock_tests database are accepted.
 Every test owns a UUID schema, without startup, provider calls or migrations.
 """
 
+from app.time_utils import utcnow_naive
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import os
@@ -50,7 +51,7 @@ def auth_db():
             db.add(org)
             db.flush()
             member = Member(org_id=org.id, status=MemberStatus.ACTIVE, card_no=99101,
-                            card_year=datetime.utcnow().year, password_hash="initial")
+                            card_year=utcnow_naive().year, password_hash="initial")
             db.add(member)
             db.commit()
             member_id = member.id
@@ -71,7 +72,7 @@ def test_concurrent_credential_changes_have_one_winner_and_no_stale_authority(au
         member = db.get(Member, member_id)
         for _ in actions:
             raw, _proof = issue_member_auth_token(db, member=member, purpose=TokenType.PASSWORD_RESET,
-                                                 expires_at=datetime.utcnow() + timedelta(minutes=5))
+                                                 expires_at=utcnow_naive() + timedelta(minutes=5))
             raw_proofs.append(raw)
         db.commit()
     barrier = Barrier(2)
